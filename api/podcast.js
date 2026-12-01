@@ -39,12 +39,34 @@ async function feed(id) {
   const xml = await get('https://www.youtube.com/feeds/videos.xml?channel_id=' + id);
   return xml.split('<entry>').slice(1, 16).map(e => ({ id: (e.match(/<yt:videoId>([^<]+)/) || [])[1], title: dec((e.match(/<title>([^<]*)/) || [])[1]), published: (e.match(/<published>([^<]+)/) || [])[1] })).filter(x => x.id);
 }
+// Top žebříček: nejsledovanější česká / slovenská podcastová videa na YouTube (řazení podle zhlédnutí), sečtená po kanálech
+const TOPQ = ['podcast česky', 'podcast slovensky', 'český podcast rozhovor', 'slovenský podcast', 'podcast celá epizoda', 'podcast s hosty'];
+function views(t) {
+  const m = String(t || '').toLowerCase().replace(/[\s\u00a0]/g, '').match(/([\d.,]+)(mld|mil|tis|k|m|b)?/); if (!m) return 0;
+  const n = parseFloat(m[1].replace(',', '.')); if (isNaN(n)) return 0;
+  return Math.round(n * ({ mld: 1e9, b: 1e9, mil: 1e6, m: 1e6, tis: 1e3, k: 1e3 }[m[2]] || 1));
+}
+const fmtV = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',').replace(',0', '') + ' mil.' : n >= 1e3 ? Math.round(n / 1e3) + ' tis.' : String(n);
+async function top() {
+  const pages = await Promise.allSettled(TOPQ.map(q => get('https://www.youtube.com/results?hl=cs&gl=CZ&sp=CAMSAhAB&search_query=' + encodeURIComponent(q)).then(initial)));
+  const ch = {};
+  pages.forEach(p => { if (p.status !== 'fulfilled') return; const seenV = {}; walk(p.value, (k, v) => {
+    if (k !== 'videoRenderer' || !v.videoId || seenV[v.videoId]) return; seenV[v.videoId] = 1;
+    const o = v.ownerText || v.longBylineText || {}, run = (o.runs || [])[0] || {}, id = (((run.navigationEndpoint || {}).browseEndpoint) || {}).browseId;
+    if (!id || !/^UC/.test(id)) return;
+    const c = ch[id] || (ch[id] = { id, name: run.text || id, thumb: '', views: 0, n: 0, vids: {} });
+    if (c.vids[v.videoId]) return; c.vids[v.videoId] = 1; c.views += views(txt(v.viewCountText)); c.n++;
+    if (!c.thumb) { try { c.thumb = img(v.channelThumbnailSupportedRenderers.channelThumbnailWithLinkRenderer.thumbnail.thumbnails[0].url); } catch (e) {} }
+  }); });
+  return Object.values(ch).sort((x, y) => y.views - x.views).slice(0, 30).map(c => ({ id: c.id, name: c.name, thumb: c.thumb, subs: '▶ ' + fmtV(c.views) + ' zhlédnutí v top videích' }));
+}
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 's-maxage=900, stale-while-revalidate=3600');
+  res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate=86400');
   try {
     const q = req.query || {};
     if (q.q) return res.status(200).json({ channels: await search(String(q.q).slice(0, 100)) });
+    if (q.top) return res.status(200).json({ channels: await top() });
     if (q.resolve) return res.status(200).json({ channel: await resolve(q.resolve) });
     if (q.feed) return res.status(200).json({ items: await feed(String(q.feed)) });
     res.status(400).json({ error: 'chybí parametr' });
