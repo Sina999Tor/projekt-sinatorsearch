@@ -20,7 +20,7 @@ async function search(q) {
     const handle = [a, b].find(t => /^@/.test(t)) || '';
     out.push({ id: v.channelId, name: txt(v.title), thumb: img(((v.thumbnail || {}).thumbnails || []).slice(-1)[0]?.url), subs: subs, handle: handle, desc: txt(v.descriptionSnippet) });
   });
-  return out.slice(0, 15);
+  return out.slice(0, 30);
 }
 async function resolve(s) {
   s = String(s || '').trim();
@@ -40,15 +40,24 @@ async function feed(id) {
   return xml.split('<entry>').slice(1, 16).map(e => ({ id: (e.match(/<yt:videoId>([^<]+)/) || [])[1], title: dec((e.match(/<title>([^<]*)/) || [])[1]), published: (e.match(/<published>([^<]+)/) || [])[1] })).filter(x => x.id);
 }
 // Top žebříček: nejsledovanější česká / slovenská podcastová videa na YouTube (řazení podle zhlédnutí), sečtená po kanálech
-const TOPQ = ['podcast česky', 'podcast slovensky', 'český podcast rozhovor', 'slovenský podcast', 'podcast celá epizoda', 'podcast s hosty'];
+const TOPPAGES = [
+  ['podcast česky', 'podcast slovensky', 'český podcast rozhovor', 'slovenský podcast', 'podcast celá epizoda', 'podcast s hosty'],
+  ['podcast true crime česky', 'podcast kriminálky případy', 'slovenský podcast true crime', 'podcast historie česky', 'podcast historia slovensky'],
+  ['podcast věda česky', 'podcast technologie česky', 'podcast byznys finance česky', 'podcast investování česky', 'slovenský podcast byznis'],
+  ['podcast zprávy politika česky', 'podcast humor česky', 'slovenský podcast humor', 'podcast stand-up česky', 'podcast rozhovory slovensky'],
+  ['podcast zdraví psychologie česky', 'podcast sport česky', 'podcast fotbal hokej česky', 'slovenský podcast šport', 'podcast psychológia slovensky'],
+  ['podcast hudba česky', 'podcast filmy seriály česky', 'podcast cestování česky', 'podcast vaření česky', 'podcast hry gaming česky'],
+  ['podcast auta česky', 'podcast pro rodiče děti česky', 'podcast duchovno spiritualita česky', 'podcast angličtina česky', 'slovenský podcast životný štýl']
+];
 function views(t) {
   const m = String(t || '').toLowerCase().replace(/[\s\u00a0]/g, '').match(/([\d.,]+)(mld|mil|tis|k|m|b)?/); if (!m) return 0;
   const n = parseFloat(m[1].replace(',', '.')); if (isNaN(n)) return 0;
   return Math.round(n * ({ mld: 1e9, b: 1e9, mil: 1e6, m: 1e6, tis: 1e3, k: 1e3 }[m[2]] || 1));
 }
 const fmtV = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',').replace(',0', '') + ' mil.' : n >= 1e3 ? Math.round(n / 1e3) + ' tis.' : String(n);
-async function top() {
-  const pages = await Promise.allSettled(TOPQ.map(q => get('https://www.youtube.com/results?hl=cs&gl=CZ&sp=CAMSAhAB&search_query=' + encodeURIComponent(q)).then(initial)));
+async function top(page) {
+  const qs = TOPPAGES[page] || [];
+  const pages = await Promise.allSettled(qs.map(q => get('https://www.youtube.com/results?hl=cs&gl=CZ&sp=CAMSAhAB&search_query=' + encodeURIComponent(q)).then(initial)));
   const ch = {};
   pages.forEach(p => { if (p.status !== 'fulfilled') return; const seenV = {}; walk(p.value, (k, v) => {
     if (k !== 'videoRenderer' || !v.videoId || seenV[v.videoId]) return; seenV[v.videoId] = 1;
@@ -58,7 +67,7 @@ async function top() {
     if (c.vids[v.videoId]) return; c.vids[v.videoId] = 1; c.views += views(txt(v.viewCountText)); c.n++;
     if (!c.thumb) { try { c.thumb = img(v.channelThumbnailSupportedRenderers.channelThumbnailWithLinkRenderer.thumbnail.thumbnails[0].url); } catch (e) {} }
   }); });
-  return Object.values(ch).sort((x, y) => y.views - x.views).slice(0, 30).map(c => ({ id: c.id, name: c.name, thumb: c.thumb, subs: '▶ ' + fmtV(c.views) + ' zhlédnutí v top videích' }));
+  return Object.values(ch).sort((x, y) => y.views - x.views).slice(0, 40).map(c => ({ id: c.id, name: c.name, thumb: c.thumb, subs: '▶ ' + fmtV(c.views) + ' zhlédnutí v top videích' }));
 }
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -66,7 +75,7 @@ module.exports = async (req, res) => {
   try {
     const q = req.query || {};
     if (q.q) return res.status(200).json({ channels: await search(String(q.q).slice(0, 100)) });
-    if (q.top) return res.status(200).json({ channels: await top() });
+    if (q.top) { const p = Math.max(0, parseInt(q.page, 10) || 0); return res.status(200).json({ channels: await top(p), more: p + 1 < TOPPAGES.length }); }
     if (q.resolve) return res.status(200).json({ channel: await resolve(q.resolve) });
     if (q.feed) return res.status(200).json({ items: await feed(String(q.feed)) });
     res.status(400).json({ error: 'chybí parametr' });
