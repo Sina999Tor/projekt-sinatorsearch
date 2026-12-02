@@ -85,16 +85,45 @@ const strip = h => dec(String(h || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, 
 const absu = (u, base) => { try { return new URL(u, base).href; } catch (e) { return ''; } };
 const imgIn = h => { const m = String(h || '').match(/<img[^>]+(?:data-src|src)="([^"]+)"/i); return m ? dec(m[1]) : ''; };
 const deslug = s => decodeURIComponent(s).replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
-async function webSz() {
-  const html = await get(SZ + '/popularni-porady'), seen = {}, order = [];
-  const re = /<a\b[^>]*href="(?:https?:\/\/podcasty\.seznam\.cz)?(\/podcast\/[^"#?]+)"[^>]*>([\s\S]*?)<\/a>/g; let m;
+async function getWith(url, headers) { const r = await fetch(url, { headers }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }
+function splitCount(text, slug) {   // "Vlevo dole550 epizod" -> název + počet epizod (číslice na konci názvu se rozliší podle adresy pořadu)
+  const m = String(text || '').match(/^(.*?)(\d+)\s*epizod\w*$/i); if (!m) return { name: String(text || '').trim(), subs: '' };
+  let name = m[1], d = m[2]; const st = (String(slug || '').match(/(\d+)$/) || [])[1];
+  if (st && d.startsWith(st) && d.length > st.length) { name += st; d = d.slice(st.length); }
+  return { name: name.trim(), subs: d + ' epizod' };
+}
+function szFromHtml(html) {
+  const seen = {}, order = [], re = /<a\b[^>]*href="(?:https?:\/\/podcasty\.seznam\.cz)?(\/podcast\/[^"#?]+)"[^>]*>([\s\S]*?)<\/a>/g; let m;
   while ((m = re.exec(html))) {
     const slug = m[1], inner = m[2], t = strip(inner);
     const e = seen[slug] || (seen[slug] = { id: '', name: '', thumb: '', subs: '', url: SZ + slug, src: 'sz' }); if (!order.includes(slug)) order.push(slug);
     const im = imgIn(inner); if (im && !e.thumb) e.thumb = absu(im, SZ);
-    if (t && !t.startsWith('/podcast')) { const mm = t.match(/^(.+?)\s+(\d+)\s*epizod\w*$/i) || t.match(/^(.*?)\s*(\d+)\s*epizod\w*$/i); if (mm && mm[1]) { e.name = e.name || mm[1].trim(); e.subs = e.subs || mm[2] + ' epizod'; } else if (!e.name) e.name = t; }
+    if (t && !t.startsWith('/podcast') && !e.name) { const sc = splitCount(t.replace(/\s+(\d+\s*epizod\w*)$/i, '$1'), slug.replace('/podcast/', '')); e.name = sc.name; e.subs = e.subs || sc.subs; }
   }
-  return { items: order.map(s => { const e = seen[s]; if (!e.name) e.name = deslug(s.replace('/podcast/', '')); return e; }), more: false };
+  return order.map(s => { const e = seen[s]; if (!e.name) e.name = deslug(s.replace('/podcast/', '')); return e; });
+}
+function szFromMd(md) {
+  const seen = {}, order = [], re = /\[([^\]\n]+?)\]\(https?:\/\/podcasty\.seznam\.cz\/podcast\/([^)\s#?]+)[^)]*\)/g; let m;
+  while ((m = re.exec(md))) {
+    const slug = m[2], t = m[1].trim(); if (t.startsWith('/podcast') || seen[slug]) continue;
+    const sc = splitCount(t, slug); seen[slug] = 1; order.push({ id: '', name: sc.name || deslug(slug), thumb: '', subs: sc.subs, url: SZ + '/podcast/' + slug, src: 'sz' });
+  }
+  return order;
+}
+function szSlugs(html) {
+  const seen = {}, out = [], re = /\/podcast\/([a-z0-9][a-z0-9-]{1,80})(?=["'?#\\\s<])/gi; let m;
+  while ((m = re.exec(html))) { const s = m[1].toLowerCase(); if (seen[s] || /^(feed|rss|api)$/.test(s)) continue; seen[s] = 1; out.push({ id: '', name: deslug(s), thumb: '', subs: '', url: SZ + '/podcast/' + s, src: 'sz' }); }
+  return out;
+}
+async function webSz() {
+  const url = SZ + '/popularni-porady', dbg = []; let html = '';
+  for (const hdr of [H, { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Accept': 'text/html', 'Accept-Language': 'cs-CZ,cs;q=0.9' }]) {
+    try { html = await getWith(url, hdr); if (html && html.length > 500) break; } catch (e) { dbg.push('přímo: ' + (e.message || e)); }
+  }
+  let items = html ? szFromHtml(html) : [];
+  if (!items.length) { try { items = szFromMd(await get('https://r.jina.ai/' + url)); if (!items.length) dbg.push('záloha: žádné pořady'); } catch (e) { dbg.push('záloha: ' + (e.message || e)); } }
+  if (!items.length && html) { items = szSlugs(html); if (!items.length) dbg.push('stránka bez odkazů na pořady (' + html.length + ' B)'); }
+  return { items, more: false, debug: items.length ? '' : (dbg.join('; ') || 'prázdná odpověď') };
 }
 const CPCATS = {};
 async function webCp(cat) {
@@ -104,11 +133,13 @@ async function webCp(cat) {
     const href = dec(m[1]), inner = m[2], cm = href.match(/objevuj\?category=(\d+)/);
     if (cm) { cur = +cm[1]; curName = strip(inner); if (curName) CPCATS[cur] = curName; continue; }
     const pm = href.match(/^(?:https?:\/\/ceskepodcasty\.cz)?\/podcast\/([^"?#\/]+)/); if (!pm) continue;
-    const slug = pm[1], t = strip(inner), im = imgIn(inner);
+    const slug = pm[1], t = strip(inner); let im = imgIn(inner), hero = '';
+    if (/^poslechnout$/i.test(t)) { const back = html.slice(Math.max(0, m.index - 1500), m.index), h3 = [...back.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/g)].pop(), ig = [...back.matchAll(/<img[^>]+(?:data-src|src)="([^"]+)"/g)].pop(); if (h3) hero = strip(h3[1]); if (!im && ig) im = dec(ig[1]); }
     const after = (html.slice(re.lastIndex, re.lastIndex + 200).match(/^\s*([^<]{1,80})/) || [])[1];
     const e = seen[slug] || (seen[slug] = { id: '', name: '', thumb: '', subs: '', url: CP + '/podcast/' + slug, src: 'cp', cat: cur }); if (!order.includes(slug)) order.push(slug);
     if (im && !e.thumb) { let u = im; try { const x = new URL(u, CP); if (/_next\/image/.test(x.pathname) && x.searchParams.get('url')) u = x.searchParams.get('url'); else u = x.href; } catch (er) {} e.thumb = u; }
     if (t && !e.name && !/^poslechnout$/i.test(t)) { e.name = t; if (after && after.trim()) e.subs = dec(after.trim()); }
+    if (hero && !e.name) e.name = hero;
   }
   let items = order.map(s => { const e = seen[s]; if (!e.name) e.name = deslug(s); return e; });
   if (cat) items = items.filter(x => String(x.cat) === String(cat));
