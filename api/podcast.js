@@ -115,6 +115,24 @@ function szSlugs(html) {
   while ((m = re.exec(html))) { const s = m[1].toLowerCase(); if (seen[s] || /^(feed|rss|api)$/.test(s)) continue; seen[s] = 1; out.push({ id: '', name: deslug(s), thumb: '', subs: '', url: SZ + '/podcast/' + s, src: 'sz' }); }
   return out;
 }
+
+// Doplnění obrázků, názvů s diakritikou a počtu epizod ze stránek jednotlivých pořadů Seznam Podcastů
+async function enrichSz(items) {
+  await Promise.all(items.slice(0, 24).map(async e => {
+    if (e.thumb && /[^\x00-\x7f]/.test(e.name) && e.subs) return;
+    try {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+      const r = await fetch(e.url, { headers: H, signal: c.signal }); clearTimeout(t); if (!r.ok) return;
+      const html = await r.text();
+      const og = p => { const m = html.match(new RegExp('<meta[^>]+(?:property|name)=["\']' + p + '["\'][^>]+content=["\']([^"\']*)', 'i')) || html.match(new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]+(?:property|name)=["\']' + p + '["\']', 'i')); return m ? dec(m[1]) : ''; };
+      const img = og('og:image'); if (img && !e.thumb) e.thumb = absu(img, SZ);
+      let ti = og('og:title') || strip((html.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || ''); ti = ti.replace(/\s*[|–—-]\s*Seznam Podcasty.*$/i, '').trim();
+      if (ti && norm(ti) === norm(e.name)) e.name = ti;
+      if (!e.subs) { const ec = html.match(/(\d[\d\s]*)\s*epizod/i); if (ec) e.subs = ec[1].replace(/\s/g, '') + ' epizod'; }
+    } catch (er) {}
+  }));
+  return items;
+}
 async function webSz() {
   const url = SZ + '/popularni-porady', dbg = []; let html = '';
   for (const hdr of [H, { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Accept': 'text/html', 'Accept-Language': 'cs-CZ,cs;q=0.9' }]) {
@@ -123,6 +141,7 @@ async function webSz() {
   let items = html ? szFromHtml(html) : [];
   if (!items.length) { try { items = szFromMd(await get('https://r.jina.ai/' + url)); if (!items.length) dbg.push('záloha: žádné pořady'); } catch (e) { dbg.push('záloha: ' + (e.message || e)); } }
   if (!items.length && html) { items = szSlugs(html); if (!items.length) dbg.push('stránka bez odkazů na pořady (' + html.length + ' B)'); }
+  if (items.length) items = await enrichSz(items);
   return { items, more: false, debug: items.length ? '' : (dbg.join('; ') || 'prázdná odpověď') };
 }
 const CPCATS = {};
