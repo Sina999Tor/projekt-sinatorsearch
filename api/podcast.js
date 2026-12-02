@@ -133,6 +133,30 @@ async function web(src, page, cat) {
   throw new Error('neznámý zdroj');
 }
 
+// ===== Přehrávání v appce: RSS kanál pořadu (přes katalog iTunes) a seznam epizod =====
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+async function rssFor(name) {
+  const n = norm(name); if (!n) throw new Error('chybí název');
+  for (const cc of ['CZ', 'SK', 'US']) {
+    let j; try { j = JSON.parse(await get('https://itunes.apple.com/search?media=podcast&entity=podcast&limit=8&country=' + cc + '&term=' + encodeURIComponent(name))); } catch (e) { continue; }
+    const rs = (j.results || []).filter(r => r.feedUrl);
+    const best = rs.find(r => norm(r.collectionName) === n) || rs.find(r => { const m = norm(r.collectionName); return m && (m.includes(n) || n.includes(m)) && Math.min(m.length, n.length) >= 4; });
+    if (best) return { feed: best.feedUrl, title: best.collectionName, thumb: best.artworkUrl600 || '' };
+  }
+  throw new Error('Pořad nebyl nalezen v katalogu podcastů');
+}
+const cdata = s => String(s || '').replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1');
+const tagv = (x, n) => { const m = x.match(new RegExp('<' + n + '[^>]*>([\\s\\S]*?)</' + n + '>', 'i')); return m ? cdata(m[1]).trim() : ''; };
+const durF = d => { if (/^\d+$/.test(d)) { const s = +d, h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ' h ' : '') + m + ' min'; } return d; };
+async function episodes(feed) {
+  if (!/^https?:\/\//i.test(feed) || /^https?:\/\/(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[)/i.test(feed)) throw new Error('špatný odkaz na kanál');
+  const xml = await get(feed);
+  return xml.split(/<item[\s>]/i).slice(1, 80).map(it => {
+    const enc = (it.match(/<enclosure[^>]+url=["']([^"']+)["']/i) || [])[1]; let d = tagv(it, 'pubDate'); try { d = new Date(d).toISOString(); } catch (e) { d = ''; }
+    return { title: strip(dec(tagv(it, 'title'))), url: enc ? dec(enc) : '', date: d, dur: durF(tagv(it, 'itunes:duration')) };
+  }).filter(x => x.url && x.title).slice(0, 60);
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate=86400');
@@ -141,6 +165,8 @@ module.exports = async (req, res) => {
     if (q.q) return res.status(200).json({ channels: await search(String(q.q).slice(0, 100)) });
     if (q.top) { const p = Math.max(0, parseInt(q.page, 10) || 0); const yt = q.kind === 'yt'; return res.status(200).json({ channels: await top(p, yt ? 'yt' : ''), more: p + 1 < (yt ? TOPPAGES_YT : TOPPAGES).length }); }
     if (q.web) return res.status(200).json(await web(String(q.web), parseInt(q.page, 10) || 0, String(q.cat || '').replace(/[^\w\/-]/g, '')));
+    if (q.rss) return res.status(200).json(await rssFor(String(q.rss).slice(0, 120)));
+    if (q.eps) return res.status(200).json({ items: await episodes(String(q.eps)) });
     if (q.resolve) return res.status(200).json({ channel: await resolve(q.resolve) });
     if (q.feed) return res.status(200).json({ items: await feed(String(q.feed)) });
     res.status(400).json({ error: 'chybí parametr' });
