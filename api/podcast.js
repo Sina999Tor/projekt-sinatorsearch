@@ -78,6 +78,61 @@ async function top(page, kind) {
   }); });
   return Object.values(ch).sort((x, y) => y.views - x.views).slice(0, 40).map(c => ({ id: c.id, name: c.name, thumb: c.thumb, subs: '▶ ' + fmtV(c.views) + ' zhlédnutí v top videích' }));
 }
+
+// ===== Weby s podcasty: Seznam Podcasty (populární), ČeskéPodcasty.cz, Audiolibrix =====
+const SZ = 'https://podcasty.seznam.cz', CP = 'https://ceskepodcasty.cz', AL = 'https://www.audiolibrix.com';
+const strip = h => dec(String(h || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim());
+const absu = (u, base) => { try { return new URL(u, base).href; } catch (e) { return ''; } };
+const imgIn = h => { const m = String(h || '').match(/<img[^>]+(?:data-src|src)="([^"]+)"/i); return m ? dec(m[1]) : ''; };
+const deslug = s => decodeURIComponent(s).replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+async function webSz() {
+  const html = await get(SZ + '/popularni-porady'), seen = {}, order = [];
+  const re = /<a\b[^>]*href="(?:https?:\/\/podcasty\.seznam\.cz)?(\/podcast\/[^"#?]+)"[^>]*>([\s\S]*?)<\/a>/g; let m;
+  while ((m = re.exec(html))) {
+    const slug = m[1], inner = m[2], t = strip(inner);
+    const e = seen[slug] || (seen[slug] = { id: '', name: '', thumb: '', subs: '', url: SZ + slug, src: 'sz' }); if (!order.includes(slug)) order.push(slug);
+    const im = imgIn(inner); if (im && !e.thumb) e.thumb = absu(im, SZ);
+    if (t && !t.startsWith('/podcast')) { const mm = t.match(/^(.+?)\s+(\d+)\s*epizod\w*$/i) || t.match(/^(.*?)\s*(\d+)\s*epizod\w*$/i); if (mm && mm[1]) { e.name = e.name || mm[1].trim(); e.subs = e.subs || mm[2] + ' epizod'; } else if (!e.name) e.name = t; }
+  }
+  return { items: order.map(s => { const e = seen[s]; if (!e.name) e.name = deslug(s.replace('/podcast/', '')); return e; }), more: false };
+}
+const CPCATS = {};
+async function webCp(cat) {
+  const html = await get(CP + '/'), seen = {}, order = []; let cur = 0, curName = '';
+  const re = /<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g; let m;
+  while ((m = re.exec(html))) {
+    const href = dec(m[1]), inner = m[2], cm = href.match(/objevuj\?category=(\d+)/);
+    if (cm) { cur = +cm[1]; curName = strip(inner); if (curName) CPCATS[cur] = curName; continue; }
+    const pm = href.match(/^(?:https?:\/\/ceskepodcasty\.cz)?\/podcast\/([^"?#\/]+)/); if (!pm) continue;
+    const slug = pm[1], t = strip(inner), im = imgIn(inner);
+    const after = (html.slice(re.lastIndex, re.lastIndex + 200).match(/^\s*([^<]{1,80})/) || [])[1];
+    const e = seen[slug] || (seen[slug] = { id: '', name: '', thumb: '', subs: '', url: CP + '/podcast/' + slug, src: 'cp', cat: cur }); if (!order.includes(slug)) order.push(slug);
+    if (im && !e.thumb) { let u = im; try { const x = new URL(u, CP); if (/_next\/image/.test(x.pathname) && x.searchParams.get('url')) u = x.searchParams.get('url'); else u = x.href; } catch (er) {} e.thumb = u; }
+    if (t && !e.name && !/^poslechnout$/i.test(t)) { e.name = t; if (after && after.trim()) e.subs = dec(after.trim()); }
+  }
+  let items = order.map(s => { const e = seen[s]; if (!e.name) e.name = deslug(s); return e; });
+  if (cat) items = items.filter(x => String(x.cat) === String(cat));
+  return { items, more: false };
+}
+async function webAl(page, cat) {
+  const url = AL + '/cs/Podcast' + (cat ? '/Category/' + cat : '') + '?sortBy=ListenCount' + (page ? '&page=' + page : '');
+  const html = await get(url), out = [], seen = {}, imgs = {};
+  let m; const ri = /<img[^>]+src="(https:\/\/[^"]*podcast-covers\/(\d+)\/[^"]*)"/g; while ((m = ri.exec(html))) imgs[m[2]] = dec(m[1]);
+  const re = /<h2[^>]*>\s*<a[^>]*href="([^"]*\/Podcast\/(\d+)\/[^"?#]*)"[^>]*>([\s\S]*?)<\/a>/g;
+  while ((m = re.exec(html))) {
+    const id = m[2]; if (seen[id]) continue; seen[id] = 1;
+    const au = (html.slice(re.lastIndex, re.lastIndex + 900).match(/Autor:\s*(?:<[^>]*>\s*)*([^<]{2,80})/) || [])[1];
+    out.push({ id: '', name: strip(m[3]), thumb: imgs[id] || '', subs: au ? dec(au.trim()) : '', url: absu(dec(m[1]), AL), src: 'al' });
+  }
+  return { items: out, more: out.length > 0 && page < 25 };
+}
+async function web(src, page, cat) {
+  if (src === 'sz') return webSz();
+  if (src === 'cp') return webCp(cat);
+  if (src === 'al') return webAl(page, cat);
+  throw new Error('neznámý zdroj');
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate=86400');
@@ -85,6 +140,7 @@ module.exports = async (req, res) => {
     const q = req.query || {};
     if (q.q) return res.status(200).json({ channels: await search(String(q.q).slice(0, 100)) });
     if (q.top) { const p = Math.max(0, parseInt(q.page, 10) || 0); const yt = q.kind === 'yt'; return res.status(200).json({ channels: await top(p, yt ? 'yt' : ''), more: p + 1 < (yt ? TOPPAGES_YT : TOPPAGES).length }); }
+    if (q.web) return res.status(200).json(await web(String(q.web), parseInt(q.page, 10) || 0, String(q.cat || '').replace(/[^\w\/-]/g, '')));
     if (q.resolve) return res.status(200).json({ channel: await resolve(q.resolve) });
     if (q.feed) return res.status(200).json({ items: await feed(String(q.feed)) });
     res.status(400).json({ error: 'chybí parametr' });
