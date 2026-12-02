@@ -49,14 +49,23 @@ const TOPPAGES = [
   ['podcast hudba česky', 'podcast filmy seriály česky', 'podcast cestování česky', 'podcast vaření česky', 'podcast hry gaming česky'],
   ['podcast auta česky', 'podcast pro rodiče děti česky', 'podcast duchovno spiritualita česky', 'podcast angličtina česky', 'slovenský podcast životný štýl']
 ];
+const TOPPAGES_YT = [
+  ['česky', 'česká zábava', 'slovensky', 'vtipné česky', 'recenze česky', 'vlog česky'],
+  ['hry česky gameplay', 'minecraft česky', 'slovenský youtuber', 'let\'s play česky'],
+  ['technika recenze česky', 'mobil recenze česky', 'návody česky', 'dílna DIY česky'],
+  ['vaření recept česky', 'cestování česky', 'auta test česky', 'motorky česky'],
+  ['sport highlights česky', 'fitness cvičení česky', 'hudba česky klip', 'film trailer česky'],
+  ['historie dokument česky', 'věda zajímavosti česky', 'záhady krimi česky', 'zprávy komentář česky'],
+  ['pohádky pro děti česky', 'móda krása česky', 'finance investování česky', 'slovenský youtuber hry']
+];
 function views(t) {
   const m = String(t || '').toLowerCase().replace(/[\s\u00a0]/g, '').match(/([\d.,]+)(mld|mil|tis|k|m|b)?/); if (!m) return 0;
   const n = parseFloat(m[1].replace(',', '.')); if (isNaN(n)) return 0;
   return Math.round(n * ({ mld: 1e9, b: 1e9, mil: 1e6, m: 1e6, tis: 1e3, k: 1e3 }[m[2]] || 1));
 }
 const fmtV = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',').replace(',0', '') + ' mil.' : n >= 1e3 ? Math.round(n / 1e3) + ' tis.' : String(n);
-async function top(page) {
-  const qs = TOPPAGES[page] || [];
+async function top(page, kind) {
+  const qs = (kind === 'yt' ? TOPPAGES_YT : TOPPAGES)[page] || [];
   const pages = await Promise.allSettled(qs.map(q => get('https://www.youtube.com/results?hl=cs&gl=CZ&sp=CAMSAhAB&search_query=' + encodeURIComponent(q)).then(initial)));
   const ch = {};
   pages.forEach(p => { if (p.status !== 'fulfilled') return; const seenV = {}; walk(p.value, (k, v) => {
@@ -75,7 +84,7 @@ module.exports = async (req, res) => {
   try {
     const q = req.query || {};
     if (q.q) return res.status(200).json({ channels: await search(String(q.q).slice(0, 100)) });
-    if (q.top) { const p = Math.max(0, parseInt(q.page, 10) || 0); return res.status(200).json({ channels: await top(p), more: p + 1 < TOPPAGES.length }); }
+    if (q.top) { const p = Math.max(0, parseInt(q.page, 10) || 0); const yt = q.kind === 'yt'; return res.status(200).json({ channels: await top(p, yt ? 'yt' : ''), more: p + 1 < (yt ? TOPPAGES_YT : TOPPAGES).length }); }
     if (q.resolve) return res.status(200).json({ channel: await resolve(q.resolve) });
     if (q.feed) return res.status(200).json({ items: await feed(String(q.feed)) });
     res.status(400).json({ error: 'chybí parametr' });
