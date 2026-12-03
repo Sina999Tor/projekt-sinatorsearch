@@ -207,6 +207,36 @@ async function episodes(feed) {
   }).filter(x => x.url && x.title).slice(0, 60);
 }
 
+// ===== Právě hraje v rádiu: název skladby z ICY metadat internetového streamu =====
+function icyDecode(buf) {
+  let t = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+  if (t.includes('\uFFFD')) { try { t = new TextDecoder('windows-1250').decode(buf); } catch (e) { t = Buffer.from(buf).toString('latin1'); } }
+  return t;
+}
+async function nowPlaying(url) {
+  if (!/^https?:\/\//i.test(url) || /^https?:\/\/(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[)/i.test(url) || /\.m3u8(\?|$)/i.test(url)) throw new Error('nepodporovaný stream');
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6500);
+  try {
+    const r = await fetch(url, { headers: { 'Icy-MetaData': '1', 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36' }, signal: ctl.signal, redirect: 'follow' });
+    const metaint = parseInt(r.headers.get('icy-metaint') || '0', 10);
+    if (!r.ok || !metaint || metaint > 65536 || !r.body) return { title: '', note: 'stream neposílá metadata' };
+    const reader = r.body.getReader(); let buf = Buffer.alloc(0), pos = 0;
+    const need = async n => { while (buf.length < n) { const { done, value } = await reader.read(); if (done) return false; buf = Buffer.concat([buf, Buffer.from(value)]); } return true; };
+    for (let k = 0; k < 3; k++) {   // první blok bývá prázdný → zkusit i další
+      if (!(await need(pos + metaint + 1))) break;
+      const len = buf[pos + metaint] * 16; pos += metaint + 1;
+      if (len > 0) {
+        if (!(await need(pos + len))) break;
+        const raw = icyDecode(buf.subarray(pos, pos + len)).replace(/\0+$/, '');
+        const m = raw.match(/StreamTitle='([\s\S]*?)';(?:\s*\w+=|\s*$)/) || raw.match(/StreamTitle='([\s\S]*?)'/);
+        const title = m ? m[1].trim() : '';
+        return { title: title.length > 1 && !/^-+$/.test(title) ? title.slice(0, 200) : '' };
+      }
+    }
+    return { title: '' };
+  } finally { clearTimeout(timer); ctl.abort(); }
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate=86400');
@@ -215,6 +245,7 @@ module.exports = async (req, res) => {
     if (q.q) return res.status(200).json({ channels: await search(String(q.q).slice(0, 100)) });
     if (q.top) { const p = Math.max(0, parseInt(q.page, 10) || 0); const yt = q.kind === 'yt'; return res.status(200).json({ channels: await top(p, yt ? 'yt' : ''), more: p + 1 < (yt ? TOPPAGES_YT : TOPPAGES).length }); }
     if (q.web) return res.status(200).json(await web(String(q.web), parseInt(q.page, 10) || 0, String(q.cat || '').replace(/[^\w\/-]/g, '')));
+    if (q.np) { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json(await nowPlaying(String(q.np).slice(0, 400))); }
     if (q.rss) return res.status(200).json(await rssFor(String(q.rss).slice(0, 120)));
     if (q.eps) return res.status(200).json({ items: await episodes(String(q.eps)) });
     if (q.resolve) return res.status(200).json({ channel: await resolve(q.resolve) });
