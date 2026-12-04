@@ -207,17 +207,26 @@ async function episodes(feed) {
   }).filter(x => x.url && x.title).slice(0, 60);
 }
 
-// ===== Právě hraje v rádiu: název skladby z ICY metadat internetového streamu =====
+// ===== Právě hraje v rádiu: název skladby =====
+// 1) ICY metadata přímo ze streamu (fetch; pro starší Shoutcast „ICY 200 OK“ vlastní TCP klient)
+// 2) když stream metadata neposílá (např. Evropa 2): veřejný playlist na onlineradiobox.com podle názvu stanice
+const NP_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 function icyDecode(buf) {
   let t = new TextDecoder('utf-8', { fatal: false }).decode(buf);
   if (t.includes('\uFFFD')) { try { t = new TextDecoder('windows-1250').decode(buf); } catch (e) { t = Buffer.from(buf).toString('latin1'); } }
   return t;
 }
-async function nowPlaying(url) {
-  if (!/^https?:\/\//i.test(url) || /^https?:\/\/(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[)/i.test(url) || /\.m3u8(\?|$)/i.test(url)) throw new Error('nepodporovaný stream');
+function icyTitle(buf) {
+  const raw = icyDecode(buf).replace(/\0+$/, '');
+  const m = raw.match(/StreamTitle='([\s\S]*?)';(?:\s*\w+=|\s*$)/) || raw.match(/StreamTitle='([\s\S]*?)'/);
+  const title = m ? m[1].trim() : '';
+  return title.length > 1 && !/^-+$/.test(title) ? title.slice(0, 200) : '';
+}
+const badStream = u => !/^https?:\/\//i.test(u) || /^https?:\/\/(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[)/i.test(u) || /\.m3u8(\?|$)/i.test(u);
+async function icyFetch(url) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6500);
   try {
-    const r = await fetch(url, { headers: { 'Icy-MetaData': '1', 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36' }, signal: ctl.signal, redirect: 'follow' });
+    const r = await fetch(url, { headers: { 'Icy-MetaData': '1', 'User-Agent': NP_UA }, signal: ctl.signal, redirect: 'follow' });
     const metaint = parseInt(r.headers.get('icy-metaint') || '0', 10);
     if (!r.ok || !metaint || metaint > 65536 || !r.body) return { title: '', note: 'stream neposílá metadata' };
     const reader = r.body.getReader(); let buf = Buffer.alloc(0), pos = 0;
@@ -225,16 +234,75 @@ async function nowPlaying(url) {
     for (let k = 0; k < 3; k++) {   // první blok bývá prázdný → zkusit i další
       if (!(await need(pos + metaint + 1))) break;
       const len = buf[pos + metaint] * 16; pos += metaint + 1;
-      if (len > 0) {
-        if (!(await need(pos + len))) break;
-        const raw = icyDecode(buf.subarray(pos, pos + len)).replace(/\0+$/, '');
-        const m = raw.match(/StreamTitle='([\s\S]*?)';(?:\s*\w+=|\s*$)/) || raw.match(/StreamTitle='([\s\S]*?)'/);
-        const title = m ? m[1].trim() : '';
-        return { title: title.length > 1 && !/^-+$/.test(title) ? title.slice(0, 200) : '' };
-      }
+      if (len > 0) { if (!(await need(pos + len))) break; return { title: icyTitle(buf.subarray(pos, pos + len)) }; }
     }
     return { title: '' };
   } finally { clearTimeout(timer); ctl.abort(); }
+}
+const nodeNet = require('net'), nodeTls = require('tls');
+function icyTcp(url, hops) {   // záloha: Shoutcast v1 odpovídá „ICY 200 OK“, což fetch ani node:http neumí → vlastní jednoduchý HTTP klient
+  return new Promise(resolve => {
+    let u; try { u = new URL(url); } catch (e) { return resolve({ title: '' }); }
+    const secure = u.protocol === 'https:', port = u.port ? +u.port : (secure ? 443 : 80);
+    let done = false, buf = Buffer.alloc(0), bodyAt = -1, metaint = 0, pos = 0, blocks = 0, sock;
+    const timer = setTimeout(() => fin({ title: '' }), 6500);
+    const fin = v => { if (done) return; done = true; clearTimeout(timer); try { sock && sock.destroy(); } catch (e) {} resolve(v); };
+    try { sock = secure ? nodeTls.connect({ host: u.hostname, port, servername: u.hostname }) : nodeNet.connect({ host: u.hostname, port }); } catch (e) { return fin({ title: '' }); }
+    sock.on('error', () => fin({ title: '' })); sock.on('close', () => fin({ title: '' }));
+    sock.write('GET ' + (u.pathname || '/') + (u.search || '') + ' HTTP/1.0\r\nHost: ' + u.host + '\r\nUser-Agent: ' + NP_UA + '\r\nIcy-MetaData: 1\r\nConnection: close\r\n\r\n');
+    sock.on('data', chunk => {
+      buf = Buffer.concat([buf, chunk]);
+      if (bodyAt < 0) {
+        const he = buf.indexOf('\r\n\r\n'); if (he < 0) { if (buf.length > 16384) fin({ title: '' }); return; }
+        const head = buf.subarray(0, he).toString('latin1'); bodyAt = he + 4;
+        const code = parseInt((head.match(/^\S+\s+(\d{3})/) || [])[1] || '0', 10);
+        const loc = (head.match(/^location:\s*(.+)$/im) || [])[1];
+        if ([301, 302, 303, 307, 308].includes(code) && loc && (hops || 0) < 3) { done = true; clearTimeout(timer); try { sock.destroy(); } catch (e) {} return resolve(icyTcp(new URL(loc.trim(), url).href, (hops || 0) + 1)); }
+        metaint = parseInt((head.match(/^icy-metaint:\s*(\d+)/im) || [])[1] || '0', 10);
+        if (!metaint || metaint > 65536) return fin({ title: '', note: 'stream neposílá metadata' });
+        pos = bodyAt;
+      }
+      for (;;) {
+        if (buf.length < pos + metaint + 1) return;
+        const len = buf[pos + metaint] * 16; if (buf.length < pos + metaint + 1 + len) return;
+        const start = pos + metaint + 1;
+        if (len > 0) return fin({ title: icyTitle(buf.subarray(start, start + len)) });
+        pos = start; if (++blocks >= 3) return fin({ title: '' });
+      }
+    });
+  });
+}
+const ORB = { slugs: {}, fail: {} };
+async function orbFind(name) {
+  const base = norm(name).replace(/ (sk|cz)$/, '').trim(); if (!base) return null;
+  if (ORB.slugs[base]) return ORB.slugs[base];
+  if (ORB.fail[base] && Date.now() - ORB.fail[base] < 600000) return null;
+  const known = { 'evropa 2': 'cz/evropa2' }; let found = known[base] || null;
+  for (const cc of ['cz', 'sk']) {
+    for (let p = 0; p < 6 && !found; p++) {
+      let html; try { html = await get('https://onlineradiobox.com/' + cc + '/' + (p ? '?p=' + p : '')); } catch (e) { break; }
+      const re = new RegExp('<a[^>]+href="(?:https?:\\/\\/onlineradiobox\\.com)?\\/' + cc + '\\/([a-z0-9_-]+)\\/?(?:\\?[^"]*)?"[^>]*>([\\s\\S]*?)<\\/a>', 'gi'); let m;
+      while ((m = re.exec(html))) { if (norm(strip(m[2])) === base) { found = cc + '/' + m[1]; break; } }
+    }
+    if (found) break;
+  }
+  if (found) ORB.slugs[base] = found; else ORB.fail[base] = Date.now();
+  return found;
+}
+async function orbNow(name) {
+  const slug = await orbFind(name); if (!slug) return '';
+  const html = await get('https://onlineradiobox.com/' + slug + '/playlist/?lang=en');
+  for (const row of (html.match(/<tr[\s\S]*?<\/tr>/gi) || [])) {
+    const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(c => strip(c[1]));
+    if (cells.length >= 2 && /^(live|živě|zive|zivě)$/i.test(cells[0]) && cells[1]) return cells[1].slice(0, 200);
+  }
+  return '';
+}
+async function nowPlaying(url, name) {
+  if (badStream(url)) throw new Error('nepodporovaný stream');
+  let r; try { r = await icyFetch(url); } catch (e) { try { r = await icyTcp(url); } catch (e2) { r = { title: '' }; } }
+  if (!r.title && name) { try { const o = await orbNow(name); if (o) return { title: o, src: 'orb' }; } catch (e) {} }
+  return r;
 }
 
 module.exports = async (req, res) => {
@@ -245,7 +313,7 @@ module.exports = async (req, res) => {
     if (q.q) return res.status(200).json({ channels: await search(String(q.q).slice(0, 100)) });
     if (q.top) { const p = Math.max(0, parseInt(q.page, 10) || 0); const yt = q.kind === 'yt'; return res.status(200).json({ channels: await top(p, yt ? 'yt' : ''), more: p + 1 < (yt ? TOPPAGES_YT : TOPPAGES).length }); }
     if (q.web) return res.status(200).json(await web(String(q.web), parseInt(q.page, 10) || 0, String(q.cat || '').replace(/[^\w\/-]/g, '')));
-    if (q.np) { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json(await nowPlaying(String(q.np).slice(0, 400))); }
+    if (q.np) { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json(await nowPlaying(String(q.np).slice(0, 400), String(q.n || '').slice(0, 80))); }
     if (q.rss) return res.status(200).json(await rssFor(String(q.rss).slice(0, 120)));
     if (q.eps) return res.status(200).json({ items: await episodes(String(q.eps)) });
     if (q.resolve) return res.status(200).json({ channel: await resolve(q.resolve) });
