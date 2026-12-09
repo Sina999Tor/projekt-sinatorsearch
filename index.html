@@ -64083,6 +64083,11 @@ window.sfFrAuto=async function(id,t){
   function mine() { var a = jget(LS, []); return Array.isArray(a) ? a : []; }
   function save(a) { try { localStorage.setItem(LS, JSON.stringify(a)); } catch (e) {} }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function dec(s) {   // názvy z RSS chodí s HTML entitami (&#x10D; …), někdy i dvojitě zakódované → dekódovat, zbavit značek a CDATA
+    s = String(s == null ? '' : s);
+    for (var k = 0; k < 3 && /&(#x?[0-9a-f]+|[a-z][a-z0-9]*);/i.test(s); k++) { var t = document.createElement('textarea'); t.innerHTML = s; if (t.value === s) break; s = t.value; }
+    return s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
   function toast(m) { try { showToast(m); } catch (e) {} }
   function isMine(c) { var l = (c.name || '').toLowerCase(); return mine().some(function (x) { return c.id ? x.id === c.id : (c.url && x.url === c.url) || (!x.id && x.name.toLowerCase() === l); }); }
   function fmt(n) { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + ' mil.' : n >= 1e3 ? Math.round(n / 1e3) + ' tis.' : String(n); }
@@ -64133,9 +64138,9 @@ window.sfFrAuto=async function(id,t){
   if (!window.sinYtLaunch) window.sinYtLaunch = launch;
   function openCh(c) { toast('Otevírám SmartTube — ' + c.name); if (c.id) { fbInc(c.id, 'o', 1); launch('youtube://www.youtube.com/channel/' + c.id); } else launch('youtube://search?q=' + encodeURIComponent(c.name)); }
   function addCh(c) {
-    if (isMine(c)) return; var a = mine(); a.unshift({ id: c.id || '', name: c.name || c.id, thumb: c.thumb || '', url: c.url || '', feed: c.feed || '', added: Date.now() }); save(a);
+    if (isMine(c)) return; var a = mine(); a.unshift({ id: c.id || '', name: dec(c.name || c.id), thumb: c.thumb || '', url: c.url || '', feed: c.feed || '', added: Date.now() }); save(a);
     if (c.id) { fbPatch(c.id, { n: c.name, t: c.thumb || '', a: Date.now() }); fbInc(c.id, 's', 1); }
-    toast('Přidáno: ' + c.name);
+    toast('Přidáno: ' + dec(c.name));
   }
   function delCh(c) { var a = mine().filter(function (x) { return c.id ? x.id !== c.id : x.name !== c.name; }); save(a); if (c.id) fbInc(c.id, 's', -1); toast('Odebráno: ' + c.name); }
 
@@ -64153,7 +64158,7 @@ window.sfFrAuto=async function(id,t){
     if (mode === 'mine' && c.url && !c.id) btn = bPlay(i) + bWeb(i) + bYt(i) + bDel(i);
     else if (mode === 'mine') btn = '<button type="button" data-a="open" data-i="' + i + '" style="' + BS + 'background:linear-gradient(135deg,#e50914,#b20710);border:none;color:#fff;">▶ SmartTube</button>' + (c.id ? '<button type="button" data-a="eps" data-i="' + i + '" style="' + BS + 'background:rgba(0,180,216,.15);border:1px solid #00b4d8;color:#7dd3fc;">🕒 Epizody</button>' : '') + '<button type="button" data-a="del" data-i="' + i + '" style="' + BS + 'background:transparent;border:1px solid #f87171;color:#fca5a5;">🗑 Odebrat</button>';
     else btn = (isMine(c) ? '<button type="button" data-a="del" data-i="' + i + '" style="' + BS + 'background:rgba(34,197,94,.18);border:1px solid #22c55e;color:#86efac;">✅ Odebírám</button>' : '<button type="button" data-a="add" data-i="' + i + '" style="' + BS + 'background:rgba(167,139,250,.18);border:1px solid #a78bfa;color:#ddd6fe;">➕ Přidat</button>') + (c.url ? bPlay(i) + bWeb(i) + bYt(i) : '<button type="button" data-a="open" data-i="' + i + '" style="' + BS + 'background:transparent;border:1px solid var(--border,#2a3350);color:#fff;">▶ Otevřít</button>');
-    return '<div style="background:var(--bg-elevated,#1a1a2e);border:1px solid var(--border,#2a3350);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;"><div style="display:flex;gap:12px;align-items:center;">' + th + '<div style="min-width:0;"><div style="font-weight:700;font-size:1.02rem;line-height:1.3;">' + (c.rank ? '<span style="color:#fbbf24;">' + c.rank + '.</span> ' : '') + esc(c.name) + '</div>' + (meta ? '<div style="font-size:.78rem;color:#00b4d8;margin-top:2px;">' + esc(meta) + '</div>' : '') + (c.desc ? '<div style="font-size:.76rem;color:var(--text-muted,#9aa);margin-top:3px;line-height:1.35;">' + esc(c.desc).slice(0, 140) + '</div>' : '') + '</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;">' + btn + '</div></div>';
+    return '<div style="background:var(--bg-elevated,#1a1a2e);border:1px solid var(--border,#2a3350);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;"><div style="display:flex;gap:12px;align-items:center;">' + th + '<div style="min-width:0;"><div style="font-weight:700;font-size:1.02rem;line-height:1.3;">' + (c.rank ? '<span style="color:#fbbf24;">' + c.rank + '.</span> ' : '') + esc(dec(c.name)) + '</div>' + (meta ? '<div style="font-size:.78rem;color:#00b4d8;margin-top:2px;">' + esc(meta) + '</div>' : '') + (c.desc ? '<div style="font-size:.76rem;color:var(--text-muted,#9aa);margin-top:3px;line-height:1.35;">' + esc(dec(c.desc)).slice(0, 140) + '</div>' : '') + '</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;">' + btn + '</div></div>';
   }
   var TABS = [['mine', '⭐ Moje'], ['add', '➕ Přidat'], ['topics', '🧭 Témata'], ['toprank', '🏆 Top CZ/SK'], ['web', '🌐 Weby'], ['new', '🆕 Naposledy přidané']];
   var WSRC = [['sz', 'Seznam Podcasty'], ['cp', 'České podcasty'], ['al', 'Audiolibrix']];
@@ -64175,7 +64180,7 @@ window.sfFrAuto=async function(id,t){
     var m = build(), n = mine().length;
     var tabs = TABS.map(function (t) { var on = st.tab === t[0]; return '<button type="button" data-a="tab" data-v="' + t[0] + '" style="' + BS + 'white-space:nowrap;' + (on ? 'background:#EEF1FF;color:#14172A;border:1px solid #EEF1FF;' : 'background:rgba(255,255,255,.07);color:#fff;border:1px solid var(--border,#2a3350);') + '">' + t[1] + (t[0] === 'mine' && n ? ' (' + n + ')' : '') + '</button>'; }).join('');
     var body = '';
-    if (st.ep) body = '<div style="display:flex;gap:10px;align-items:center;"><button type="button" data-a="epback" style="' + BS + 'background:rgba(255,255,255,.07);border:1px solid var(--border,#2a3350);color:#fff;">← Zpět</button><b>' + esc(st.ep.ch.name) + '</b></div><div id="pcList" style="display:flex;flex-direction:column;gap:10px;"></div>';
+    if (st.ep) body = '<div style="display:flex;gap:10px;align-items:center;"><button type="button" data-a="epback" style="' + BS + 'background:rgba(255,255,255,.07);border:1px solid var(--border,#2a3350);color:#fff;">← Zpět</button><b>' + esc(dec(st.ep.ch.name)) + '</b></div><div id="pcList" style="display:flex;flex-direction:column;gap:10px;"></div>';
     else if (st.tab === 'mine') body = '<input id="pcQ" type="text" value="' + esc(st.q) + '" placeholder="🔎 Hledat v odebíraných kanálech…" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-elevated,#1a1a2e);color:inherit;font-size:1rem;"><div id="pcList" style="display:flex;flex-direction:column;gap:10px;"></div>';
     else if (st.tab === 'add') body = '<div style="display:flex;gap:8px;"><input id="pcA" type="text" value="' + esc(st.q) + '" placeholder="Název kanálu, @handle nebo odkaz…" autocomplete="off" style="flex:1;min-width:0;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-elevated,#1a1a2e);color:inherit;font-size:1rem;"><button type="button" data-a="go" style="' + BS + 'background:rgba(167,139,250,.2);border:1px solid #a78bfa;color:#ddd6fe;">🔎 Hledat</button></div><div id="pcS" style="display:flex;gap:8px;flex-wrap:wrap;"></div><div id="pcList" style="display:flex;flex-direction:column;gap:10px;"></div>';
     else if (st.tab === 'topics') body = '<div style="display:flex;gap:8px;flex-wrap:wrap;">' + TOPICS.map(function (t) { var on = st.topic === t; return '<button type="button" data-a="topic" data-v="' + esc(t) + '" style="' + BS + (on ? 'background:#a78bfa;color:#14172A;border:1px solid #a78bfa;' : 'background:rgba(255,255,255,.07);color:#fff;border:1px solid var(--border,#2a3350);') + '">' + esc(t) + '</button>'; }).join('') + '</div><div id="pcList" style="display:flex;flex-direction:column;gap:10px;"></div>';
@@ -64194,7 +64199,7 @@ window.sfFrAuto=async function(id,t){
   function note(t) { return '<div style="opacity:.7;text-align:center;padding:28px 12px;line-height:1.6;">' + t + '</div>'; }
   function cards(arr, mode) { st.list = arr; return arr.length ? arr.map(function (c, i) { return card(c, i, mode); }).join('') : ''; }
   function list(keep) {
-    if (st.ep) { var e = st.ep; if (e.loading) return setList(note('⏳ Načítám epizody…')); if (!e.items.length) return setList(note(e.err ? esc(e.err) : 'Epizody se nepodařilo načíst.<br>Kanál můžeš otevřít přímo v SmartTube.')); st.list = e.items; return setList(e.items.map(function (v, i) { return '<div style="background:var(--bg-elevated,#1a1a2e);border:1px solid var(--border,#2a3350);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;"><div style="font-weight:700;line-height:1.3;">' + esc(v.title) + '</div><div style="font-size:.76rem;color:#00b4d8;">' + esc((v.published || v.date) ? new Date(v.published || v.date).toLocaleDateString('cs-CZ') + (v.dur ? ' · ' + v.dur : '') : '') + '</div><div>' + (e.web ? '<button type="button" data-a="play" data-i="' + i + '" style="' + BS + 'background:linear-gradient(135deg,#16a34a,#15803d);border:none;color:#fff;">▶ Přehrát</button>' : '<button type="button" data-a="vid" data-i="' + i + '" style="' + BS + 'background:linear-gradient(135deg,#e50914,#b20710);border:none;color:#fff;">▶ Pustit v SmartTube</button>') + '</div></div>'; }).join(''), keep); }
+    if (st.ep) { var e = st.ep; if (e.loading) return setList(note('⏳ Načítám epizody…')); if (!e.items.length) return setList(note(e.err ? esc(e.err) : 'Epizody se nepodařilo načíst.<br>Kanál můžeš otevřít přímo v SmartTube.')); st.list = e.items; return setList(e.items.map(function (v, i) { return '<div style="background:var(--bg-elevated,#1a1a2e);border:1px solid var(--border,#2a3350);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;"><div style="font-weight:700;line-height:1.3;">' + esc(dec(v.title)) + '</div><div style="font-size:.76rem;color:#00b4d8;">' + esc((v.published || v.date) ? new Date(v.published || v.date).toLocaleDateString('cs-CZ') + (v.dur ? ' · ' + v.dur : '') : '') + '</div><div>' + (e.web ? '<button type="button" data-a="play" data-i="' + i + '" style="' + BS + 'background:linear-gradient(135deg,#16a34a,#15803d);border:none;color:#fff;">▶ Přehrát</button>' : '<button type="button" data-a="vid" data-i="' + i + '" style="' + BS + 'background:linear-gradient(135deg,#e50914,#b20710);border:none;color:#fff;">▶ Pustit v SmartTube</button>') + '</div></div>'; }).join(''), keep); }
     if (st.tab === 'mine') {
       var q = (st.q || '').toLowerCase(), all = mine(), arr = all.filter(function (x) { return !q || x.name.toLowerCase().indexOf(q) >= 0; });
       if (!all.length) return setList(note('Zatím nic neodebíráš.<br>V záložce <b>➕ Přidat</b> najdeš kanál podle názvu, nebo se podívej do <b>🧭 Témata</b> a <b>🏆 Top CZ/SK</b>.'), keep);
@@ -64270,7 +64275,7 @@ window.sfFrAuto=async function(id,t){
     AUD.addEventListener('error', function () { awake(false); toast('⚠️ Epizodu se nepodařilo přehrát (zkus „Otevřít web“)'); }); return AUD;
   }
   function playEp(items, i, ch) {
-    var e = items[i]; if (!e) return; PL.items = items; PL.idx = i; if (ch) { PL.ch = ch.name || ch; PL.art = ch.thumb || ''; } PL.title = e.title;
+    var e = items[i]; if (!e) return; PL.items = items; PL.idx = i; if (ch) { PL.ch = dec(ch.name || ch); PL.art = ch.thumb || ''; } PL.title = dec(e.title);
     try { if (typeof radioState !== 'undefined' && radioState.status !== 'idle') stopRadio(); } catch (er) {}   // rádio a podcast nehrají naráz
     var a = aud(); a.src = String(e.url).replace(/^http:/, 'https:'); a.playbackRate = PL.rate;
     var pr = a.play(); if (pr && pr.catch) pr.catch(function () { toast('⚠️ Přehrávání se nespustilo'); }); paintBar();
@@ -64313,13 +64318,15 @@ window.sfFrAuto=async function(id,t){
   var TVUI = /SinatorTV/i.test(navigator.userAgent || '');   // TV: písmo nemá emoji ikony → jednoduché tvary
   var IC = TVUI ? { prev: '|◀', play: '▶', pause: '❚❚', stop: '■', next: '▶|', sleep: 'Spánek', si: '▶', sip: '❚❚' } : { prev: '⏮', play: '▶', pause: '⏸', stop: '⏹', next: '⏭', sleep: '😴', si: '▶️', sip: '⏸' };
   function updBar() {
+    try { fsUpd(); } catch (e) {}
     var t = document.getElementById('pcTime'); if (t && AUD) t.textContent = fmtT(AUD.currentTime) + ' / ' + fmtT(AUD.duration);
     var b = document.getElementById('pcPP'); if (b && AUD) b.textContent = AUD.paused ? IC.play : IC.pause;
     var si = document.getElementById('pcSI'); if (si && AUD) si.textContent = AUD.paused ? IC.sip : IC.si;
     var sk = document.getElementById('pcSeek'); if (sk && AUD && isFinite(AUD.duration) && AUD.duration > 0 && document.activeElement !== sk) sk.value = Math.round(AUD.currentTime / AUD.duration * 1000);
     var sl = document.getElementById('pcSlp'); if (sl) { var left = (typeof radioSleep !== 'undefined' && radioSleep.end) ? radioSleep.end - Date.now() : 0; sl.textContent = left > 0 ? IC.sleep + ' ' + fmtT(left / 1000) : IC.sleep; }
   }
-  function paintBar() {   // stejný vzhled jako ovládání rádia: ikonová tlačítka, červené hlavní tlačítko, stavový řádek
+  function paintBar() {
+    try { fsPaint(); } catch (e) {}   // stejný vzhled jako ovládání rádia: ikonová tlačítka, červené hlavní tlačítko, stavový řádek
     var el = document.getElementById('pcBar'); if (!el) return; if (PL.idx < 0) { el.innerHTML = ''; return; }
     var B = 'background:var(--bg-elevated,#1b2340);color:var(--text,#fff);border:1px solid var(--border,#26304d);border-radius:10px;min-width:44px;height:36px;font-size:1.05rem;cursor:pointer;padding:0 8px;';
     var bt = function (a, label, id, extra) { return '<button type="button"' + (id ? ' id="' + id + '"' : '') + ' data-a="' + a + '" style="' + B + (extra || '') + '">' + label + '</button>'; };
@@ -64327,16 +64334,69 @@ window.sfFrAuto=async function(id,t){
     el.innerHTML = '<div style="display:flex;flex-direction:column;gap:6px;padding:8px 12px;border-top:1px solid var(--border,#26304d);background:rgba(255,255,255,0.03);">' +
       '<div style="' + row + '">' + bt('pprev', IC.prev) + bt('pback', '↺15') + bt('ppp', IC.pause, 'pcPP', 'min-width:64px;background:#e11d48;border-color:#e11d48;color:#fff;font-weight:700;') + bt('pfwd', '30↻') + bt('pnext', IC.next) + bt('pstop', IC.stop) + '</div>' +
       '<div style="' + row + '">' + bt('prate', PL.rate + '×') + bt('psleep', IC.sleep, 'pcSlp') + '</div>' +
-      '<div style="display:flex;align-items:center;gap:8px;font-size:.85rem;min-height:1.4em;"><span id="pcSI">' + IC.si + '</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b>' + esc(PL.title) + '</b> — ' + esc(PL.ch) + '</span></div>' +
+      '<div data-a="pfs" title="Otevřít přehrávač na celou obrazovku" style="display:flex;align-items:center;gap:8px;font-size:.85rem;min-height:1.4em;cursor:pointer;padding:8px 6px;margin:-2px -6px;border-radius:10px;"><span id="pcSI">' + IC.si + '</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b>' + esc(PL.title) + '</b> — ' + esc(PL.ch) + '</span><span style="opacity:.75;font-size:1.1rem;padding:0 4px;">⌃</span></div>' +
       '<div style="display:flex;align-items:center;gap:8px;font-size:.78rem;opacity:.85;"><span id="pcTime" style="min-width:5.8em;"></span><input id="pcSeek" type="range" min="0" max="1000" value="0" style="flex:1;min-width:0;accent-color:#e11d48;"></div></div>';
     updBar();
+  }
+
+  /* --- celoobrazovkový přehrávač podcastu (klepnutí na lištu přehrávače, stejně jako u rádia) --- */
+  function fsEl() { return document.getElementById('podFsModal'); }
+  function fsBuild() {
+    var m = fsEl(); if (m) return m;
+    var st = document.createElement('style');
+    st.textContent = '#podFsModal{display:none;position:fixed;inset:0;z-index:100040;background:radial-gradient(120% 80% at 50% 0%,#1b2340 0%,#0a0e1a 60%);color:#fff;flex-direction:column;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);overscroll-behavior:none;}'
+      + '#podFsModal.open{display:flex;}#podFsModal button{font-family:inherit;color:#fff;cursor:pointer;}'
+      + '#podFsModal .pfs-top{display:flex;align-items:center;gap:10px;padding:10px 12px;flex:0 0 auto;}#podFsModal .pfs-ib{min-width:42px;height:42px;border-radius:21px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);font-size:1.1rem;padding:0 10px;}'
+      + '#podFsModal .pfs-ch{flex:1;min-width:0;text-align:center;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}#podFsModal .pfs-ch small{display:block;font-weight:400;opacity:.65;font-size:.72rem;}'
+      + '#podFsModal .pfs-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:6px 20px;}'
+      + '#podFsModal .pfs-art{width:min(70vw,38vh);aspect-ratio:1;border-radius:22px;overflow:hidden;background:#2a3350;display:grid;place-items:center;font-size:4.5rem;box-shadow:0 12px 40px rgba(0,0,0,.55);flex:0 1 auto;}#podFsModal .pfs-art img{width:100%;height:100%;object-fit:cover;display:block;}'
+      + '#podFsModal .pfs-info{width:100%;max-width:560px;text-align:center;}#pfsTitle{font-size:1.2rem;font-weight:700;line-height:1.3;max-height:5.3em;overflow:auto;word-break:break-word;}#pfsSub{opacity:.65;font-size:.85rem;margin-top:4px;}'
+      + '#podFsModal .pfs-seek{width:100%;max-width:560px;}#podFsModal .pfs-seek input{width:100%;accent-color:#e11d48;margin:0;height:28px;}#podFsModal .pfs-t{display:flex;justify-content:space-between;font-size:.8rem;opacity:.8;}'
+      + '#podFsModal .pfs-ctl{display:flex;gap:12px;justify-content:center;align-items:center;padding:6px 10px;flex:0 0 auto;flex-wrap:wrap;}#podFsModal .pfs-ctl button{min-width:52px;height:52px;border-radius:26px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);font-size:1.15rem;padding:0 12px;}#podFsModal .pfs-ctl button.main{min-width:84px;height:60px;border-radius:30px;background:#e11d48;border-color:#e11d48;font-size:1.5rem;}'
+      + '#podFsModal .pfs-row{display:flex;gap:12px;justify-content:center;padding:4px 10px 18px;flex:0 0 auto;}#podFsModal .pfs-row button{height:42px;min-width:64px;border-radius:21px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);font-size:.95rem;font-weight:700;padding:0 14px;}'
+      + '@media (orientation:landscape) and (max-height:560px){#podFsModal .pfs-body{flex-direction:row;gap:22px;}#podFsModal .pfs-art{width:min(36vh,40vw);font-size:3rem;}#podFsModal .pfs-mid{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0;max-width:560px;}}';
+    document.head.appendChild(st);
+    m = document.createElement('div'); m.id = 'podFsModal';
+    m.innerHTML = '<div class="pfs-top"><button type="button" class="pfs-ib" data-a="fsclose" title="Zavřít">⌄</button><div class="pfs-ch" id="pfsCh"></div><button type="button" class="pfs-ib" data-a="psleep" id="pfsSlp" title="Časovač vypnutí">' + IC.sleep + '</button></div>'
+      + '<div class="pfs-body"><div class="pfs-art" id="pfsArt"></div><div class="pfs-mid"><div class="pfs-info"><div id="pfsTitle"></div><div id="pfsSub"></div></div>'
+      + '<div class="pfs-seek"><input id="pfsSeek" type="range" min="0" max="1000" value="0"><div class="pfs-t"><span id="pfsCur">0:00</span><span id="pfsDur">--:--</span></div></div></div></div>'
+      + '<div class="pfs-ctl"><button type="button" data-a="pprev" title="Předchozí epizoda">' + IC.prev + '</button><button type="button" data-a="pback" title="Zpět 15 s">↺15</button><button type="button" class="main" id="pfsPP" data-a="ppp" title="Přehrát / pauza">' + IC.pause + '</button><button type="button" data-a="pfwd" title="Vpřed 30 s">30↻</button><button type="button" data-a="pnext" title="Další epizoda">' + IC.next + '</button></div>'
+      + '<div class="pfs-row"><button type="button" data-a="prate" id="pfsRate">1×</button><button type="button" data-a="pstop" title="Stop">' + IC.stop + '</button></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', onClick);
+    m.addEventListener('input', function (e) { var t = e.target; if (t && t.id === 'pfsSeek' && AUD && isFinite(AUD.duration) && AUD.duration > 0) AUD.currentTime = AUD.duration * Number(t.value) / 1000; });
+    document.addEventListener('keydown', function (e) { var f = fsEl(); if (e.key === 'Escape' && f && f.classList.contains('open')) { e.preventDefault(); e.stopPropagation(); fsClose(); } }, true);
+    return m;
+  }
+  function fsOpen() { if (PL.idx < 0) return; var m = fsBuild(); m.classList.add('open'); m.style.display = 'flex'; fsPaint(); fsUpd(); try { var b = document.getElementById('pfsPP'); if (b) b.focus({ preventScroll: true }); } catch (e) {} }
+  function fsClose() { var m = fsEl(); if (m) { m.classList.remove('open'); m.style.display = 'none'; } }
+  function fsPaint() {
+    var m = fsEl(); if (!m || !m.classList.contains('open')) return;
+    if (PL.idx < 0) { fsClose(); return; }
+    var q = function (id) { return document.getElementById(id); };
+    q('pfsCh').innerHTML = esc(PL.ch || 'Podcast') + '<small>Epizoda ' + (PL.idx + 1) + ' z ' + PL.items.length + '</small>';
+    q('pfsTitle').textContent = PL.title || '';
+    q('pfsSub').textContent = PL.ch || '';
+    var art = q('pfsArt'), key = PL.art || '';
+    if (art.getAttribute('data-k') !== key) { art.setAttribute('data-k', key); art.innerHTML = key ? '<img src="' + esc(key) + '" alt="" onerror="this.parentNode.textContent=\'🎙️\'">' : '🎙️'; }
+    q('pfsRate').textContent = PL.rate + '×';
+    var sk = q('pfsSeek'); if (sk && document.activeElement !== sk) sk.value = 0;
+    fsUpd();
+  }
+  function fsUpd() {
+    var m = fsEl(); if (!m || !m.classList.contains('open') || !AUD) return;
+    var q = function (id) { return document.getElementById(id); };
+    q('pfsCur').textContent = fmtT(AUD.currentTime); q('pfsDur').textContent = fmtT(AUD.duration);
+    q('pfsPP').textContent = AUD.paused ? IC.play : IC.pause;
+    var sk = q('pfsSeek'); if (sk && isFinite(AUD.duration) && AUD.duration > 0 && document.activeElement !== sk) sk.value = Math.round(AUD.currentTime / AUD.duration * 1000);
+    var sl = q('pfsSlp'); if (sl) { var left = (typeof radioSleep !== 'undefined' && radioSleep.end) ? radioSleep.end - Date.now() : 0; sl.textContent = left > 0 ? IC.sleep + ' ' + fmtT(left / 1000) : IC.sleep; }
   }
   function saveFeed(c, feed) { c.feed = feed; var a = mine(); a.forEach(function (x) { if ((c.url && x.url === c.url) || (!x.id && x.name === c.name)) x.feed = feed; }); save(a); }
   async function showEpsWeb(c) {
     st.ep = { ch: c, loading: true, items: [], web: true, err: '' }; paint(); var err = '', items = [];
     try {
       var feed = c.feed;
-      if (!feed) { var d = await api('rss=' + encodeURIComponent(c.name)); if (d && d.feed) { feed = d.feed; saveFeed(c, feed); } else err = 'Pořad jsem nenašel v katalogu podcastů (RSS), takže ho nejde přehrát přímo v appce. Zkus „Otevřít web“ nebo „Hledat na YouTube“.'; }
+      if (!feed) { var d = await api('rss=' + encodeURIComponent(dec(c.name))); if (d && d.feed) { feed = d.feed; saveFeed(c, feed); } else err = 'Pořad jsem nenašel v katalogu podcastů (RSS), takže ho nejde přehrát přímo v appce. Zkus „Otevřít web“ nebo „Hledat na YouTube“.'; }
       if (feed) { var e = await api('eps=' + encodeURIComponent(feed)); items = (e && e.items) || []; if (!items.length && !err) err = 'Epizody se nepodařilo načíst. Zkus „Otevřít web“.'; }
     } catch (er) { err = 'Načtení se nepovedlo.'; }
     if (st.ep && st.ep.ch === c) { st.ep.loading = false; st.ep.items = items; st.ep.err = err; list(); var f = document.querySelector('#podcastsModal [data-a="play"]') || document.querySelector('#podcastsModal [data-a="epback"]'); if (f) try { f.focus({ preventScroll: true }); } catch (e2) {} }
@@ -64359,6 +64419,8 @@ window.sfFrAuto=async function(id,t){
   function onClick(e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-a]') : null; if (!b) return; var a = b.getAttribute('data-a'), i = Number(b.getAttribute('data-i')), v = b.getAttribute('data-v'), c = st.list[i];
     if (a === 'close') return closeP(true);
+    if (a === 'pfs') return fsOpen();
+    if (a === 'fsclose') return fsClose();
     if (a === 'tab') { st.tab = v; st.ep = null; st.msg = ''; st.cur = null; feed = null; if (io) { io.disconnect(); io = null; } paint(); if (v === 'toprank') startTop(); else if (v === 'web') startWeb(); else if (v === 'new') community(v); var t = document.querySelector('#podcastsModal [data-a="tab"][data-v="' + v + '"]'); if (t) try { t.focus({ preventScroll: true }); } catch (er) {} return; }
     if (a === 'go') return startSearch((document.getElementById('pcA') || {}).value);
     if (a === 'sug') { var inp = document.getElementById('pcA'); if (inp) inp.value = v; st.q = v; return startSearch(v); }
@@ -64379,7 +64441,7 @@ window.sfFrAuto=async function(id,t){
     if (a === 'wsrc') { st.src = v; st.wcat = ''; feed = null; paint(); startWeb(); var ws = document.querySelector('#podcastsModal [data-a="wsrc"][data-v="' + v + '"]'); if (ws) try { ws.focus({ preventScroll: true }); } catch (er) {} return; }
     if (a === 'wcat') { st.wcat = st.wcat === v ? '' : v; feed = null; paint(); startWeb(); var wc = document.querySelector('#podcastsModal [data-a="wcat"][data-v="' + v + '"]'); if (wc) try { wc.focus({ preventScroll: true }); } catch (er) {} return; }
     if (a === 'web' && c) { toast('Otevírám web…'); try { window.open(c.url, '_blank', 'noopener'); } catch (er) {} return; }
-    if (a === 'ytn' && c) return launch('youtube://search?q=' + encodeURIComponent(c.name + ' podcast'));
+    if (a === 'ytn' && c) return launch('youtube://search?q=' + encodeURIComponent(dec(c.name) + ' podcast'));
     if (a === 'epback') { st.ep = null; paint(); return; }
     if (a === 'vid' && c) return launch('youtube://www.youtube.com/watch?v=' + c.id);
     if (!c) return;
@@ -64397,7 +64459,7 @@ window.sfFrAuto=async function(id,t){
   }
   if (!window.__extAudio) window.__extAudio = { el: function () { return AUD; }, playing: function () { return !!(AUD && !AUD.paused && PL.idx >= 0); }, stop: function () { stopAll(); }, pause: function () { if (AUD) AUD.pause(); }, cmd: cmd };   // sdílený časovač vypnutí (jako u rádia)
   window.openPodcastsModal = openP; window.closePodcastsModal = function () { closeP(false); };
-  function reg() { if (window.MODAL_CLOSE_MAP) window.MODAL_CLOSE_MAP['podcastsModal'] = function () { closeP(false); }; }
+  function reg() { if (window.MODAL_CLOSE_MAP) { window.MODAL_CLOSE_MAP['podcastsModal'] = function () { closeP(false); }; window.MODAL_CLOSE_MAP['podFsModal'] = function () { fsClose(); }; } }
   reg(); window.addEventListener('load', reg); setTimeout(reg, 1500);
 })();
 </script>
