@@ -68,30 +68,33 @@ jobs:
           }
 
           FAIL=0
-          P1=$(gh_path 'czech3.xml' || true)
-          P2=$(gh_path 'slovakia1.xml' || true)
+          P1=$(gh_path 'czech.xml' || true)
+          P2=$(gh_path 'slovakia.xml' || true)
           echo "záloha czech3: ${P1:-nenalezeno}, slovakia1: ${P2:-nenalezeno}"
 
-          fetch czech3.xml \
+          # Nové soubory open-epg.com (czech.xml / slovakia.xml); staré adresy jako záloha.
+          fetch czech.xml \
+            "https://www.open-epg.com/files/czech.xml" \
             "https://www.open-epg.com/files/czech3.xml" \
             ${P1:+"https://raw.githubusercontent.com/globetvapp/epg/main/$P1"} \
             "https://raw.githubusercontent.com/globetvapp/epg/main/Czech/czech3.xml" || FAIL=1
 
-          fetch slovakia1.xml \
+          fetch slovakia.xml \
+            "https://www.open-epg.com/files/slovakia.xml" \
             "https://www.open-epg.com/app/download.php?file=slovakia1.xml" \
             ${P2:+"https://raw.githubusercontent.com/globetvapp/epg/main/$P2"} \
             "https://raw.githubusercontent.com/globetvapp/epg/main/Slovakia/slovakia1.xml" || FAIL=1
 
           echo "fail=$FAIL" >> "$GITHUB_OUTPUT"
-          echo "czech3.xml: $(wc -c < czech3.xml 2>/dev/null || echo 0) bytes"
-          echo "slovakia1.xml: $(wc -c < slovakia1.xml 2>/dev/null || echo 0) bytes"
+          echo "czech.xml: $(wc -c < czech.xml 2>/dev/null || echo 0) bytes"
+          echo "slovakia.xml: $(wc -c < slovakia.xml 2>/dev/null || echo 0) bytes"
 
       - name: Archive today's snapshot (rolling 7 days)
         run: |
           TODAY=$(date -u +%Y-%m-%d)
           mkdir -p "archive/$TODAY"
-          [ -s czech3.xml ] && cp czech3.xml "archive/$TODAY/czech3.xml"
-          [ -s slovakia1.xml ] && cp slovakia1.xml "archive/$TODAY/slovakia1.xml"
+          [ -s czech.xml ] && cp czech.xml "archive/$TODAY/czech.xml"
+          [ -s slovakia.xml ] && cp slovakia.xml "archive/$TODAY/slovakia.xml"
           echo "Archivováno pro $TODAY"
 
           # Smaž archivní dny starší než 7 dní zpátky
@@ -111,7 +114,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A czech3.xml slovakia1.xml archive
+          git add -A czech.xml slovakia.xml archive
           if git diff --staged --quiet; then
             echo "Zadna zmena."
           else
