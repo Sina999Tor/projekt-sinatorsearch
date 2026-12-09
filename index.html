@@ -28817,7 +28817,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             </div>
             <div style="flex-shrink:0;display:flex;align-items:center;gap:5px;">
                 <button id="tvEpgTodayBtn" onclick="shiftEpgDay(0,true)" style="display:none;background:none;border:1px solid var(--accent);color:var(--accent);font-size:0.66rem;padding:3px 7px;border-radius:6px;cursor:pointer;white-space:nowrap;">Dnes</button>
-                <button onclick="loadEpgData()" style="background:none;border:1px solid var(--border);color:var(--text-muted);font-size:0.7rem;padding:3px 8px;border-radius:6px;cursor:pointer;">↻</button>
+                <button onclick="tvState.xmlEpgLoaded=false;loadEpgData()" style="background:none;border:1px solid var(--border);color:var(--text-muted);font-size:0.7rem;padding:3px 8px;border-radius:6px;cursor:pointer;">↻</button>
                 <button onclick="(function(){const epg=tvState.epgData||{};const chs=tvState.channels||[];const firstKey=Object.keys(epg)[0];const progs=epg[firstKey]||[];const allProgs=Object.values(epg).flat();const dates=allProgs.map(p=>p.start).filter(Boolean).sort((a,b)=>a-b);const minD=dates[0];const maxD=dates[dates.length-1];const now=new Date();alert('Dnes: '+now.toLocaleDateString('cs-CZ')+' '+now.toLocaleTimeString('cs-CZ')+'\nEPG od: '+(minD?minD.toLocaleString('cs-CZ'):'?')+'\nEPG do: '+(maxD?maxD.toLocaleString('cs-CZ'):'?')+'\nCelkem porizadu: '+allProgs.length);})();" style="background:none;border:1px solid #ff9800;color:#ff9800;font-size:0.7rem;padding:3px 8px;border-radius:6px;cursor:pointer;">🔍</button>
             </div>
         </div>
@@ -48221,6 +48221,7 @@ async function buildEpgView() {
         if(listEl2) listEl2.innerHTML = '<div style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:20px;">'
             + '⚠️ Pro tento den nejsou v lokálních XML datech žádná data.'
             + (archiveMissing ? '<br><span style="font-size:0.72rem;">Záloha pro tento den zatím není k dispozici (archivujeme jen posledních 7 dní, a jen od zavedení zálohování).</span>' : (isToday ? '' : '<br><span style="font-size:0.72rem;">Zdroj obvykle obsahuje jen dnešek a pár dní dopředu, zpětně data typicky nejsou.</span>'))
+            + (tvState._epgXmlDiag && tvState._epgXmlDiag.length ? '<div style="margin-top:12px;font-size:0.66rem;text-align:left;opacity:0.75;line-height:1.5;">🛠 Stahování XML:<br>' + tvState._epgXmlDiag.map(_epgEscapeHtml).join('<br>') + '</div>' : '')
             + '<br><br>'
             + '<a href="https://tv.seznam.cz" target="_blank" style="color:#00b4d8;">📋 tv.seznam.cz</a> &nbsp;'
             + '<a href="https://mujtvprogram.cz" target="_blank" style="color:#00b4d8;">📋 mujtvprogram.cz</a>'
@@ -48684,40 +48685,69 @@ async function loadArchivedEpgForDate(dateKey) {
     return data;
 }
 // -----------------------------------------------------------------------------
-// Načtení lokálních EPG XML souborů (czech3.xml + slovakia1.xml)
-async function loadLocalXmlEpg() {
-    // nové soubory open-epg.com (czech.xml / slovakia.xml); když chybí, zkusí se původní czech3.xml / slovakia1.xml
-    const files = [
-        ['https://raw.githubusercontent.com/Sina999Tor/projekt-sinatorsearch/epg-data/czech.xml', 'https://raw.githubusercontent.com/Sina999Tor/projekt-sinatorsearch/epg-data/czech3.xml'],
-        ['https://raw.githubusercontent.com/Sina999Tor/projekt-sinatorsearch/epg-data/slovakia.xml', 'https://raw.githubusercontent.com/Sina999Tor/projekt-sinatorsearch/epg-data/slovakia1.xml']
+// Načtení lokálních EPG XML souborů (czech.xml + slovakia.xml z větve epg-data)
+// - každý zdroj se ověřuje: musí obsahovat pořady pro včera/dnes/zítra (stejně jako workflow)
+// - cache-bust + no-store (raw.githubusercontent a service worker drží staré kopie)
+// - neúspěch se NEpamatuje jako "načteno" (↻ a další otevření Programu zkusí znovu)
+// - diagnostika posledního načtení je v tvState._epgXmlDiag (zobrazí se v prázdném Programu)
+function _epgFreshDateKeys() {
+    const out = [];
+    for (const d of [-1, 0, 1]) {
+        const t = new Date(Date.now() + d * 86400000);
+        const loc = t.getFullYear() + String(t.getMonth() + 1).padStart(2, '0') + String(t.getDate()).padStart(2, '0');
+        const utc = t.getUTCFullYear() + String(t.getUTCMonth() + 1).padStart(2, '0') + String(t.getUTCDate()).padStart(2, '0');
+        out.push(loc, utc);
+    }
+    return [...new Set(out)];
+}
+async function loadLocalXmlEpg(force) {
+    if (tvState._xmlEpgPromise && !force) return tvState._xmlEpgPromise;
+    const RAW = 'https://raw.githubusercontent.com/Sina999Tor/projekt-sinatorsearch/';
+    const groups = [
+        [RAW + 'epg-data/czech.xml', RAW + 'epg-data/czech3.xml', RAW + 'main/czech.xml'],
+        [RAW + 'epg-data/slovakia.xml', RAW + 'epg-data/slovakia1.xml', RAW + 'main/slovakia.xml']
     ];
-    let combinedXml = '';
-    for(const group of files) {
-        for(const file of group) {
-            try {
-                const res = await fetch(file, { signal: AbortSignal.timeout(60000) });
-                if(!res.ok) continue;
-                const text = await res.text();
-                if(text.length < 1000) continue;
-                combinedXml += text + '\n';
-                break;   // první funkční zdroj stačí (ať se kanály neduplikují)
-            } catch(e) {
-                console.warn('EPG XML load failed:', file, e);
+    const keys = _epgFreshDateKeys();
+    const freshRe = new RegExp('start="(' + keys.join('|') + ')');
+    const diag = [];
+    const run = (async () => {
+        const loadGroup = async (group) => {
+            let stale = null;
+            for (const base of group) {
+                const url = base + (base.includes('?') ? '&' : '?') + '_=' + Date.now();
+                const short = base.replace(RAW, '');
+                try {
+                    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(90000) });
+                    if (!res.ok) { diag.push(short + ' → HTTP ' + res.status); continue; }
+                    const text = await res.text();
+                    if (text.length < 1000) { diag.push(short + ' → prázdné (' + text.length + ' B)'); continue; }
+                    const nProg = (text.match(/<programme[\s>]/g) || []).length;
+                    const fresh = freshRe.test(text);
+                    diag.push(short + ' → ' + Math.round(text.length / 1024) + ' kB, ' + nProg + ' pořadů, ' + (fresh ? 'aktuální ✓' : 'STARÉ ✗'));
+                    if (fresh) return text;              // první aktuální zdroj vyhrává
+                    if (!stale) stale = text;            // jinak si zapamatuj první použitelný
+                } catch (e) {
+                    diag.push(short + ' → chyba: ' + (e && e.name === 'TimeoutError' ? 'timeout' : (e && e.message) || e));
+                    console.warn('EPG XML load failed:', base, e);
+                }
             }
+            return stale || '';
+        };
+        const parts = await Promise.all(groups.map(loadGroup));
+        const combinedXml = parts.filter(Boolean).join('\n');
+        tvState._epgXmlDiag = diag;
+        tvState.xmlEpgLoaded = combinedXml.length > 100;   // při neúspěchu se příště zkusí znovu
+        if (combinedXml.length > 100) {
+            parseXmltvEpg(combinedXml);
+            const epgWrap = document.getElementById('tvEpgWrap');
+            if (epgWrap && epgWrap.style.display !== 'none') {
+                try { buildEpgView(); } catch (e) { console.warn(e); }
+            }
+            if (typeof tvRefreshChannelListsForEpg === 'function') tvRefreshChannelListsForEpg();
         }
-    }
-    tvState.xmlEpgLoaded = true;  // nastav AŽ po načtení
-    if(combinedXml.length > 100) {
-        parseXmltvEpg(combinedXml);
-        // Pokud je EPG záložka aktivní, re-renderuj program s novými daty
-        const epgWrap = document.getElementById('tvEpgWrap');
-        if(epgWrap && epgWrap.style.display !== 'none') {
-            loadEpgData();
-        }
-        // V režimu "Seznam" se u kanálů zobrazuje aktuální pořad — jakmile
-        // dorazí EPG data, znovu vykresli právě viditelný seznam kanálů.
-        if(typeof tvRefreshChannelListsForEpg === 'function') tvRefreshChannelListsForEpg();
-    }
+    })();
+    tvState._xmlEpgPromise = run;
+    try { await run; } finally { tvState._xmlEpgPromise = null; }
 }
 // -----------------------------------------------------------------------------
 // -----------------------------------------------------------------------------
