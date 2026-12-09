@@ -17,41 +17,74 @@ jobs:
           ref: epg-data
           fetch-depth: 1
 
-      - name: Download czech3.xml
+      - name: Download EPG files (s kontrolou obsahu)
+        id: dl
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL \
-            -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" \
-            -H "Accept: application/xml,text/xml,*/*" \
-            -H "Referer: https://www.open-epg.com/" \
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          TODAY=$(date -u +%Y%m%d)
+          TOMORROW=$(date -u -d "+1 day" +%Y%m%d)
+
+          # Platný XMLTV: dost velký, začíná <?xml / <tv, má pořady a obsahuje dnešní nebo zítřejší den
+          valid() {
+            f="$1"
+            [ -s "$f" ] || return 1
+            [ "$(wc -c < "$f")" -ge 10000 ] || return 1
+            head -c 2000 "$f" | grep -qiE '<\?xml|<tv' || return 1
+            grep -q '<programme' "$f" || return 1
+            grep -qE "start=\"($TODAY|$TOMORROW)" "$f" || return 1
+            return 0
+          }
+
+          # Najde cestu k souboru v záložním repu (složka se mohla přejmenovat)
+          gh_path() {
+            curl -fsSL -H "User-Agent: $UA" -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/globetvapp/epg/git/trees/main?recursive=1" \
+              | grep -oE '"path": *"[^"]*'"$1"'"' | head -1 | sed -E 's/.*"path": *"([^"]*)"/\1/'
+          }
+
+          # fetch NAZEV URL1 URL2 ... — zkouší zdroje popořadě, první platný vyhrává
+          fetch() {
+            name="$1"; shift
+            for url in "$@"; do
+              rm -f "new_$name"
+              echo "→ $name ← $url"
+              code=$(curl -sSL --retry 2 --max-time 180 -A "$UA" \
+                -H "Accept: application/xml,text/xml,*/*" -H "Referer: https://www.open-epg.com/" \
+                -o "new_$name" -w '%{http_code}' "$url" 2>/dev/null || echo 000)
+              echo "   HTTP $code, $(wc -c < "new_$name" 2>/dev/null || echo 0) bytes"
+              if valid "new_$name"; then
+                echo "   OK — platná data pro dnešek/zítřek"
+                mv "new_$name" "$name"
+                return 0
+              fi
+              echo "   NEPLATNÉ: $(head -c 150 "new_$name" 2>/dev/null | tr '\n' ' ')"
+            done
+            rm -f "new_$name"
+            echo "::warning::$name se nepodařilo stáhnout — zůstává starý soubor"
+            return 1
+          }
+
+          FAIL=0
+          P1=$(gh_path 'czech3.xml' || true)
+          P2=$(gh_path 'slovakia1.xml' || true)
+          echo "záloha czech3: ${P1:-nenalezeno}, slovakia1: ${P2:-nenalezeno}"
+
+          fetch czech3.xml \
             "https://www.open-epg.com/files/czech3.xml" \
-            -o czech3.xml 2>/dev/null || true
+            ${P1:+"https://raw.githubusercontent.com/globetvapp/epg/main/$P1"} \
+            "https://raw.githubusercontent.com/globetvapp/epg/main/Czech/czech3.xml" || FAIL=1
 
-          if [ ! -s czech3.xml ] || [ $(wc -c < czech3.xml) -lt 10000 ]; then
-            echo "open-epg.com selhal, zkouším zálohu..."
-            curl -fsSL \
-              "https://raw.githubusercontent.com/globetvapp/epg/main/Czech/czech3.xml" \
-              -o czech3.xml 2>/dev/null || true
-          fi
-
-          echo "czech3.xml: $(wc -c < czech3.xml) bytes"
-
-      - name: Download slovakia1.xml
-        run: |
-          curl -fsSL \
-            -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" \
-            -H "Accept: application/xml,text/xml,*/*" \
-            -H "Referer: https://www.open-epg.com/" \
+          fetch slovakia1.xml \
             "https://www.open-epg.com/app/download.php?file=slovakia1.xml" \
-            -o slovakia1.xml 2>/dev/null || true
+            ${P2:+"https://raw.githubusercontent.com/globetvapp/epg/main/$P2"} \
+            "https://raw.githubusercontent.com/globetvapp/epg/main/Slovakia/slovakia1.xml" || FAIL=1
 
-          if [ ! -s slovakia1.xml ] || [ $(wc -c < slovakia1.xml) -lt 10000 ]; then
-            echo "open-epg.com selhal, zkouším zálohu..."
-            curl -fsSL \
-              "https://raw.githubusercontent.com/globetvapp/epg/main/Slovakia/slovakia1.xml" \
-              -o slovakia1.xml 2>/dev/null || true
-          fi
-
-          echo "slovakia1.xml: $(wc -c < slovakia1.xml) bytes"
+          echo "fail=$FAIL" >> "$GITHUB_OUTPUT"
+          echo "czech3.xml: $(wc -c < czech3.xml 2>/dev/null || echo 0) bytes"
+          echo "slovakia1.xml: $(wc -c < slovakia1.xml 2>/dev/null || echo 0) bytes"
 
       - name: Archive today's snapshot (rolling 7 days)
         run: |
@@ -78,11 +111,16 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add czech3.xml slovakia1.xml
-          git add -A archive
+          git add -A czech3.xml slovakia1.xml archive
           if git diff --staged --quiet; then
             echo "Zadna zmena."
           else
             git commit -m "chore: update EPG data"
             git push origin epg-data
           fi
+
+      - name: Selhat nahlas, když se data nepodařilo obnovit
+        if: steps.dl.outputs.fail == '1'
+        run: |
+          echo "::error::Aspoň jeden EPG soubor se nepodařilo stáhnout (běh je červený, aby to bylo vidět). Viz log kroku „Download EPG files“."
+          exit 1
