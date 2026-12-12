@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-10k">
+<meta name="sinator-version" content="2026-12-10l">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8284,6 +8284,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-10l', date: '12. 12. 2026', items: [
+            { text: '🔔 Upozornění v mobilní appce: po návratu do appky (nebo při vzniku upozornění) se nabídne otevření příslušného titulu — jedno upozornění otevře titul rovnou, víc jich zobrazí seznam k výběru' }
+        ] },
         { version: '2026-12-10k', date: '12. 12. 2026', items: [
             { text: '⌨️ TV: OK na vyhledávacím poli (např. Hledat kanál v Programu) teď vždy otevře vlastní klávesnici — pole se už omylem nepřepne na systémovou klávesnici, která na TV nevyskočí' }
         ] },
@@ -9809,6 +9812,52 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
             for (var j = 0; j < c; j++) w.push((async function () { while (i < arr.length) { var k = i++; try { out[k] = await fn(arr[k]); } catch (e) { out[k] = null; } } })());
             return Promise.all(w).then(function () { return out; });
         }
+        // ── Klepnutí na upozornění → otevřít titul v appce. Klepnutí řeší nativní obal (ten posílá jen titulek a text), proto appka po návratu / při vzniku
+        // upozornění sama nabídne otevření příslušných titulů (jeden = rovnou otevře, víc = seznam k výběru) ──
+        var PEND = 'sinator_notify_pending';
+        function queueNotes(list, doNotify) {
+            if (doNotify) list.forEach(function (n, i) { setTimeout(function () { try { window.SinBridge.notify('🔔 ' + n.t, n.b); } catch (e) {} }, i * 1200); });
+            var pend = jget(PEND, []).filter(function (x) { return x && Date.now() - x.at < 12 * 3600 * 1000; });
+            list.forEach(function (n) { if (n.id) pend.push({ t: n.t, b: n.b, type: n.type === 'tv' ? 'tv' : 'movie', id: +n.id, at: Date.now() }); });
+            try { localStorage.setItem(PEND, JSON.stringify(pend.slice(-30))); } catch (e) {}
+            if (!document.hidden) setTimeout(function () { showPending(false); }, 800);
+        }
+        window.sinatorNotifPend = function (list) { queueNotes(list || [], false); };
+        function showPending(direct) {
+            try {
+                if (document.hidden || document.body.classList.contains('sinTvOn') || document.getElementById('sinNotifSheet')) return;
+                var pend = jget(PEND, []).filter(function (x) { return x && x.id && Date.now() - x.at < 12 * 3600 * 1000; });
+                if (!pend.length) return;
+                try { localStorage.removeItem(PEND); } catch (e) {}
+                if (direct && pend.length === 1) { window.sinatorOpenFromNotif(pend[0].type, pend[0].id); return; }
+                var o = document.createElement('div'); o.id = 'sinNotifSheet';
+                o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;';
+                var box = document.createElement('div');
+                box.style.cssText = 'width:100%;max-width:560px;max-height:75vh;overflow:auto;background:#161a26;border-radius:16px 16px 0 0;border:1px solid #2c3550;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));color:#fff;';
+                var h = document.createElement('div'); h.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-weight:700;font-size:1.05rem;';
+                h.innerHTML = '<span>🔔 Nová upozornění</span>';
+                var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.style.cssText = 'border:1px solid #445;background:transparent;color:#fff;border-radius:8px;padding:4px 12px;font-size:1rem;';
+                x.onclick = function () { o.remove(); }; h.appendChild(x); box.appendChild(h);
+                pend.slice().reverse().forEach(function (n) {
+                    var b = document.createElement('button'); b.type = 'button';
+                    b.style.cssText = 'display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border-radius:10px;border:1px solid #2c3550;background:#1d2335;color:#fff;font-size:.95rem;';
+                    var a = document.createElement('div'); a.style.fontWeight = '700'; a.textContent = n.t;
+                    var c = document.createElement('div'); c.style.cssText = 'opacity:.8;font-size:.85em;margin-top:2px;'; c.textContent = n.b;
+                    b.appendChild(a); b.appendChild(c);
+                    b.onclick = function () { o.remove(); try { window.sinatorOpenFromNotif(n.type, n.id); } catch (e) {} };
+                    box.appendChild(b);
+                });
+                o.appendChild(box); o.addEventListener('click', function (e) { if (e.target === o) o.remove(); });
+                document.body.appendChild(o);
+            } catch (e) {}
+        }
+        window.sinatorNotifShow = showPending;
+        var _hidAt = 0;
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) { _hidAt = Date.now(); return; }
+            if (_hidAt && Date.now() - _hidAt > 1500) { _hidAt = 0; setTimeout(function () { showPending(true); }, 400); }
+        });
+        setTimeout(function () { showPending(true); }, 2500);   // studený start (appka spuštěná klepnutím na oznámení)
         async function bridgeCheck() {
             var snap = await buildSnapshot();
             if (!snap.tmdb) return { skipped: true };
@@ -9823,7 +9872,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                 if (!(s > (x.s || 0) || (s === (x.s || 0) && e > (x.e || 0)))) return;
                 var ad = Date.parse(le.air_date || ''); if (!ad || ad > now || now - ad > 10 * 86400000) return;
                 var k = 'ep:' + x.id + ':' + s + ':' + e; if (ledger.indexOf(k) >= 0) return;
-                ledger.push(k); notes.push({ t: d.name || 'Seriál', b: 'Nová epizoda S' + pad2(s) + 'E' + pad2(e) + (le.name ? ' — ' + le.name : '') });
+                ledger.push(k); notes.push({ t: d.name || 'Seriál', b: 'Nová epizoda S' + pad2(s) + 'E' + pad2(e) + (le.name ? ' — ' + le.name : ''), type: 'tv', id: x.id });
             });
             // 2) tituly z watchlistu nově na streamovací službě (nejvýš 1× za 6 h)
             var titles = snap.titles || [];
@@ -9839,13 +9888,13 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                     nk[kk] = names;
                     if (known[kk] === undefined) return;   // nový titul ve watchlistu = výchozí stav, neoznamuje se
                     var fresh = names.filter(function (n) { return known[kk].indexOf(n) < 0; });
-                    if (fresh.length) notes.push({ t: t.title || 'Titul', b: 'Nově na ' + fresh.join(', ') });
+                    if (fresh.length) notes.push({ t: t.title || 'Titul', b: 'Nově na ' + fresh.join(', '), type: t.type, id: t.id });
                 });
                 Object.keys(known).forEach(function (k) { if (!(k in nk)) nk[k] = known[k]; });
                 try { localStorage.setItem(BPROV, JSON.stringify(nk)); localStorage.setItem(BLASTP, String(now)); } catch (e) {}
             }
             try { localStorage.setItem(BLEDG, JSON.stringify(ledger.slice(-400))); } catch (e) {}
-            notes.slice(0, 8).forEach(function (n, i) { setTimeout(function () { try { window.SinBridge.notify('🔔 ' + n.t, n.b); } catch (e) {} }, i * 1200); });
+            queueNotes(notes.slice(0, 8), true);
             return { notified: notes.length ? notes.slice(0, 3).map(function (n) { return n.t; }).join(', ') + (notes.length > 3 ? ' +' + (notes.length - 3) : '') : '', shows: shows.length, titles: titles.length };
         }
         setInterval(function () { try { if (bridge() && enabled() && !document.hidden && Date.now() - (+localStorage.getItem(LAST) || 0) > 30 * 60 * 1000) window.notifyCheckNow(true); } catch (e) {} }, 10 * 60 * 1000);
@@ -58578,7 +58627,7 @@ window.sfUpcomingCheck=async function(force){try{
  it=it.filter(function(i){return led.indexOf(i.k)<0});if(!it.length)return;
  it.forEach(function(i){led.push(i.k)});localStorage.setItem('sf_up_ledger',JSON.stringify(led.slice(-300)));
  var t='Sinator — blížící se premiéry',bd=it.slice(0,6).map(function(i){return i.t}).join('\n');T('🔔 '+it[0].t+(it.length>1?' +'+(it.length-1):''));
- if(window.SinBridge&&SinBridge.notify){try{SinBridge.notify(t,bd)}catch(e){}return}
+ if(window.SinBridge&&SinBridge.notify){try{SinBridge.notify(t,bd)}catch(e){}try{if(window.sinatorNotifPend)window.sinatorNotifPend(it.map(function(i){return{t:i.t,b:'Blížící se premiéra',type:i.o.type,id:i.o.id}}))}catch(e){}return}
  var r=null;try{r=await navigator.serviceWorker.getRegistration('/notify-scope/')}catch(e){}
  if(!r||!r.showNotification){try{r=await navigator.serviceWorker.getRegistration()}catch(e){}}
  var op=it.length===1?it[0].o:null,dt={url:op?'/?open='+op.type+':'+op.id:'/',open:op||null};
