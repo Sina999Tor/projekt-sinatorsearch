@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-10i">
+<meta name="sinator-version" content="2026-12-10k">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8284,6 +8284,12 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-10k', date: '12. 12. 2026', items: [
+            { text: '⌨️ TV: OK na vyhledávacím poli (např. Hledat kanál v Programu) teď vždy otevře vlastní klávesnici — pole se už omylem nepřepne na systémovou klávesnici, která na TV nevyskočí' }
+        ] },
+        { version: '2026-12-10j', date: '12. 12. 2026', items: [
+            { text: '🔔 Upozornění v mobilní appce: přepínač už nehlásí „prohlížeč upozornění nepodporuje“ — nové epizody sledovaných seriálů, tituly z watchlistu nově na streamu a blížící se premiéry se kontrolují přímo v appce (při otevření a pak co ~30 min, dokud běží) a chodí jako systémové oznámení' }
+        ] },
         { version: '2026-12-10i', date: '12. 12. 2026', items: [
             { text: '🚪 Ukončení appky: při zavření se už neprovádí žádná další navigace (zpět / prázdná stránka), takže by se po ukončení neměl zobrazovat výběr „Otevřít v aplikaci“' }
         ] },
@@ -9631,7 +9637,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
         function idb() { return new Promise(function(res, rej) { var r = indexedDB.open(IDB, 1); r.onupgradeneeded = function() { r.result.createObjectStore(ST); }; r.onsuccess = function() { res(r.result); }; r.onerror = function() { rej(r.error); }; }); }
         function idbSet(k, v) { return idb().then(function(d) { return new Promise(function(res, rej) { var t = d.transaction(ST, 'readwrite'); t.objectStore(ST).put(v, k); t.oncomplete = res; t.onerror = function() { rej(t.error); }; }); }); }
         function toast(m) { try { if (typeof showToast === 'function') { showToast(m); return; } } catch (e) {} try { alert(m); } catch (e) {} }
-        function supported() { return 'Notification' in window && 'serviceWorker' in navigator && 'indexedDB' in window; }
+        function bridge() { try { return !!(window.SinBridge && typeof window.SinBridge.notify === 'function'); } catch (e) { return false; } }   // mobilní appka (WebView obal): systémová oznámení přes Android
+        function supported() { return ('indexedDB' in window) && (bridge() || ('Notification' in window && 'serviceWorker' in navigator)); }
+        function permState() { return bridge() ? 'granted' : (typeof Notification !== 'undefined' ? Notification.permission : 'denied'); }
         function standalone() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
         function enabled() { return localStorage.getItem(FLAG) === '1'; }
         function providers() { return (localStorage.getItem(PROV) || '').split(',').map(function(x) { return x.trim(); }).filter(Boolean); }
@@ -9646,8 +9654,8 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
             if (!supported()) setStatus('⚠️ Tenhle prohlížeč upozornění nepodporuje.');
             else if (on) {
                 var last = +localStorage.getItem(LAST) || 0;
-                var perm = Notification.permission === 'granted' ? '' : ' ⚠️ Upozornění jsou v prohlížeči zakázaná.';
-                setStatus('✅ Zapnuto' + (last ? ' · poslední kontrola ' + new Date(last).toLocaleString('cs-CZ') : '') + (('periodicSync' in ServiceWorkerRegistration.prototype) && standalone() ? ' · kontrola na pozadí je aktivní' : ' · kontrola probíhá při otevření appky') + '.' + perm);
+                var perm = permState() === 'granted' ? '' : ' ⚠️ Upozornění jsou v prohlížeči zakázaná.';
+                setStatus('✅ Zapnuto' + (last ? ' · poslední kontrola ' + new Date(last).toLocaleString('cs-CZ') : '') + (bridge() ? ' · kontrola probíhá při otevření appky a pak co ~30 min, dokud appka běží' : (typeof ServiceWorkerRegistration !== 'undefined' && ('periodicSync' in ServiceWorkerRegistration.prototype) && standalone() ? ' · kontrola na pozadí je aktivní' : ' · kontrola probíhá při otevření appky')) + '.' + perm);
             } else setStatus('');
             try { if (window._sfPaintBell) window._sfPaintBell(); } catch (e) {}
         }
@@ -9792,6 +9800,55 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                 setTimeout(function() { if (!done) res(null); }, 180000);
             });
         }
+        // ── 📱 Mobilní appka: kontrola novinek přímo v appce (WebView nemá Notification API ani push worker) ──
+        var BLEDG = 'sinator_notify_bridge_ledger', BPROV = 'sinator_notify_bridge_prov', BLASTP = 'sinator_notify_bridge_lastp';
+        function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+        function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+        function pmapB(arr, fn, n) {
+            var out = new Array(arr.length), i = 0, w = [], c = Math.min(n, arr.length);
+            for (var j = 0; j < c; j++) w.push((async function () { while (i < arr.length) { var k = i++; try { out[k] = await fn(arr[k]); } catch (e) { out[k] = null; } } })());
+            return Promise.all(w).then(function () { return out; });
+        }
+        async function bridgeCheck() {
+            var snap = await buildSnapshot();
+            if (!snap.tmdb) return { skipped: true };
+            var base = 'https://api.themoviedb.org/3', ledger = jget(BLEDG, []), notes = [], now = Date.now();
+            function tj(p, q) { return fetch(base + p + '?api_key=' + encodeURIComponent(snap.tmdb) + (q || '')).then(function (r) { return r.ok ? r.json() : null; }); }
+            // 1) nové epizody sledovaných seriálů (jen čerstvé, max. 10 dní staré, každá jen jednou)
+            var shows = (snap.shows || []).slice(0, 60);
+            var sd = await pmapB(shows, function (x) { return tj('/tv/' + x.id, '&language=cs-CZ'); }, 6);
+            shows.forEach(function (x, i) {
+                var d = sd[i]; if (!d || !d.last_episode_to_air) return;
+                var le = d.last_episode_to_air, s = le.season_number || 0, e = le.episode_number || 0;
+                if (!(s > (x.s || 0) || (s === (x.s || 0) && e > (x.e || 0)))) return;
+                var ad = Date.parse(le.air_date || ''); if (!ad || ad > now || now - ad > 10 * 86400000) return;
+                var k = 'ep:' + x.id + ':' + s + ':' + e; if (ledger.indexOf(k) >= 0) return;
+                ledger.push(k); notes.push({ t: d.name || 'Seriál', b: 'Nová epizoda S' + pad2(s) + 'E' + pad2(e) + (le.name ? ' — ' + le.name : '') });
+            });
+            // 2) tituly z watchlistu nově na streamovací službě (nejvýš 1× za 6 h)
+            var titles = snap.titles || [];
+            if (now - (+localStorage.getItem(BLASTP) || 0) > 6 * 3600 * 1000 && titles.length) {
+                var known = jget(BPROV, {}), want = (snap.providers || []).map(function (p) { return String(p).toLowerCase(); }), nk = {};
+                var tt = titles.slice(0, 120);
+                var pd = await pmapB(tt, function (t) { return tj('/' + t.type + '/' + t.id + '/watch/providers'); }, 6);
+                tt.forEach(function (t, i) {
+                    var kk = t.type + '_' + t.id, d = pd[i];
+                    if (!d) { if (known[kk] !== undefined) nk[kk] = known[kk]; return; }
+                    var r = d.results && d.results[snap.region];
+                    var names = ((r && r.flatrate) || []).map(function (p) { return p.provider_name; }).filter(function (n) { return !want.length || want.some(function (w) { return n.toLowerCase().indexOf(w) >= 0; }); }).sort();
+                    nk[kk] = names;
+                    if (known[kk] === undefined) return;   // nový titul ve watchlistu = výchozí stav, neoznamuje se
+                    var fresh = names.filter(function (n) { return known[kk].indexOf(n) < 0; });
+                    if (fresh.length) notes.push({ t: t.title || 'Titul', b: 'Nově na ' + fresh.join(', ') });
+                });
+                Object.keys(known).forEach(function (k) { if (!(k in nk)) nk[k] = known[k]; });
+                try { localStorage.setItem(BPROV, JSON.stringify(nk)); localStorage.setItem(BLASTP, String(now)); } catch (e) {}
+            }
+            try { localStorage.setItem(BLEDG, JSON.stringify(ledger.slice(-400))); } catch (e) {}
+            notes.slice(0, 8).forEach(function (n, i) { setTimeout(function () { try { window.SinBridge.notify('🔔 ' + n.t, n.b); } catch (e) {} }, i * 1200); });
+            return { notified: notes.length ? notes.slice(0, 3).map(function (n) { return n.t; }).join(', ') + (notes.length > 3 ? ' +' + (notes.length - 3) : '') : '', shows: shows.length, titles: titles.length };
+        }
+        setInterval(function () { try { if (bridge() && enabled() && !document.hidden && Date.now() - (+localStorage.getItem(LAST) || 0) > 30 * 60 * 1000) window.notifyCheckNow(true); } catch (e) {} }, 10 * 60 * 1000);
         window.notifyToggle = async function() {
             if (!supported()) { toast('Tenhle prohlížeč upozornění nepodporuje'); return; }
             if (enabled()) {
@@ -9799,12 +9856,12 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                 try { var r = await navigator.serviceWorker.getRegistration('/notify-scope/'); if (r) { try { if (r.periodicSync) await r.periodicSync.unregister('sinator-notify'); } catch (e) {} await r.unregister(); } } catch (e) {}
                 paint(); toast('🔕 Upozornění vypnuta'); return;
             }
-            var perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+            var perm = (bridge() || Notification.permission === 'granted') ? 'granted' : await Notification.requestPermission();
             if (perm !== 'granted') { toast('⚠️ Upozornění nejsou povolená v prohlížeči'); paint(); return; }
             if (!(localStorage.getItem('sinator_tmdb_api_key') || '').trim()) { toast('⚠️ Nejdřív nastav TMDB klíč'); return; }
             localStorage.setItem(FLAG, '1');
             setStatus('⏳ Nastavuji…');
-            try { await buildSnapshot(); await register(); } catch (e) { setStatus('⚠️ Nepodařilo se zapnout: ' + (e && e.message || e)); localStorage.removeItem(FLAG); paint(); return; }
+            try { await buildSnapshot(); if (!bridge()) await register(); } catch (e) { setStatus('⚠️ Nepodařilo se zapnout: ' + (e && e.message || e)); localStorage.removeItem(FLAG); paint(); return; }
             paint(); toast('🔔 Upozornění zapnuta');
             window.notifyCheckNow(true).then(function() { try { if (window.sfUpcomingCheck) window.sfUpcomingCheck(true); } catch (e) {} });
         };
@@ -9818,8 +9875,8 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
             try {
                 setStatus('⏳ Kontroluji watchlist a sledované seriály…');
                 await buildSnapshot();
-                var reg = await register();
-                var r = await ask(reg, { type: 'check' });
+                var r;
+                if (bridge()) r = await bridgeCheck(); else { var reg = await register(); r = await ask(reg, { type: 'check' }); }
                 localStorage.setItem(LAST, String(Date.now()));
                 paint();
                 if (!silent || (r && r.notified)) {
@@ -9830,13 +9887,14 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
             } catch (e) { if (!silent) toast('⚠️ Kontrola selhala'); }
         };
         window.notifyTest = async function() {
+            if (bridge()) { try { window.SinBridge.notify('🔔 Zkušební upozornění', 'Upozornění v appce fungují.'); toast('🔔 Zkušební upozornění odesláno'); } catch (e) { toast('⚠️ Nepodařilo se'); } return; }
             try { var reg = await register(); if (reg.active) reg.active.postMessage({ type: 'test' }); else toast('⚠️ Worker ještě není připravený, zkus to za chvíli'); } catch (e) { toast('⚠️ Nepodařilo se'); }
         };
         // Po startu: znovu zaregistrovat worker a VŽDY zkontrolovat nové epizody/streamy + blížící se premiéry
         function bootCheck() {
             try {
                 paint();
-                if (!enabled() || !supported() || Notification.permission !== 'granted') return;
+                if (!enabled() || !supported() || permState() !== 'granted') return;
                 if (Date.now() - (+localStorage.getItem(LAST) || 0) < 30 * 60 * 1000) { if (window.sfUpcomingCheck) window.sfUpcomingCheck(); return; } // worker max. 1× za 30 min; premiéry 1× denně
                 window.notifyCheckNow(true).then(function() { try { if (window.sfUpcomingCheck) window.sfUpcomingCheck(); } catch (e) {} });
             } catch (e) {}
@@ -58511,7 +58569,7 @@ window.sfNotify=async function(){if(typeof window.notifyToggle!=='function'){T('
 /* Blížící se premiéry: film dnes/zítra a díl zítra (díl, který vychází dnes, hlásí worker jako „nová epizoda“ — jinak by přišlo 2×).
    Každá položka se oznámí jen jednou (sf_up_ledger). Spouští se při každém startu appky z notify modulu. */
 window.sfUpcomingCheck=async function(force){try{
- if(localStorage.getItem('sinator_notify_enabled')!=='1'||!('Notification' in window)||Notification.permission!=='granted'||!K())return;
+ if(localStorage.getItem('sinator_notify_enabled')!=='1'||(!(window.SinBridge&&SinBridge.notify)&&(!('Notification' in window)||Notification.permission!=='granted'))||!K())return;
  if(!force&&localStorage.getItem('sf_up_day')===td())return; /* jednou denně, při prvním otevření appky */
  var o=await loadUp(),led=[];localStorage.setItem('sf_up_day',td());try{led=JSON.parse(localStorage.getItem('sf_up_ledger')||'[]')}catch(e){}
  var it=[];
@@ -58520,6 +58578,7 @@ window.sfUpcomingCheck=async function(force){try{
  it=it.filter(function(i){return led.indexOf(i.k)<0});if(!it.length)return;
  it.forEach(function(i){led.push(i.k)});localStorage.setItem('sf_up_ledger',JSON.stringify(led.slice(-300)));
  var t='Sinator — blížící se premiéry',bd=it.slice(0,6).map(function(i){return i.t}).join('\n');T('🔔 '+it[0].t+(it.length>1?' +'+(it.length-1):''));
+ if(window.SinBridge&&SinBridge.notify){try{SinBridge.notify(t,bd)}catch(e){}return}
  var r=null;try{r=await navigator.serviceWorker.getRegistration('/notify-scope/')}catch(e){}
  if(!r||!r.showNotification){try{r=await navigator.serviceWorker.getRegistration()}catch(e){}}
  var op=it.length===1?it[0].o:null,dt={url:op?'/?open='+op.type+':'+op.id:'/',open:op||null};
@@ -63650,7 +63709,7 @@ window.sfFrAuto=async function(id,t){
   function kbArm(el) { if (!el.hasAttribute('data-sin-im')) el.setAttribute('data-sin-im', el.getAttribute('inputmode') || '-'); el.setAttribute('inputmode', 'none'); el._sinKb = 0; }
   function kbRestore(el) { var o = el.getAttribute('data-sin-im'); if (o === null) return; if (o === '-') el.removeAttribute('inputmode'); else el.setAttribute('inputmode', o); el._sinKb = 1; }
   function kbShow(el) {
-    kbRestore(el); el._sinSys = 1; el._sinOpening = 1;
+    kbRestore(el); el._sinSys = 1; el._sinOpening = 1; el._sinShowAt = Date.now();
     try { el.blur(); } catch (er) {}
     setTimeout(function () { try { el.focus({ preventScroll: true }); } catch (er) {} el._sinOpening = 0; el._sinKb = 1; el._sinSys = 1; try { if (window.SinBridge && SinBridge.showKeyboard) setTimeout(function () { SinBridge.showKeyboard(); }, 120); } catch (er2) {} }, 40);
   }
@@ -63658,10 +63717,11 @@ window.sfFrAuto=async function(id,t){
     var el = e.target; if (!isTextEl(el)) return;
     if (el._sinOpening) return;
     // klepnutí / myš přímo do TOHOTO pole → systémová klávesnice. Syntetická „myš“ z OK na jiném tlačítku (např. záložka Hledat) se nepočítá — jinak by se pole mylně vzdalo vlastní klávesnice
-    if (Date.now() - lastPtr < 700 && lastPtrT && lastPtrT.nodeType === 1 && (lastPtrT === el || (lastPtrT.contains && lastPtrT.contains(el)) || (el.contains && el.contains(lastPtrT)))) { kbRestore(el); el._sinSys = 1; return; }
+    if (Date.now() - lastPtr < 700 && lastPtrT && lastPtrT.nodeType === 1 && (lastPtrT === el || (el.contains && el.contains(lastPtrT)))) { kbRestore(el); el._sinSys = 1; el._sinTapAt = Date.now(); return; }
     kbArm(el);
   }, true);
   document.addEventListener('focusout', function (e) { var el = e.target; if (isTextEl(el) && !el._sinOpening) { el._sinKb = 0; el._sinSys = 0; } }, true);
+  document.addEventListener('input', function (e) { var el = e.target; if (el && el._sinSys) el._sinTypedAt = Date.now(); }, true);
 
   /* ---- Vlastní TV klávesnice (šipky + OK): funguje i tam, kde systémová klávesnice na TV nevyskočí ---- */
   var KB = null;
@@ -63771,7 +63831,12 @@ window.sfFrAuto=async function(id,t){
   function kbTry(el) { try { kbOpen(el); } catch (er) { try { tvToast('Klávesnice: ' + (er && er.message ? er.message : er)); } catch (er2) {} try { kbShow(el); } catch (er3) {} } }
   window.addEventListener('keydown', function (e) {
     var el = isTextEl(e.target) ? e.target : document.activeElement;
-    if (!isTextEl(el) || el._sinSys || el._sinPass) return;   // _sinSys: klepnutí / systémová klávesnice → klávesy fungují normálně
+    if (!isTextEl(el) || el._sinPass) return;
+    if (el._sinSys) {   // klepnutí / systémová klávesnice → klávesy fungují normálně; ale jen když ji opravdu někdo používá (jinak by OK na poli nic neudělalo)
+      var nw = Date.now();
+      if ((el._sinTapAt && nw - el._sinTapAt < 4000) || (el._sinShowAt && nw - el._sinShowAt < 120000) || (el._sinTypedAt && nw - el._sinTypedAt < 20000)) return;
+      el._sinSys = 0; el._sinKb = 0; try { kbArm(el); } catch (er) {}
+    }
     var k = e.key, kc = e.keyCode;
     if (k === 'Enter' || k === 'Select' || kc === 13 || kc === 23 || kc === 66) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) kbTry(el); }
   }, true);
