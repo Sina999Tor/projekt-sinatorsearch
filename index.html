@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-13n">
+<meta name="sinator-version" content="2026-12-13o">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8301,6 +8301,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-13o', date: '13. 12. 2026', items: [
+            { text: '📺 Agent: „TV program“ bez názvu stanice otevře TV program se všemi kanály (Vše — všechny kanály)' }
+        ] },
         { version: '2026-12-13n', date: '13. 12. 2026', items: [
             { text: '📺 Agent: „program televize Nova“ (i Prima, ČT, HBO…) otevře TV program s vyplněným filtrem kanálů a ukáže všechny kanály dané rodiny najednou (Nova, Nova Cinema, Nova Action…). Hledání kanálů v Programu: krátký dotaz (do 3 písmen, např. „ČT“) se teď shoduje jen na začátku slova, aby „ČT“ nenašlo i „Action“' }
         ] },
@@ -61183,7 +61186,7 @@ window.sfFrAuto=async function(id,t){
     +'• {"do":"open_director","title":"Inception","year":2010,"type":"movie"} — otevře detail režiséra (u seriálu tvůrce) daného titulu.\n'
     +'• {"do":"open_collection","name":"Avatar"} — otevře kolekci / sérii filmů.\n'
     +'• {"do":"open_tv"} — otevře TV — živé vysílání (seznam kanálů). Použij na „živé vysílání“, „otevři televizi“, „chci TV“.\n'
-    +'• {"do":"tv_program","channel":"Nova"} — otevře TV program (EPG) dané stanice. Použij na „program Nova“, „co běží na ČT1“.\n'
+    +'• {"do":"tv_program","channel":"Nova"} — otevře TV program (EPG) filtrovaný na danou stanici / rodinu kanálů (Nova = všechny Nova kanály). Použij na „program Nova“, „co běží na ČT1“. Když uživatel řekne jen „TV program“ / „televizní program“ BEZ stanice, pošli \"channel\":\"\" (otevře se program všech kanálů) — nikdy se neptej na stanici.\n'
     +'• {"do":"play_tv","channel":"Nova"} — pustí televizní kanál rovnou v přehrávači VLC. Použij na „spusť TV Nova“, „pusť televizi ČT1“, „zapni Primu“.\n'
     +'• {"do":"play_radio","name":"Evropa 2"} — otevře přehrávač Online rádií a ROVNOU pustí danou stanici (name prázdné = naposledy hrané / první oblíbená). Použij pokaždé, když uživatel chce pustit / zapnout / poslouchat rádio nebo rádiovou stanici (Evropa 2, Kiss, Frekvence 1, Radiožurnál, Blaník…); NEPOUŽÍVEJ open_app.\n'
     +'• {"do":"open_app","key":"klíč"} — otevře sekci appky. Klíče: '+APP.map(function(a){ return a[0]+' ('+a[1]+')'; }).join('; ')+'\n'
@@ -61422,7 +61425,7 @@ window.sfFrAuto=async function(id,t){
       var fq=String(chRaw||'').replace(/\b(televizi|televize|televizni|televiz|tv|kanal|kanál|stanice|stanici)\b/gi,' ').replace(/\s+/g,' ').trim();
       var okf=false; try{ okf=typeof window.tvOpenEpgFilter==='function'&&window.tvOpenEpgFilter(fq); }catch(e){}
       try{ var cb0=document.getElementById('aiAskClose'); if(cb0) cb0.click(); }catch(e){}
-      return okf?{ok:true,msg:'📺 Otevírám program: všechny kanály „'+fq+'“'}:{ok:false,msg:'⚠️ Program se nepodařilo otevřít.'};
+      return okf?{ok:true,msg:fq?('📺 Otevírám program: všechny kanály „'+fq+'“'):'📺 Otevírám TV program — všechny kanály'}:{ok:false,msg:'⚠️ Program se nepodařilo otevřít.'};
     }
     var t0=Date.now(); while(!(tvState&&tvState.channels&&tvState.channels.length)&&Date.now()-t0<10000) await sleep(200);
     var cn=function(x){ return nrm(x).replace(/\b(hd|fhd|uhd|4k|hevc|sd|\d{3,4}p)\b/g,' ').replace(/\s+/g,' ').trim(); };
@@ -61508,6 +61511,7 @@ window.sfFrAuto=async function(id,t){
       var isLive=/ (zive|zivou|ziva|zivy) /.test(s)||nw.indexOf('vysilani')>=0;
       var hasTv=nw.some(function(w){ return TVW.test(w); });
       var chW=ow.filter(function(w,i){ var x=nw[i]; return !(AF_PLAY.test(x)||AF_WANT.test(x)||AF_OPEN.test(x)||AF_FILL[x]||TVW.test(x)||/^(kanal|kanalu|program|programu|epg|zive|zivou|ziva|zivy|vysilani|na|pro|v|ve|od|stanice|stanici|online|ted|dnes)$/.test(x)); }).join(' ').trim();
+      if(isProg&&!chW&&hasTv) return {say:'📺 Otevírám TV program — všechny kanály…',actions:[{do:'tv_program',channel:''}]};
       if(isProg&&chW) return {say:'📺 Otevírám program „'+chW+'“…',actions:[{do:'tv_program',channel:chW}]};
       if((isLive||hasTv)&&!isProg&&chW&&(verbPlay||wantPlay||isLive)) return {say:'📺 Pouštím „'+chW+'“ ve VLC…',actions:[{do:'play_tv',channel:chW}]};
       if((isLive||(hasTv&&(verbPlay||verbOpen||wantPlay)))&&!chW&&!isProg) return {say:'📺 Otevírám živé vysílání…',actions:[{do:'open_tv'}]};
