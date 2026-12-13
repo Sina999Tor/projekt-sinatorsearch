@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-13j">
+<meta name="sinator-version" content="2026-12-13k">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8301,6 +8301,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-13k', date: '13. 12. 2026', items: [
+            { text: '🎧 Zeptej se AI → Agent: „spusť rádio Evropa 2“ (i „pusť / zapni / přehraj rádio Kiss“, „chci poslouchat Frekvence 1“…) otevře přehrávač Online rádií a rovnou pustí danou stanici. Samotné „spusť rádio“ pustí naposledy hrané (nebo první oblíbené)' }
+        ] },
         { version: '2026-12-13j', date: '13. 12. 2026', items: [
             { text: '📺 TV: hlasové zadávání v okně „Zeptej se AI“ teď jde ovladačem — OK na 🎤 = diktovat, podržení OK = živý režim (dřív mikrofon reagoval jen na dotyk)' }
         ] },
@@ -61146,6 +61149,7 @@ window.sfFrAuto=async function(id,t){
     +'• {"do":"open_person","name":"Tom Hanks"} — otevře detail herce / režiséra / osoby.\n'
     +'• {"do":"open_director","title":"Inception","year":2010,"type":"movie"} — otevře detail režiséra (u seriálu tvůrce) daného titulu.\n'
     +'• {"do":"open_collection","name":"Avatar"} — otevře kolekci / sérii filmů.\n'
+    +'• {"do":"play_radio","name":"Evropa 2"} — otevře přehrávač Online rádií a ROVNOU pustí danou stanici (name prázdné = naposledy hrané / první oblíbená). Použij pokaždé, když uživatel chce pustit / zapnout / poslouchat rádio nebo rádiovou stanici (Evropa 2, Kiss, Frekvence 1, Radiožurnál, Blaník…); NEPOUŽÍVEJ open_app.\n'
     +'• {"do":"open_app","key":"klíč"} — otevře sekci appky. Klíče: '+APP.map(function(a){ return a[0]+' ('+a[1]+')'; }).join('; ')+'\n'
     +'• {"do":"search","query":"komedie Louis de Funès"} — otevře vyhledávání v appce s tímto dotazem.\n'
     +'• {"do":"add_to_list","list":"Název seznamu","items":[{"title":"Avatar","year":2009,"type":"movie"}],"dest":["sinator","histra","oblibene"],"create":false} — přidá jeden či více titulů do EXISTUJÍCÍHO seznamu (Sinator / Histra / složka v Oblíbených). "dest" vynech, když uživatel službu neřekl (použijí se všechny, kde seznam tohoto názvu existuje). "create":true jen když uživatel výslovně řekne vytvoř / založ seznam. NEOTEVÍRÁ detail.\n'
@@ -61311,6 +61315,10 @@ window.sfFrAuto=async function(id,t){
       var cn=String(a.name||'').trim(); if(!cn) return '';
       await openColl(0,cn); return '📦 Otevírám kolekci: '+cn;
     }
+    if(kind==='play_radio'){
+      var rr=agentRadio(String(a.name||'')); 
+      return rr.ok ? ('🎧 Pouštím rádio: '+rr.name) : ('📻 Stanici „'+String(a.name||'').trim()+'“ jsem nenašel — otevírám výběr rádií.');
+    }
     if(kind==='open_app'){
       var key=String(a.key||''), ok=APP.some(function(x){ return x[0]===key; });
       if(!ok) return '⚠️ Tuhle sekci appky neznám ('+key+').';
@@ -61332,6 +61340,35 @@ window.sfFrAuto=async function(id,t){
       catch(e){ log.push('⚠️ Akce se nepovedla: '+((e&&e.message)||e)); }
     }
     return log;
+  }
+
+  /* 🎧 Agent: otevři přehrávač Online rádií a pusť stanici podle názvu (nebo naposledy hrané / první oblíbenou) */
+  function agentRadio(nameRaw){
+    try{ openRadioModal(); }catch(e){}
+    var strip=function(x){ return nrm(x).replace(/\b(radio|radia|radiu|radiem|hitradio|stanice|stanici|stanicu)\b/g,' ').replace(/\s+/g,' ').trim(); };
+    var q=strip(nameRaw), keys=['cz','sk','pl','de','gb','world','fav'], best=null, bs=0;
+    if(q){
+      var qt=q.split(' ');
+      keys.forEach(function(k){
+        var L=RADIO_LISTS[k]; if(!L) return;
+        L.items.forEach(function(r){
+          var sn=strip(r.name), st=sn.split(' '), sc=0;
+          if(sn===q) sc=100;
+          else if(sn.indexOf(q+' ')===0) sc=60-st.length;
+          else if(qt.every(function(t){ return st.indexOf(t)>=0; })) sc=40-st.length;
+          if(sc>bs){ bs=sc; best={k:k,r:r}; }
+        });
+      });
+      if(!best) return {ok:false};
+    } else {
+      var rs=null;
+      try{ if(radioState.playR&&radioState.current!=null){ var pk=radioState.playCountry; var pl=RADIO_LISTS[pk]; if(pl&&pl.items.indexOf(radioState.playR)>=0) best={k:pk,r:radioState.playR}; } }catch(e){}
+      if(!best){ try{ rs=RADIO_LISTS.fav.items[0]; }catch(e){} best=rs?{k:'fav',r:rs}:{k:'cz',r:RADIO_LISTS.cz.items[0]}; }
+    }
+    if(radioState.country!==best.k) switchRadioCountry(best.k);
+    var idx=RADIO_LISTS[best.k].items.indexOf(best.r); if(idx<0) return {ok:false};
+    radioState.skipCount=0; radioState.dir=1; radioStart(idx,false);
+    return {ok:true,name:best.r.name};
   }
 
   /* ⚡ Rychlá AI pro režim Agent: bez webu, bez „thinking“, krátký výstup, limit 10 s */
@@ -61362,7 +61399,7 @@ window.sfFrAuto=async function(id,t){
   /* ⚡ Agent — okamžité lokální rozpoznání běžných příkazů (bez AI): přehrát / trailer / označit shlédnuto / oblíbené / watchlist.
      Široká sada synonym (CZ i SK, hovorově); cokoli nejasného se předá AI. */
   var AF_PLAY=/^(spust\w*|spusti\w*|pust\w*|prehr\w*|zapn\w*|zapin\w*|hraj\w*|zahraj\w*|zahr\w*|rozjed\w*|rozjet|odstart\w*|startuj\w*|zacn\w*|zacni|play|spustim|pustim|pustme|pojdme|zkus\w*)$/;
-  var AF_WANT=/^(videt|vidiet|sledovat|pozriet|pozerat|podivat|podivam|mrknu|mrknout|shlednout|zhlednout|dokoukat)$/;
+  var AF_WANT=/^(videt|vidiet|sledovat|pozriet|pozerat|podivat|podivam|mrknu|mrknout|shlednout|zhlednout|dokoukat|poslouchat|poslechnout|pocuvat)$/;
   var AF_MARK=/^(oznac\w*|zaskrtn\w*|zapis\w*|zapsat|odskrtni|zaznac\w*|oznacte)$/;
   var AF_ADD=/^(pridej\w*|pridat|dej|dat|uloz\w*|hod|hodit|vloz\w*|zarad\w*|pripis\w*)$/;
   var AF_OPEN=/^(otevri\w*|ukaz\w*|zobraz\w*|najdi|najit|jdi|jit|nacti|detail)$/;
@@ -61383,6 +61420,11 @@ window.sfFrAuto=async function(id,t){
     var verbMark=head.some(function(w){ return AF_MARK.test(w); }), verbAdd=head.some(function(w){ return AF_ADD.test(w); }), verbPlay=head.some(function(w){ return AF_PLAY.test(w); }), verbOpen=head.some(function(w){ return AF_OPEN.test(w); });
     var wantPlay=head.some(function(w){ return /^(chci|chcem|chtel|chtela|bych|pojdme)$/.test(w); })&&nw.some(function(w){ return AF_WANT.test(w); });
     var trailer=/ (trailer\w*|trejler\w*|upoutav\w*|ukazk\w*|teaser\w*) /.test(s), ext=/ (extern\w*|stremio\w*|nuvio\w*) /.test(s);
+    var radioW=nw.some(function(w){ return /^(radio|radia|radiu|stanici|stanice|stanicu)$/.test(w); });
+    if((verbPlay||wantPlay)&&radioW&&!hasFav&&!hasWl&&!/ (film|filmu|serial|serialu|trailer\w*) /.test(s)){
+      var rn=ow.filter(function(w,i){ var x=nw[i]; return !(AF_PLAY.test(x)||AF_WANT.test(x)||AF_FILL[x]||/^(radio|radia|radiu|stanici|stanice|stanicu|online|internetove|na|v|ve|poslouchat|poslechnout|poslech)$/.test(x)); }).join(' ').trim();
+      return {say:'🎧 Spouštím rádio'+(rn?' „'+rn+'“':'')+'…',actions:[{do:'play_radio',name:rn}]};
+    }
     var kind=null;
     if(hasList) return null;
     if(hasFav&&(verbAdd||verbMark)) kind='fav';
