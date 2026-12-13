@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-13d">
+<meta name="sinator-version" content="2026-12-13e">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -4426,6 +4426,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // ── Kdy jsi to shlédl? „Teď“ → v historii úplně nahoře; „Již dříve“ → úplně na konci historie ──
     let _wwPromise = null, _wwLast = null;
     function sinAskWhen() {
+        if (window._sinWhenAuto) return Promise.resolve(window._sinWhenAuto === 'now' ? histraTsNow() : Date.UTC(2000, 0, 1) + (Math.floor(Date.now() / 1000) % 10000000) * 1000); // 🧠 Agent: bez ptaní
         if (_wwLast && Date.now() - _wwLast.at < 4000) return Promise.resolve(_wwLast.ts); // hromadné označení = jedna otázka
         if (_wwPromise) return _wwPromise;
         _wwPromise = new Promise(resolve => {
@@ -8285,6 +8286,12 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-13e', date: '13. 12. 2026', items: [
+            { text: '🎤 Zeptej se AI: hlasové zadávání teď funguje stejně jako ve Hledání (systémové okno Google rozpoznávání řeči v appce, jinak Web Speech s předchozím vyžádáním mikrofonu). Při zapnutém 🧠 Agentovi se nadiktovaný příkaz hned odešle' },
+            { text: '🧠 Agent je výrazně rychlejší: běžné příkazy (spusť / pusť / zapni / přehraj / chci vidět…, označ / viděl jsem…, trailer, přidej do oblíbených / watchlistu) se poznají lokálně a provedou OKAMŽITĚ bez čekání na AI; ostatní jde přes rychlou AI bez webu a bez „přemýšlení“ (Groq → Gemini bez thinking → OpenRouter, limit 10 s)' },
+            { text: '🧠 Agent rozumí širokému okruhu frází a synonym (spusť/pusť/zapni/přehraj/rozjeď/chci vidět/pozrieť…, i slovensky a hovorově) — nelpí na jednom příkazu' },
+            { text: '🧠 „Označ <film>“ v Agentovi se označí jako shlédnuté hned „Již dříve“ bez ptaní (řekneš-li „teď / právě / dnes“, zařadí se jako „teď“); už shlédnutý titul se omylem neodznačí' }
+        ] },
         { version: '2026-12-13d', date: '13. 12. 2026', items: [
             { text: '🧠 Agent v chatu Zeptej se AI umí navíc: přidat jeden i více titulů do existujícího seznamu (Sinator, Histra, složka v Oblíbených — „přidej Avatar do seznamu Sci-fi“), do watchlistu (Sinator, Histra, Trakt) a do Oblíbených, a to bez otevírání detailu. Když seznam neexistuje, agent vypíše existující a nabídne vytvoření' }
         ] },
@@ -60938,7 +60945,7 @@ window.sfFrAuto=async function(id,t){
     +'• {"do":"add_to_list","list":"Název seznamu","items":[{"title":"Avatar","year":2009,"type":"movie"}],"dest":["sinator","histra","oblibene"],"create":false} — přidá jeden či více titulů do EXISTUJÍCÍHO seznamu (Sinator / Histra / složka v Oblíbených). "dest" vynech, když uživatel službu neřekl (použijí se všechny, kde seznam tohoto názvu existuje). "create":true jen když uživatel výslovně řekne vytvoř / založ seznam. NEOTEVÍRÁ detail.\n'
     +'• {"do":"watchlist","items":[{"title":"Dune","year":2021,"type":"movie"}],"where":["sinator","histra","trakt"]} — přidá do watchlistu ("where" vynech = Sinator + Histra; Trakt jen když ho uživatel zmíní). NEOTEVÍRÁ detail.\n'
     +'• {"do":"favorite_add","items":[{"title":"Matrix","year":1999,"type":"movie"}]} — přidá do Oblíbených. NEOTEVÍRÁ detail.\n'
-    +'PRAVIDLA AGENTA: Po otevření detailu se okno chatu schová, proto dej do jedné odpovědi nejvýš JEDEN cílový detail a ten jako POSLEDNÍ akci (akce add_to_list / watchlist / favorite_add detail neotevírají, těch může být víc, celkem max. 4 akce). Když uživatel řekne „tenhle film / přidej to“, použij titul z kontextu rozhovoru. Žádost „spusť / pusť / přehraj X“ = open_title s then:"play". „Detail herce X“ = open_person. „Kdo to režíroval, otevři ho“ = open_director. Název dej tak, jak ho zná TMDB (česky nebo původně), rok jen když si jsi jistý. "favorite" a "watched" jen na výslovné přání. Nikdy nemaž ani nic nenastavuj. Do "say" napiš, co děláš (např. „🎬 Spouštím Avatar…“).';
+    +'PRAVIDLA AGENTA: Po otevření detailu se okno chatu schová, proto dej do jedné odpovědi nejvýš JEDEN cílový detail a ten jako POSLEDNÍ akci (akce add_to_list / watchlist / favorite_add detail neotevírají, těch může být víc, celkem max. 4 akce). Když uživatel řekne „tenhle film / přidej to“, použij titul z kontextu rozhovoru. Žádost „spusť / pusť / přehraj X“ = open_title s then:"play". „Detail herce X“ = open_person. „Kdo to režíroval, otevři ho“ = open_director. Název dej tak, jak ho zná TMDB (česky nebo původně), rok jen když si jsi jistý. "favorite" a "watched" jen na výslovné přání. ROZUMÍŠ ZÁMĚRU, NE PŘESNÉMU SLOVU — příkaz může být řečený jakkoli: spusť / pusť / zapni / přehraj / zahraj / rozjeď / start / chci vidět / chci sledovat / pozrieť / pojďme na / dej mi… = přehrát (then:\"play\"); označ / zaškrtni / zapiš / odškrtni jako viděné / viděl jsem / mám shlédnuto / už jsem to dokoukal = označit shlédnuto (then:\"watched\" — NIKDY se neptej, kdy to uživatel viděl, appka to sama zařadí „Již dříve\"; jen když řekne „teď / právě / dnes“, přidej do akce \"when\":\"now\"); ukaž / otevři / zobraz / najdi / jdi na / detail = otevřít; přidej / dej / ulož / hoď / zařaď = přidat do seznamu / watchlistu / oblíbených; ukázka / upoutávka / trailer / teaser = trailer; kde sehnat / odkud stáhnout = zdroje. Platí i pro slovenštinu, hovorovou řeč, překlepy a chyby hlasového rozpoznání (např. „spust avatar“, „pusť mi ten film Avatar“). ODPOVÍDEJ OKAMŽITĚ: nepřemýšlej, žádné úvahy, do \"say\" nejvýš jedna krátká věta, rovnou JSON. Nikdy nemaž ani nic nenastavuj. Do "say" napiš, co děláš (např. „🎬 Spouštím Avatar…“).';
   }
   function agentParse(t){
     var x=String(t||'').replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim(), i=x.indexOf('{'), j=x.lastIndexOf('}');
@@ -60964,12 +60971,19 @@ window.sfFrAuto=async function(id,t){
     return null;
   }
   var STEP_TXT={play:'▶️ Spouštím přehrávání…',trailer:'▶️ Spouštím trailer…',ext:'📱 Spouštím v externí aplikaci…',sources:'🔍 Hledám zdroje…',favorite:'❤️ Přidáno do oblíbených',watched:'✅ Označeno jako shlédnuto'};
-  async function agentStep(then){
+  async function agentStep(then,when){
     var k=String(then||'').toLowerCase(); if(!STEP_TXT[k]) return '';
-    var b=await waitFor(function(){ return findDetailBtn(k); },10000);
+    var b=await waitFor(function(){ return findDetailBtn(k); },6000);
     if(!b) return '⚠️ V detailu jsem nenašel tlačítko pro tuhle akci (u seriálů je Přehrát až u epizod).';
-    await sleep(350);
+    await sleep(120);
     if(k==='favorite' && /liked/.test(b.className)) return '❤️ Už je v oblíbených.';
+    if(k==='watched'){
+      try{ var tp=(window._siNavStack||[]).slice(-1)[0]||{}; if(tp.id&&window.isWatched&&window.isWatched(tp.id,tp.type)) return '✅ Už je označený jako shlédnutý — nechávám beze změny.'; }catch(e){}
+      var now=/^(now|teď|ted|prave|dnes)$/i.test(String(when||''));
+      window._sinWhenAuto=now?'now':'early';
+      setTimeout(function(){ window._sinWhenAuto=null; },8000);
+      b.click(); return '✅ Označeno jako shlédnuto ('+(now?'teď':'již dříve')+')';
+    }
     b.click(); return STEP_TXT[k];
   }
   /* 🧠 Agent — práce se seznamy / watchlistem / oblíbenými přímo nad daty (bez otevírání detailu, jde i víc titulů najednou) */
@@ -61066,9 +61080,10 @@ window.sfFrAuto=async function(id,t){
       var tv=/^(tv|serial|seriál|series|show)$/i.test(String(a.type||'')), old=document.querySelector('#modalScrollBody .modal-title');
       var nmT=String(a.title||'').trim(); if(!nmT) return '';
       var r=await openRef(tv?'serial':'film',nmT,a.year?String(a.year):'',true);
+      if(!r&&a.alt){ nmT=String(a.alt).trim(); r=await openRef(tv?'serial':'film',nmT,a.year?String(a.year):'',true); }
       if(!r) return '⚠️ „'+nmT+'“ jsem v databázi nenašel.';
-      await waitFor(function(){ var h=document.querySelector('#modalScrollBody .modal-title'); return h&&h!==old; },9000);
-      var st=await agentStep(a.then);
+      await waitFor(function(){ var h=document.querySelector('#modalScrollBody .modal-title'); return h&&h!==old; },6000);
+      var st=await agentStep(a.then,a.when);
       return '🎬 Otevřeno: '+nmT+(st?'\n'+st:'');
     }
     if(kind==='open_person'){
@@ -61113,11 +61128,96 @@ window.sfFrAuto=async function(id,t){
     return log;
   }
 
-  async function oai(url,key,model,msgs,hdrs){
-    var ac=new AbortController(), tm=setTimeout(function(){ac.abort();},30000);
+  /* ⚡ Rychlá AI pro režim Agent: bez webu, bez „thinking“, krátký výstup, limit 10 s */
+  async function geminiFast(msgs,key){
+    var sysm=msgs.filter(function(m){return m.role==='system';}).map(function(m){return m.content;}).join('\n');
+    var contents=msgs.filter(function(m){return m.role!=='system';}).map(function(m){ return {role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}; });
+    while(contents.length&&contents[0].role!=='user') contents.shift();
+    async function go(gc){
+      var ac=new AbortController(), tm=setTimeout(function(){ac.abort();},10000);
+      try{
+        var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:sysm}]},contents:contents,generationConfig:gc})});
+        if(!r.ok){ var b=await r.text().catch(function(){return '';}); throw new Error('HTTP '+r.status+' '+b.slice(0,100)); }
+        var j=await r.json(), cand=j&&j.candidates&&j.candidates[0], t=cand&&cand.content&&(cand.content.parts||[]).map(function(p){return p.text||'';}).join('');
+        if(!t) throw new Error('prázdná odpověď'); return t;
+      } finally { clearTimeout(tm); }
+    }
+    try{ return await go({temperature:0.3,maxOutputTokens:800,responseMimeType:'application/json',thinkingConfig:{thinkingBudget:0}}); }
+    catch(e){ if(/HTTP 400/.test(e.message)) return await go({temperature:0.3,maxOutputTokens:800}); throw e; }
+  }
+  async function askFast(msgs){
+    var errs=[], g=K('sinator_gemini_api_key'), q=K('sinator_groq_api_key'), o=K('sinator_openrouter_key');
+    if(q){ try{ return {text:await oai('https://api.groq.com/openai/v1/chat/completions',q,'openai/gpt-oss-120b',msgs,null,{max:800,timeout:10000,extra:{reasoning_effort:'low'}})}; }catch(e){ errs.push('Groq: '+e.message); } }
+    if(g){ try{ return {text:await geminiFast(msgs,g)}; }catch(e){ errs.push('Gemini: '+e.message); } }
+    if(o&&o.length>=20){ try{ return {text:await oai('https://openrouter.ai/api/v1/chat/completions',o,'openrouter/free',msgs,{'HTTP-Referer':'https://si-search.netlify.app','X-Title':'Sinator'},{max:800,timeout:10000})}; }catch(e){ errs.push('OpenRouter: '+e.message); } }
+    throw new Error(errs.join(' | ')||'AI není připojena');
+  }
+
+  /* ⚡ Agent — okamžité lokální rozpoznání běžných příkazů (bez AI): přehrát / trailer / označit shlédnuto / oblíbené / watchlist.
+     Široká sada synonym (CZ i SK, hovorově); cokoli nejasného se předá AI. */
+  var AF_PLAY=/^(spust\w*|spusti\w*|pust\w*|prehr\w*|zapn\w*|zapin\w*|hraj\w*|zahraj\w*|zahr\w*|rozjed\w*|rozjet|odstart\w*|startuj\w*|zacn\w*|zacni|play|spustim|pustim|pustme|pojdme|zkus\w*)$/;
+  var AF_WANT=/^(videt|vidiet|sledovat|pozriet|pozerat|podivat|podivam|mrknu|mrknout|shlednout|zhlednout|dokoukat)$/;
+  var AF_MARK=/^(oznac\w*|zaskrtn\w*|zapis\w*|zapsat|odskrtni|zaznac\w*|oznacte)$/;
+  var AF_ADD=/^(pridej\w*|pridat|dej|dat|uloz\w*|hod|hodit|vloz\w*|zarad\w*|pripis\w*)$/;
+  var AF_OPEN=/^(otevri\w*|ukaz\w*|zobraz\w*|najdi|najit|jdi|jit|nacti|detail)$/;
+  var AF_MK=/^(oblib\w*|oblub\w*|favorit\w*|watchlist\w*|watch|sledovan\w*|sledovani|shledn\w*|zhledn\w*|videne|videno|viden\w*|pozrene|extern\w*|stremio|nuvio|trailer\w*|trejler\w*|upoutav\w*|ukazk\w*|teaser\w*|seznam\w*|zdroj\w*)$/;
+  var AF_FILL={mi:1,nam:1,si:1,ten:1,ta:1,to:1,tento:1,tenhle:1,tuhle:1,tu:1,film:1,filmu:1,filmy:1,serial:1,serialu:1,serialy:1,dil:1,prosim:1,prosimte:1,hned:1,rychle:1,ted:1,prave:1,dnes:1,pls:1,hej:1,tak:1,a:1,jeste:1,chci:1,chcem:1,chtel:1,chtela:1,bych:1,muzes:1,mozes:1,mohl:1,mohla:1,bys:1,jako:1,uz:1,jsem:1,mam:1,sem:1,videl:1,videla:1,zhlednul:1,shlednul:1,zhlednula:1,shlednula:1,dokoukal:1,dival:1,dokoukala:1,pozrel:1,pozrela:1};
+  var AF_PREP={na:1,do:1,k:1,ke:1,u:1,v:1,ve:1,mezi:1,jako:1};
+  var AF_BLOCK=/(iptv|radio|televiz|tv program|program|kolekc|nastaven|hudb|muzik|zabav|trailery|seznam|filtr|hledat|hledani|vyhled|neco|nejak|cokoli|cokoliv|nahodn|tip|doporuc|appk|aplikac|kanal|nalad|cas|vtip|pocasi|zpravy)/;
+  function agentFast(q){
+    var raw=String(q||'').trim(); if(!raw||raw.length>100) return null;
+    var ow=raw.replace(/[„“”"]/g,'').split(/\s+/).filter(Boolean), nw=ow.map(function(w){ return nrm(w).trim(); });
+    var ok=[]; for(var i=0;i<ow.length;i++){ if(nw[i]){ ok.push(i); } } ow=ok.map(function(i){return ow[i];}); nw=ok.map(function(i){return nw[i];});
+    if(nw.length<2) return null;
+    var s=' '+nw.join(' ')+' ';
+    var head=nw.slice(0,5);
+    var hasFav=/ oblib| oblub| favorit/.test(s), hasWl=/ watchlist| watch list| ke sledovani| na sledovani| do sledovanych| na pozdeji| na neskor/.test(s);
+    var hasWatchedW=/ shledn| zhledn| videne | videno | pozrene | viden[ey] /.test(s)||/ (videl|videla|zhlednul|zhlednula|shlednul|shlednula|dokoukal|dokoukala|pozrel|pozrela) jsem /.test(s)||/ mam (shlednut|zhlednut|videne)/.test(s);
+    var hasList=/ seznam/.test(s)&&!hasWl;
+    var verbMark=head.some(function(w){ return AF_MARK.test(w); }), verbAdd=head.some(function(w){ return AF_ADD.test(w); }), verbPlay=head.some(function(w){ return AF_PLAY.test(w); }), verbOpen=head.some(function(w){ return AF_OPEN.test(w); });
+    var wantPlay=head.some(function(w){ return /^(chci|chcem|chtel|chtela|bych|pojdme)$/.test(w); })&&nw.some(function(w){ return AF_WANT.test(w); });
+    var trailer=/ (trailer\w*|trejler\w*|upoutav\w*|ukazk\w*|teaser\w*) /.test(s), ext=/ (extern\w*|stremio\w*|nuvio\w*) /.test(s);
+    var kind=null;
+    if(hasList) return null;
+    if(hasFav&&(verbAdd||verbMark)) kind='fav';
+    else if(hasWl&&(verbAdd||verbMark)) kind='wl';
+    else if((verbMark||hasWatchedW)&&!hasFav&&!hasWl&&!trailer&&!verbPlay) kind='watched';
+    else if(trailer&&(verbPlay||verbOpen||verbAdd||wantPlay||nw.length>=2)&&!hasFav&&!hasWl) kind='trailer';
+    else if((verbPlay||wantPlay||AF_WANT.test(nw[0]))&&!hasFav&&!hasWl) kind=ext?'ext':'play';
+    else return null;
+    // titul: odstranit slovesa / výplň vlevo, pak odříznout koncovky typu „do oblíbených“, „jako shlédnuté“
+    var a=0, n=nw.length, lastMk=false;
+    while(a<n-1){
+      var w=nw[a];
+      if(lastMk&&(AF_PREP[w]||w==='se')){ a++; lastMk=(w==='se'); continue; } /* „podívám se na…“, „trailer na…“ */
+      if(AF_PLAY.test(w)||AF_WANT.test(w)||AF_MARK.test(w)||AF_ADD.test(w)||AF_OPEN.test(w)||AF_FILL[w]||AF_MK.test(w)){ lastMk=AF_WANT.test(w)||AF_MK.test(w); a++; continue; }
+      if(AF_PREP[w]&&a+1<n&&(AF_MK.test(nw[a+1])||AF_FILL[nw[a+1]])){ a+=2; continue; }
+      break;
+    }
+    var b=n;
+    for(var k=a+1;k<n;k++){ if(AF_MK.test(nw[k])||AF_WANT.test(nw[k])&&k>a+1){ b=k; while(b>a+1&&(AF_PREP[nw[b-1]]||AF_FILL[nw[b-1]])) b--; break; } }
+    var tw=ow.slice(a,b), tn=nw.slice(a,b);
+    var tv=/ (serial|serialu|serialy)( |$)/.test(s);
+    while(tn.length>1&&(AF_FILL[tn[tn.length-1]]||/^(prosim|pls)$/.test(tn[tn.length-1]))){ tw.pop(); tn.pop(); }
+    if(!tw.length) return null;
+    var year='', lm=/^\(?((?:19|20)\d\d)\)?$/.exec(tw[tw.length-1]||''); if(lm&&tw.length>1&&/^\(/.test(tw[tw.length-1])){ year=lm[1]; tw.pop(); tn.pop(); }
+    var title=tw.join(' ').trim(), alt='';
+    if(title.length<2||AF_BLOCK.test(' '+tn.join(' ')+' ')) return null;
+    var ld=/^(.*\S)\s+(1|jedna)$/i.exec(title); if(ld&&ld[1].split(/\s+/).length>=1){ alt=title; title=ld[1]; }
+    var now=/ (ted|prave|dnes|pred chvili|pred chvilkou) /.test(s)?'now':'';
+    var type=tv?'tv':'movie', it={title:title,year:year||undefined,type:type};
+    if(kind==='fav') return {say:'❤️ Přidávám „'+title+'“ do oblíbených…',actions:[{do:'favorite_add',items:[it]}]};
+    if(kind==='wl') return {say:'🔖 Přidávám „'+title+'“ do watchlistu…',actions:[{do:'watchlist',items:[it]}]};
+    var then=kind==='watched'?'watched':kind==='trailer'?'trailer':kind==='ext'?'ext':'play';
+    var say={watched:'✅ Označuji „'+title+'“ jako shlédnuté…',trailer:'▶️ Pouštím trailer „'+title+'“…',ext:'📱 Spouštím „'+title+'“ v externí aplikaci…',play:'🎬 Spouštím „'+title+'“…'}[then];
+    return {say:say,actions:[{do:'open_title',title:title,alt:alt||undefined,year:year||undefined,type:type,then:then,when:now}]};
+  }
+
+  async function oai(url,key,model,msgs,hdrs,opt){
+    var ac=new AbortController(), tm=setTimeout(function(){ac.abort();},(opt&&opt.timeout)||30000);
     try{
       var r=await fetch(url,{method:'POST',signal:ac.signal,headers:Object.assign({'Content-Type':'application/json','Authorization':'Bearer '+key},hdrs||{}),
-        body:JSON.stringify({model:model,messages:msgs,max_tokens:4096,temperature:0.5})});
+        body:JSON.stringify(Object.assign({model:model,messages:msgs,max_tokens:(opt&&opt.max)||4096,temperature:0.5},(opt&&opt.extra)||{}))});
       if(!r.ok){ var b=await r.text().catch(function(){return '';}); throw new Error('HTTP '+r.status+' '+b.slice(0,120)); }
       var j=await r.json(), t=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
       if(!t) throw new Error('prázdná odpověď');
@@ -61161,7 +61261,7 @@ window.sfFrAuto=async function(id,t){
   }
 
   /* 🎤 Hlasové zadávání: klepnutí = diktování do pole, podržení = ŽIVÝ REŽIM (poslech → odpověď nahlas → poslech …, dokud neukončíš ⏹ / „konec“) */
-  var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null, dict=false, live=false, speaking=false, vstate='', netErr=0;
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null, dict=false, live=false, speaking=false, vstate='', netErr=0, emptyN=0;
   function vlang(){ return sk()?'sk-SK':'cs-CZ'; }
   function vtoast(t){ try{ showToast(t); }catch(e){} }
   function vfit(inp){ inp.style.height='auto'; inp.style.height=Math.min(inp.scrollHeight,90)+'px'; }
@@ -61174,20 +61274,43 @@ window.sfFrAuto=async function(id,t){
     faceSet(live?vstate:'');
   }
   function stopRec(){ if(rec){ try{ rec.onend=null; rec.onerror=null; rec.onresult=null; rec.abort(); }catch(e){} rec=null; } }
+  function bridgeOn(){ try{ return !!(window.SinBridge&&typeof window.SinBridge.startVoice==='function'); }catch(e){ return false; } }
+  function voiceOk(){ return !!SR||bridgeOn(); }
+  var micOk=false;
+  function ensureMic(cb){
+    if(micOk||!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){ cb(''); return; }
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){ try{ st.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} micOk=true; cb(''); }).catch(function(e){ cb(e&&e.name==='NotFoundError'?'audio-capture':'not-allowed'); });
+  }
   function listenOnce(base,done,onInterim){
-    stopRec(); var r=new SR(), fin='', itm='', err='', inp=document.getElementById('aiAskInput'); rec=r;
+    stopRec(); var inp0=document.getElementById('aiAskInput');
+    if(bridgeOn()){ /* stejně jako ve Hledání: nativní systémové rozpoznávání řeči (okno Google) */
+      var tk={abort:function(){ if(window.sinTvVoiceResult===cb) window.sinTvVoiceResult=prev||null; },stop:function(){}}, prev=window.sinTvVoiceResult; rec=tk;
+      var cb=function(text,err){ window.sinTvVoiceResult=prev||null; if(rec!==tk) return; rec=null; text=String(text||'').trim();
+        var e2=text?'':(err===3?'not-allowed':err===1?'bridge-unavailable':'no-speech');
+        if(text&&inp0){ inp0.value=((base?base+' ':'')+text).trim(); vfit(inp0); }
+        done(text,e2); };
+      window.sinTvVoiceResult=cb;
+      try{ window.SinBridge.startVoice(); }catch(e){ window.sinTvVoiceResult=prev||null; rec=null; done('','start'); }
+      return;
+    }
+    var r=new SR(), fin='', itm='', err='', inp=inp0; rec=r;
     r.lang=vlang(); r.interimResults=true; r.continuous=false; r.maxAlternatives=1;
     r.onresult=function(e){ fin=''; itm=''; for(var i=0;i<e.results.length;i++){ var t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t; else itm+=t; }
       if(inp){ inp.value=((base?base+' ':'')+fin+itm).trim(); vfit(inp); }
       if(onInterim){ try{ onInterim((fin+' '+itm).trim()); }catch(x){} } };
     r.onerror=function(e){ err=e.error||'error'; };
     r.onend=function(){ if(rec!==r) return; rec=null; done((fin||itm).trim(),err); };
-    try{ r.start(); }catch(e){ rec=null; done('','start'); }
+    ensureMic(function(me){ if(rec!==r) return; if(me){ rec=null; done('',me); return; } try{ r.start(); }catch(e){ rec=null; done('','start'); } });
   }
-  function micDenied(err){ if(/not-allowed|service-not-allowed/.test(err||'')){ vtoast('Povol mikrofon pro appku (nastavení prohlížeče / webu)'); return true; } return false; }
+  function micDenied(err){
+    if(/not-allowed|service-not-allowed/.test(err||'')){ vtoast('🎤 Povol mikrofon pro appku (nastavení telefonu → Aplikace → Oprávnění → Mikrofon)'); return true; }
+    if(err==='audio-capture'){ vtoast('🎤 Mikrofon není dostupný'); return true; }
+    if(err==='bridge-unavailable'){ vtoast('🎤 Hlasové zadávání na tomhle zařízení není k dispozici'); return true; }
+    return false;
+  }
   function dictStart(){
     var inp=document.getElementById('aiAskInput'); if(!inp) return; dict=true; vui(); var base=inp.value.trim();
-    listenOnce(base,function(txt,err){ dict=false; vui(); if(micDenied(err)) return; if(err==='network') vtoast('Rozpoznávání řeči potřebuje připojení'); if(txt){ inp.value=((base?base+' ':'')+txt).trim(); vfit(inp); } });
+    listenOnce(base,function(txt,err){ dict=false; vui(); if(micDenied(err)) return; if(err==='network') vtoast('Rozpoznávání řeči potřebuje připojení'); if(txt){ inp.value=((base?base+' ':'')+txt).trim(); vfit(inp); if(agentOn()||bridgeOn()) send(); } });
   }
   function vclean(t){
     return String(t||'').replace(/\[\[(?:film|serial|osoba|app|kolekce|postava)\|([^\]|]+?)(?:\|[^\]]*)?\]\]/gi,'$1').replace(/https?:\/\/\S+/g,'').replace(/\*\*/g,'').replace(/[•*_#`]/g,' ').replace(/\s+/g,' ').trim();
@@ -61202,7 +61325,7 @@ window.sfFrAuto=async function(id,t){
   }
   // během odpovědi AI dál poslouchá; když začneš mluvit, odpověď se přeruší a tvá nová otázka se vyřídí
   function bargeStart(spoken,stopSpeech){
-    if(!SR) return; var hit=false;
+    if(!SR||bridgeOn()) return; var hit=false;
     (function again(){
       if(!live||!speaking) return;
       listenOnce('',function(txt,err){
@@ -61292,7 +61415,7 @@ window.sfFrAuto=async function(id,t){
     var lb=faceEl('fcLbl'); if(lb) lb.textContent=FLBL[st]||'';
   }
 
-  function liveStop(){ if(!live&&!dict&&!speaking) return; live=false; dict=false; stopRec(); try{ window.speechSynthesis&&speechSynthesis.cancel(); }catch(e){} speaking=false; vstate=''; netErr=0; vui(); }
+  function liveStop(){ if(!live&&!dict&&!speaking) return; live=false; dict=false; stopRec(); try{ window.speechSynthesis&&speechSynthesis.cancel(); }catch(e){} speaking=false; vstate=''; netErr=0; emptyN=0; vui(); }
   function liveLoop(){
     if(!live) return;
     var p=document.getElementById('aiAskPanel'); if(!p||p.style.display==='none'){ liveStop(); return; }
@@ -61304,7 +61427,8 @@ window.sfFrAuto=async function(id,t){
       if(!live) return;
       if(micDenied(err)){ liveStop(); return; }
       if(err==='network'){ if(++netErr>=3){ vtoast('Rozpoznávání řeči potřebuje připojení'); liveStop(); return; } } else netErr=0;
-      if(!txt){ setTimeout(liveLoop,250); return; }
+      if(!txt){ if(bridgeOn()&&++emptyN>=2){ liveStop(); vtoast('Živý režim ukončen — nic jsem neslyšel'); return; } setTimeout(liveLoop,250); return; }
+      emptyN=0;
       var inp=document.getElementById('aiAskInput'); if(inp){ inp.value=''; vfit(inp); }
       var w=txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,'').trim();
       if(/^(konec|stop|ukonci|ukoncit|dost|ticho|koncime)$/.test(w)){ liveStop(); vtoast('Živý režim ukončen'); return; }
@@ -61327,13 +61451,13 @@ window.sfFrAuto=async function(id,t){
     var lt=null, longFired=false;
     mb.addEventListener('contextmenu',function(e){ e.preventDefault(); });
     mb.addEventListener('pointerdown',function(){ longFired=false; if(live) return; clearTimeout(lt);
-      lt=setTimeout(function(){ longFired=true; if(!SR){ vtoast('Hlasové zadávání tenhle prohlížeč nepodporuje'); return; } liveStart(); },550); });
+      lt=setTimeout(function(){ longFired=true; if(!voiceOk()){ vtoast('Hlasové zadávání tenhle prohlížeč nepodporuje'); return; } liveStart(); },550); });
     mb.addEventListener('pointercancel',function(){ clearTimeout(lt); });
     mb.addEventListener('pointerup',function(){
       clearTimeout(lt);
       if(longFired){ longFired=false; return; }
       if(live){ liveStop(); return; }
-      if(!SR){ vtoast('Hlasové zadávání tenhle prohlížeč nepodporuje'); return; }
+      if(!voiceOk()){ vtoast('Hlasové zadávání tenhle prohlížeč nepodporuje'); return; }
       if(dict){ if(rec){ try{ rec.stop(); }catch(e){} } else { dict=false; vui(); } return; }
       dictStart();
     });
@@ -61670,24 +61794,36 @@ window.sfFrAuto=async function(id,t){
     inp.value=''; inp.style.height='auto';
     var me=cur, c=convs[me.key]=convs[me.key]||[]; c.push({role:'user',content:q});
     busy=true; render();
-    if(me.ready){ try{ await tmo(me.ready,7000,null); }catch(e){} }
+    var agent=agentOn();
+    if(agent){
+      var fp=null; try{ fp=agentFast(q); }catch(e){ fp=null; }
+      if(fp){
+        busyMsg='🧠 Provádím…'; render();
+        var am0={role:'assistant',content:fp.say}; c.push(am0); render();
+        var lg0=[]; try{ lg0=await agentRun(fp.actions); }catch(e){}
+        var bad0=!lg0.length||lg0.every(function(x){ return /^⚠️/.test(x); });
+        if(!bad0){ am0.content+='\n\n'+lg0.join('\n'); busyMsg='AI přemýšlí…'; busy=false; render(); return; }
+        c.pop(); busyMsg='AI přemýšlí…'; render(); // rychlá cesta nenašla → zkusí AI
+      }
+    }
+    if(me.ready){ try{ await tmo(me.ready,agent?1500:7000,null); }catch(e){} }
     var castTxt=''; try{ castTxt=localCast(q,me); }catch(e){}
     if(castTxt){ c.push({role:'assistant',content:castTxt}); busy=false; render(); return; }
-    var mus=false; try{ mus=await tmo(localMusic(q,me),15000,false); }catch(e){ console.warn(e); }
+    var mus=false; try{ mus=await tmo(localMusic(q,me),agent?3000:15000,false); }catch(e){ console.warn(e); }
     if(mus){ busy=false; render(); return; }
-    var colls=null; if(/kolek/.test(nrm(q))){ try{ colls=await tmo(collSearch(me,q),10000,null); }catch(e){} }
-    var agent=agentOn(), loc=''; try{ loc=agent?'':localApp(q,me); }catch(e){}
+    var colls=null; if(!agent&&/kolek/.test(nrm(q))){ try{ colls=await tmo(collSearch(me,q),10000,null); }catch(e){} }
+    var loc=''; try{ loc=agent?'':localApp(q,me); }catch(e){}
     if(loc){
       if(colls&&colls.list.length){ var own=me.coll&&me.coll.id; loc+='\n\nDalší kolekce v databázi:\n'+colls.list.filter(function(x){return x.id!==own;}).map(function(x){ return '• [[kolekce|'+x.name+'|'+x.id+']]'+(x.n?' ('+x.n+' filmů'+(x.years?', '+x.years:'')+')':''); }).join('\n'); }
       c.push({role:'assistant',content:loc}); busy=false; render(); return;
     }
     // Aktuální data z TMDB (kolekce, franšízy) vždy, když se dotaz týká seznamu / kolekce / série / pořadí filmů — AI paměť nezná nové filmy
-    var lctx=''; if(listIntent(q)||/(kolek|seznam|slozk|chronolog|\bserie\b|\bsaga\b|franchis|trilogi|vsechny|vsechna|vsechno|poradi|pokracovani|sequel|dalsi dil|nejnovejsi|novy film|nove filmy)/.test(nrm(q))){ try{ lctx=await tmo(listCtx(q,me),12000,''); }catch(e){} }
-    var rctx=''; try{ rctx=await tmo(regionCtx(c.filter(function(m){ return m.role==='user'; }).slice(-3).map(function(m){ return m.content; }).join(' ')),12000,''); }catch(e){}
-    var msgs=[{role:'system',content:sysFor(me,webOn(),colls)+lctx+rctx+(agent?agentPrompt():'')}].concat(c.filter(function(m){return !m.err;}).slice(-14).map(function(m){return {role:m.role,content:m.content};}));
+    var lctx=''; if(!agent&&(listIntent(q)||/(kolek|seznam|slozk|chronolog|\bserie\b|\bsaga\b|franchis|trilogi|vsechny|vsechna|vsechno|poradi|pokracovani|sequel|dalsi dil|nejnovejsi|novy film|nove filmy)/.test(nrm(q)))){ try{ lctx=await tmo(listCtx(q,me),12000,''); }catch(e){} }
+    var rctx=''; if(!agent) try{ rctx=await tmo(regionCtx(c.filter(function(m){ return m.role==='user'; }).slice(-3).map(function(m){ return m.content; }).join(' ')),12000,''); }catch(e){}
+    var msgs=[{role:'system',content:sysFor(me,agent?false:webOn(),colls)+lctx+rctx+(agent?agentPrompt():'')}].concat(c.filter(function(m){return !m.err;}).slice(agent?-6:-14).map(function(m){return {role:m.role,content:m.content};}));
     var mk=null, aText='', plan=null, amsg=null;
     try{
-      var a=await ask(msgs); aText=a.text.trim();
+      var a=agent?await askFast(msgs):await ask(msgs); aText=a.text.trim();
       if(agent){ plan=agentParse(aText); if(plan) aText=plan.say; }
       mk=LIST_RE.exec(aText);
       if(mk) aText=aText.replace(/\[\[seznam\|[^\]|]+?\]\]/gi,'').trim();
