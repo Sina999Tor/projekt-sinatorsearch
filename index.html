@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-13i">
+<meta name="sinator-version" content="2026-12-13j">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8301,6 +8301,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-13j', date: '13. 12. 2026', items: [
+            { text: '📺 TV: hlasové zadávání v okně „Zeptej se AI“ teď jde ovladačem — OK na 🎤 = diktovat, podržení OK = živý režim (dřív mikrofon reagoval jen na dotyk)' }
+        ] },
         { version: '2026-12-13i', date: '13. 12. 2026', items: [
             { admin: true, text: '💡 Nastavení → Admin → Tipy na vylepšení: poznámky k budoucímu vývoji appky (přidat, upravit, označit jako hotové, smazat) a 📋 Zkopírovat seznam, abys ho mohl poslat k řešení' }
         ] },
@@ -61656,14 +61659,36 @@ window.sfFrAuto=async function(id,t){
     mb.addEventListener('pointerdown',function(){ longFired=false; if(live) return; clearTimeout(lt);
       lt=setTimeout(function(){ longFired=true; if(!voiceOk()){ vtoast('Hlasové zadávání tenhle prohlížeč nepodporuje'); return; } liveStart(); },550); });
     mb.addEventListener('pointercancel',function(){ clearTimeout(lt); });
-    mb.addEventListener('pointerup',function(){
-      clearTimeout(lt);
-      if(longFired){ longFired=false; return; }
+    function shortPress(){
       if(live){ liveStop(); return; }
       if(!voiceOk()){ vtoast('Hlasové zadávání tenhle prohlížeč nepodporuje'); return; }
       if(dict){ if(rec){ try{ rec.stop(); }catch(e){} } else { dict=false; vui(); } return; }
       dictStart();
+    }
+    var lastPtr=0;
+    mb.addEventListener('pointerup',function(){
+      lastPtr=Date.now();
+      clearTimeout(lt);
+      if(longFired){ longFired=false; return; }
+      shortPress();
     });
+    /* ovladač TV / klávesnice: OK (Enter, D-pad střed) = diktovat, podržení OK = živý režim */
+    function isOk(e){ return e.key==='Enter'||e.keyCode===13||e.keyCode===23||e.key==='NumpadEnter'; }
+    var kHeld=false;
+    mb.addEventListener('keydown',function(e){
+      if(!isOk(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      if(e.repeat||kHeld) return; kHeld=true; longFired=false; if(live) return; clearTimeout(lt);
+      lt=setTimeout(function(){ longFired=true; if(!voiceOk()){ vtoast('Hlasové zadávání tenhle prohlížeč nepodporuje'); return; } liveStart(); },650);
+    });
+    mb.addEventListener('keyup',function(e){
+      if(!isOk(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      if(!kHeld) return; kHeld=false; clearTimeout(lt);
+      if(longFired){ longFired=false; return; }
+      shortPress();
+    });
+    mb.addEventListener('click',function(e){ if(Date.now()-lastPtr<800) return; e.preventDefault(); }); /* klik z Enteru už vyřídily klávesy */
   }
 
   function panel(){
