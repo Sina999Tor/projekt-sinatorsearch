@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-15a">
+<meta name="sinator-version" content="2026-12-15b">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8301,6 +8301,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-15b', date: '15. 12. 2026', items: [
+            { admin: true, text: '👯 Log rádií → „Hraje stejně jako…“: nově jde rádio vybrat z rozbalovacího seznamu všech dostupných stanic (podle seznamů Česko / Slovensko / …), nejen psát' }
+        ] },
         { version: '2026-12-15a', date: '15. 12. 2026', items: [
             'Nová verze k 15. 12. 2026 — souhrn posledních úprav: 🧠 rychlejší AI agent (lokální příkazy, synonyma, rádio, TV, program), 🎤 hlas v chatu i na TV ovladači, 📻 další česká a slovenská rádia s našeptávačem, 📺 podržení OK na logu na TV otevře Zeptej se AI',
             { admin: true, text: '🛡️ Admin: Tipy na vylepšení (poznámky), Log rádií (nefunkční · špatné · hraje stejně · ke smazání · požadavky)' }
@@ -50048,12 +50051,21 @@ function radioSameOpen(i) {
     const ex = _radioBrokenRead().filter(b => b.k === radioBrokenKey(r))[0];
     _radioDlg('<div style="font-size:1.05rem;font-weight:600;">👯 Hraje stejně jako…</div>'
         + '<div style="font-size:0.82rem;opacity:.75;margin:4px 0 10px;line-height:1.4;">„' + _rpEsc(r.name) + '“ hraje to samé jako jiné rádio. Vyber které (začni psát název) nebo ho napiš.</div>'
-        + '<input id="rpSameName" type="text" autocomplete="off" placeholder="Které rádio to je?" value="' + _rpEsc(ex && ex.same ? ex.same : '') + '" oninput="radioSameSug(' + i + ')" style="' + _rpInp + '">'
+        + '<select id="rpSamePick" onchange="radioSamePick(this,' + i + ')" style="' + _rpInp + 'margin-bottom:8px;"><option value="">📻 Vybrat ze seznamu dostupných rádií…</option>'
+        + Object.keys(RADIO_LISTS).filter(k => k !== 'fav').map(k => '<optgroup label="' + _rpEsc(RADIO_LISTS[k].label) + '">' + (RADIO_LISTS[k].items || []).map((x, n) => x === r ? '' : '<option value="' + k + '|' + n + '">' + _rpEsc(x.name) + '</option>').join('') + '</optgroup>').join('') + '</select>'
+        + '<input id="rpSameName" type="text" autocomplete="off" placeholder="…nebo začni psát název" value="' + _rpEsc(ex && ex.same ? ex.same : '') + '" oninput="radioSameSug(' + i + ')" style="' + _rpInp + '">'
         + '<div id="rpSameSug" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;"></div>'
         + '<textarea id="rpSameNote" rows="2" placeholder="Poznámka (volitelně)" style="' + _rpInp + 'resize:vertical;">' + _rpEsc(ex && ex.note) + '</textarea>'
         + '<div style="display:flex;gap:8px;margin-top:12px;"><button class="settings-btn-small" style="flex:1;border-color:#22c55e;color:#22c55e;padding:10px;" onclick="radioSameSave(' + i + ')">💾 Uložit do logu</button><button class="settings-btn-small" style="padding:10px 16px;" onclick="radioWrongClose()">Zrušit</button></div>');
     setTimeout(function () { const t = document.getElementById('rpSameName'); if (t) t.focus(); radioSameSug(i); }, 80);
 }
+function radioSamePick(sel, i) {
+    const v = String(sel.value || ''); if (!v) return;
+    const k = v.split('|')[0], n = parseInt(v.split('|')[1], 10), x = ((RADIO_LISTS[k] || {}).items || [])[n]; if (!x) return;
+    const inp = document.getElementById('rpSameName'); if (inp) inp.value = x.name + ' [' + RADIO_LISTS[k].label + ']';
+    radioSameSug(i);
+}
+window.radioSamePick = radioSamePick;
 function radioSameSug(i) {
     const inp = document.getElementById('rpSameName'), box = document.getElementById('rpSameSug'); if (!inp || !box) return;
     const toks = _radioTokens(inp.value), self = RADIOS[i], out = [];
