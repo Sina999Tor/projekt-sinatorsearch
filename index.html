@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-13s">
+<meta name="sinator-version" content="2026-12-15a">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8301,6 +8301,13 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-15a', date: '15. 12. 2026', items: [
+            'Nová verze k 15. 12. 2026 — souhrn posledních úprav: 🧠 rychlejší AI agent (lokální příkazy, synonyma, rádio, TV, program), 🎤 hlas v chatu i na TV ovladači, 📻 další česká a slovenská rádia s našeptávačem, 📺 podržení OK na logu na TV otevře Zeptej se AI',
+            { admin: true, text: '🛡️ Admin: Tipy na vylepšení (poznámky), Log rádií (nefunkční · špatné · hraje stejně · ke smazání · požadavky)' }
+        ] },
+        { version: '2026-12-13t', date: '13. 12. 2026', items: [
+            { admin: true, text: '📻 Online rádia (Admin level 2): po podržení stanice další volby — „👯 Hraje stejně jako jiné rádio“ (vybereš které) a „🗑️ Označit na vymazání“; a v hledání rádií, když se nic nenajde, tlačítko „➕ Přidat požadavek na rádio do logu“. Všechno se zapisuje do Logu rádií (🚫 nefunkční · 🔀 špatné · 👯 stejné · 🗑️ ke smazání · ➕ požadavek) a jde zkopírovat' }
+        ] },
         { version: '2026-12-13s', date: '13. 12. 2026', items: [
             { text: '🔍 Online rádia: lupa v záhlaví — rychlé hledání / filtrování stanic s našeptávačem. Seznam se zužuje už podle prvních písmen (název i žánr, bez ohledu na diakritiku a velká písmena) a pod polem se nabídnou i stanice z ostatních seznamů (Slovensko, Polsko…); klepnutím se přepne seznam a stanice se pustí' }
         ] },
@@ -49975,7 +49982,7 @@ function radioFavToggle(i) {
 function radioIsAdmin2() { try { return typeof window._isAdminLevel2 === 'function' && !!window._isAdminLevel2(); } catch (e) { return false; } }
 function _radioBrokenRead() { try { const a = JSON.parse(localStorage.getItem('sinator_radio_broken') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function _radioBrokenWrite(a) { try { localStorage.setItem('sinator_radio_broken', JSON.stringify(a)); } catch (e) {} }
-function _radioBrokenMark(r) { try { if (!radioIsAdmin2()) return ''; const k = radioBrokenKey(r), b = _radioBrokenRead().filter(x => x.k === k)[0]; return b ? (b.kind === 'wrong' ? '🔀' : '🚫') : ''; } catch (e) { return ''; } }
+function _radioBrokenMark(r) { try { if (!radioIsAdmin2()) return ''; const k = radioBrokenKey(r), b = _radioBrokenRead().filter(x => x.k === k)[0]; return b ? ({ wrong: '🔀', same: '👯', delete: '🗑️' }[b.kind] || '🚫') : ''; } catch (e) { return ''; } }
 function radioBrokenKey(r) { return (r.src || radioState.country) + '|' + r.name; }
 function radioIsBroken(r) { const k = radioBrokenKey(r); return _radioBrokenRead().some(b => b.k === k); }
 function _radioBrokenEntry(r) {
@@ -50019,13 +50026,85 @@ function radioWrongSave(i) {
     _radioBrokenWrite(arr); radioWrongClose(); try { showToast('🔀 Uloženo do logu: ' + r.name); } catch (x) {} renderRadioGrid();
 }
 window.radioWrongOpen = radioWrongOpen; window.radioWrongSave = radioWrongSave; window.radioWrongClose = radioWrongClose;
+function _radioSet(r, kind, note, extra) {
+    const k = radioBrokenKey(r), arr = _radioBrokenRead(); let e = arr.filter(b => b.k === k)[0];
+    if (!e) { e = _radioBrokenEntry(r); arr.push(e); }
+    e.kind = kind; e.note = note || ''; e.t = Date.now(); delete e.same; Object.assign(e, extra || {});
+    _radioBrokenWrite(arr); try { renderRadioGrid(); } catch (x) {}
+}
+function _radioDlg(html) {
+    radioFavPopupClose(); radioWrongClose();
+    const o = document.createElement('div'); o.id = 'rpWrongOv';
+    o.style.cssText = 'position:fixed;inset:0;z-index:100300;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;';
+    o.onclick = function (e) { if (e.target === o) radioWrongClose(); };
+    o.innerHTML = '<div style="width:100%;max-width:440px;max-height:90vh;overflow:auto;background:#2f2f31;color:#f2f2f2;border-radius:20px;padding:18px 16px 14px;">' + html + '</div>';
+    document.body.appendChild(o); return o;
+}
+const _rpInp = 'width:100%;box-sizing:border-box;background:#1c1c1e;color:#fff;border:1px solid #555;border-radius:12px;padding:10px;font:inherit;font-size:0.95rem;';
+function _rpEsc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+/* 👯 Hraje stejně jako jiné rádio */
+function radioSameOpen(i) {
+    const r = RADIOS[i]; if (!r || !radioIsAdmin2()) return;
+    const ex = _radioBrokenRead().filter(b => b.k === radioBrokenKey(r))[0];
+    _radioDlg('<div style="font-size:1.05rem;font-weight:600;">👯 Hraje stejně jako…</div>'
+        + '<div style="font-size:0.82rem;opacity:.75;margin:4px 0 10px;line-height:1.4;">„' + _rpEsc(r.name) + '“ hraje to samé jako jiné rádio. Vyber které (začni psát název) nebo ho napiš.</div>'
+        + '<input id="rpSameName" type="text" autocomplete="off" placeholder="Které rádio to je?" value="' + _rpEsc(ex && ex.same ? ex.same : '') + '" oninput="radioSameSug(' + i + ')" style="' + _rpInp + '">'
+        + '<div id="rpSameSug" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;"></div>'
+        + '<textarea id="rpSameNote" rows="2" placeholder="Poznámka (volitelně)" style="' + _rpInp + 'resize:vertical;">' + _rpEsc(ex && ex.note) + '</textarea>'
+        + '<div style="display:flex;gap:8px;margin-top:12px;"><button class="settings-btn-small" style="flex:1;border-color:#22c55e;color:#22c55e;padding:10px;" onclick="radioSameSave(' + i + ')">💾 Uložit do logu</button><button class="settings-btn-small" style="padding:10px 16px;" onclick="radioWrongClose()">Zrušit</button></div>');
+    setTimeout(function () { const t = document.getElementById('rpSameName'); if (t) t.focus(); radioSameSug(i); }, 80);
+}
+function radioSameSug(i) {
+    const inp = document.getElementById('rpSameName'), box = document.getElementById('rpSameSug'); if (!inp || !box) return;
+    const toks = _radioTokens(inp.value), self = RADIOS[i], out = [];
+    if (toks.length) Object.keys(RADIO_LISTS).forEach(function (k) {
+        if (k === 'fav') return;
+        (RADIO_LISTS[k].items || []).forEach(function (x) { if (out.length < 8 && x !== self && _radioMatch(x, toks)) out.push({ k: k, x: x }); });
+    });
+    box.innerHTML = out.map(o => '<button data-v="' + _rpEsc(o.x.name + ' [' + RADIO_LISTS[o.k].label + ']') + '" onclick="document.getElementById(\'rpSameName\').value=this.dataset.v;radioSameSug(' + i + ')" style="background:#1c1c1e;color:#fff;border:1px solid #555;border-radius:14px;padding:5px 10px;font:inherit;font-size:0.8rem;cursor:pointer;">' + _rpEsc(o.x.name) + ' <span style="opacity:.6;">' + _rpEsc(RADIO_LISTS[o.k].label) + '</span></button>').join('');
+}
+function radioSameSave(i) {
+    const r = RADIOS[i]; if (!r) return;
+    const nm = (document.getElementById('rpSameName') || {}).value || '', note = (document.getElementById('rpSameNote') || {}).value || '';
+    if (!nm.trim()) { try { showToast('Napiš nebo vyber, které rádio to je'); } catch (e) {} return; }
+    _radioSet(r, 'same', note.trim(), { same: nm.trim() }); radioWrongClose(); try { showToast('👯 Uloženo do logu: ' + r.name); } catch (e) {}
+}
+/* 🗑️ Označit na vymazání */
+function radioDeleteMark(i) {
+    const r = RADIOS[i]; if (!r || !radioIsAdmin2()) return;
+    _radioSet(r, 'delete', '', {}); try { showToast('🗑️ Označeno na vymazání: ' + r.name); } catch (e) {}
+}
+/* ➕ Požadavek na přidání rádia (když ho hledání nenašlo) */
+function radioReqOpen(q) {
+    if (!radioIsAdmin2()) return;
+    _radioDlg('<div style="font-size:1.05rem;font-weight:600;">➕ Požadavek na přidání rádia</div>'
+        + '<div style="font-size:0.82rem;opacity:.75;margin:4px 0 10px;line-height:1.4;">Rádio, které v seznamech chybí. Zapíše se do Logu rádií a můžeš ho poslat k přidání.</div>'
+        + '<input id="rpReqName" type="text" autocomplete="off" placeholder="Název rádia" value="' + _rpEsc(q) + '" style="' + _rpInp + '">'
+        + '<textarea id="rpReqNote" rows="3" placeholder="Poznámka — web, frekvence, město, odkaz na stream… (volitelně)" style="' + _rpInp + 'margin-top:8px;resize:vertical;"></textarea>'
+        + '<div style="display:flex;gap:8px;margin-top:12px;"><button class="settings-btn-small" style="flex:1;border-color:#22c55e;color:#22c55e;padding:10px;" onclick="radioReqSave()">💾 Uložit do logu</button><button class="settings-btn-small" style="padding:10px 16px;" onclick="radioWrongClose()">Zrušit</button></div>');
+    setTimeout(function () { const t = document.getElementById('rpReqName'); if (t) t.focus(); }, 80);
+}
+function radioReqSave() {
+    const nm = ((document.getElementById('rpReqName') || {}).value || '').trim(), note = ((document.getElementById('rpReqNote') || {}).value || '').trim();
+    if (!nm) { try { showToast('Napiš název rádia'); } catch (e) {} return; }
+    const arr = _radioBrokenRead(), k = 'req|' + _rbNorm(nm).replace(/[^a-z0-9]+/g, '');
+    let e = arr.filter(b => b.k === k)[0]; if (!e) { e = { k: k, name: nm, list: '', genre: '', q: '', tk: [], no: [], stream: '', tried: [], playing: '' }; arr.push(e); }
+    e.kind = 'request'; e.name = nm; e.note = note; e.t = Date.now();
+    _radioBrokenWrite(arr); radioWrongClose(); try { showToast('➕ Požadavek uložen do logu'); } catch (x) {}
+}
+window.radioSameOpen = radioSameOpen; window.radioSameSug = radioSameSug; window.radioSameSave = radioSameSave; window.radioDeleteMark = radioDeleteMark; window.radioReqOpen = radioReqOpen; window.radioReqSave = radioReqSave;
+const _RADIO_KINDS = { broken: ['🚫', 'NEFUNKČNÍ'], wrong: ['🔀', 'ŠPATNÉ RÁDIO – nesedí název'], same: ['👯', 'HRAJE STEJNĚ'], delete: ['🗑️', 'KE SMAZÁNÍ'], request: ['➕', 'POŽADAVEK NA PŘIDÁNÍ'] };
 function radioLogText() {
-    const a = _radioBrokenRead(), d = new Date();
-    const nb = a.filter(b => b.kind !== 'wrong').length, nw = a.length - nb;
-    const out = ['LOG RÁDIÍ (' + a.length + ': ' + nb + '× nefunkční, ' + nw + '× špatné rádio) — ' + d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + ', verze ' + (window.SIN_VERSION || '?')];
+    const a = _radioBrokenRead(), d = new Date(), cnt = {};
+    a.forEach(b => { const k = b.kind || 'broken'; cnt[k] = (cnt[k] || 0) + 1; });
+    const sum = Object.keys(cnt).map(k => cnt[k] + '× ' + (_RADIO_KINDS[k] || _RADIO_KINDS.broken)[1].toLowerCase()).join(', ');
+    const out = ['LOG RÁDIÍ (' + a.length + (sum ? ': ' + sum : '') + ') — ' + d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() + ', verze ' + (window.SIN_VERSION || '?')];
     a.forEach((b, i) => {
-        out.push((i + 1) + '. ' + (b.kind === 'wrong' ? '[ŠPATNÉ RÁDIO – nesedí název] ' : '[NEFUNKČNÍ] ') + b.name + ' [' + b.list + ']' + (b.genre ? ' — ' + b.genre : ''));
+        const kind = b.kind || 'broken';
+        out.push((i + 1) + '. [' + (_RADIO_KINDS[kind] || _RADIO_KINDS.broken)[1] + '] ' + b.name + (b.list ? ' [' + b.list + ']' : '') + (b.genre ? ' — ' + b.genre : ''));
+        if (kind === 'same' && b.same) out.push('   hraje stejně jako: ' + b.same);
         if (b.note) out.push('   poznámka: ' + b.note);
+        if (kind === 'request') return;
         out.push('   hledání: "' + b.q + '"' + (b.tk && b.tk.length ? ' | slova: ' + b.tk.join(',') : '') + (b.no && b.no.length ? ' | bez: ' + b.no.join(',') : ''));
         if (b.stream) out.push('   vestavěný stream: ' + b.stream);
         if (b.playing) out.push('   hrál stream: ' + b.playing);
@@ -50037,12 +50116,15 @@ function radioLogRender() {
     const box = document.getElementById('radioLogBox'); if (!box) return;
     if (!radioIsAdmin2()) { box.innerHTML = '<div style="font-size:0.82rem;color:var(--text-muted);line-height:1.5;">Log rádií je dostupný jen po přihlášení jako Admin level 2.</div>'; return; }
     const a = _radioBrokenRead();
-    if (!a.length) { box.innerHTML = '<div style="font-size:0.85rem;color:var(--text-muted);line-height:1.5;">Zatím žádná označená rádia.<br>V Online rádiích podrž prst na stanici → „🚫 Označit jako nefunkční“ nebo „🔀 Špatné rádio“.</div>'; return; }
-    const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    if (!a.length) { box.innerHTML = '<div style="font-size:0.85rem;color:var(--text-muted);line-height:1.5;">Zatím žádné záznamy.<br>V Online rádiích podrž prst na stanici (🚫 nefunkční · 🔀 špatné · 👯 hraje stejně · 🗑️ vymazat) nebo v hledání přidej ➕ požadavek na nové rádio.</div>'; return; }
     box.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:10px;"><button class="settings-btn-small" style="flex:1;border-color:#22c55e;color:#22c55e;" onclick="radioLogCopy()">📋 Zkopírovat seznam (' + a.length + ')</button><button class="settings-btn-small" style="border-color:#ef4444;color:#ef4444;" onclick="radioLogClear()">🗑️ Vymazat</button></div>'
-        + a.map((b, i) => '<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--border,#333);font-size:0.82rem;line-height:1.4;"><div style="flex:1;min-width:0;word-break:break-word;"><b>' + (b.kind === 'wrong' ? '🔀 ' : '🚫 ') + esc(b.name) + '</b> <span style="opacity:.6;">[' + esc(b.list) + ']</span>'
-            + (b.note ? '<div style="font-size:0.8rem;color:#facc15;">✍️ ' + esc(b.note) + '</div>' : '')
-            + '<div style="opacity:.65;font-size:0.74rem;">hledání: ' + esc(b.q) + (b.tried && b.tried.length ? ' · ' + b.tried.length + ' zkoušených streamů' : ' · žádný stream nenalezen') + '</div></div><button class="settings-btn-small" style="padding:4px 9px;" onclick="radioLogRemove(' + i + ')" title="Odznačit">✕</button></div>').join('');
+        + a.map((b, i) => { const kd = _RADIO_KINDS[b.kind || 'broken'] || _RADIO_KINDS.broken;
+            return '<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--border,#333);font-size:0.82rem;line-height:1.4;"><div style="flex:1;min-width:0;word-break:break-word;"><b>' + kd[0] + ' ' + _rpEsc(b.name) + '</b>' + (b.list ? ' <span style="opacity:.6;">[' + _rpEsc(b.list) + ']</span>' : '')
+            + '<div style="opacity:.6;font-size:0.72rem;">' + kd[1] + '</div>'
+            + (b.same ? '<div style="font-size:0.8rem;color:#93c5fd;">👯 = ' + _rpEsc(b.same) + '</div>' : '')
+            + (b.note ? '<div style="font-size:0.8rem;color:#facc15;">✍️ ' + _rpEsc(b.note) + '</div>' : '')
+            + (b.kind === 'request' ? '' : '<div style="opacity:.65;font-size:0.74rem;">hledání: ' + _rpEsc(b.q) + (b.tried && b.tried.length ? ' · ' + b.tried.length + ' zkoušených streamů' : ' · žádný stream nenalezen') + '</div>')
+            + '</div><button class="settings-btn-small" style="padding:4px 9px;" onclick="radioLogRemove(' + i + ')" title="Odznačit">✕</button></div>'; }).join('');
 }
 function radioLogCopy() {
     const t = radioLogText(), done = () => { try { showToast('📋 Seznam zkopírován'); } catch (e) {} };
@@ -50065,7 +50147,9 @@ function radioFavPopup(i) {
         + '<div style="font-size:1.05rem;font-weight:600;padding:2px 6px 2px;">' + nm + '</div><div style="font-size:0.8rem;opacity:.65;padding:0 6px 10px;">' + String(r.genre || '').replace(/</g, '&lt;') + '</div>'
         + '<div class="rsb-opt" onclick="radioFavToggle(' + i + ');radioFavPopupClose();" style="font-size:1rem;">' + (fav ? '💔 Odebrat z oblíbených' : '⭐ Přidat do oblíbených') + '</div>'
         + (radioIsAdmin2() ? '<div class="rsb-opt" onclick="radioBrokenToggle(' + i + ');radioFavPopupClose();" style="font-size:1rem;">' + (radioIsBroken(r) ? '✅ Odznačit z logu' : '🚫 Označit jako nefunkční') + '</div>'
-            + '<div class="rsb-opt" onclick="radioWrongOpen(' + i + ');" style="font-size:1rem;">' + (_radioBrokenMark(r) === '🔀' ? '✏️ Upravit poznámku (špatné rádio)' : '🔀 Špatné rádio (nesedí název)') + '</div>' : '')
+            + '<div class="rsb-opt" onclick="radioWrongOpen(' + i + ');" style="font-size:1rem;">' + (_radioBrokenMark(r) === '🔀' ? '✏️ Upravit poznámku (špatné rádio)' : '🔀 Špatné rádio (nesedí název)') + '</div>'
+            + '<div class="rsb-opt" onclick="radioSameOpen(' + i + ');" style="font-size:1rem;">' + (_radioBrokenMark(r) === '👯' ? '✏️ Upravit „hraje stejně jako“' : '👯 Hraje stejně jako jiné rádio') + '</div>'
+            + (_radioBrokenMark(r) === '🗑️' ? '' : '<div class="rsb-opt" onclick="radioDeleteMark(' + i + ');radioFavPopupClose();" style="font-size:1rem;">🗑️ Označit na vymazání</div>') : '')
         + '<div class="rsb-opt" onclick="radioFavPopupClose()" style="font-size:1rem;opacity:.8;">Zrušit</div></div>';
     document.body.appendChild(o);
     try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
@@ -50203,6 +50287,7 @@ function radioApplyFilter() {
     const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     let h = '<div style="opacity:.7;margin-bottom:4px;">' + (vis ? vis + ' × v tomto seznamu' : '😕 V tomto seznamu nic') + (others.length ? ' · také jinde:' : '') + '</div>';
     if (others.length) h += '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + others.map(o => '<button onclick="radioSearchGo(\'' + o.k + '\',' + o.idx + ')" style="background:var(--bg-elevated,#1b2340);color:var(--text,#fff);border:1px solid var(--border,#26304d);border-radius:14px;padding:5px 10px;font:inherit;font-size:0.8rem;cursor:pointer;">' + esc(o.r.name) + ' <span style="opacity:.6;">' + esc(RADIO_LISTS[o.k].label) + '</span></button>').join('') + '</div>';
+    if (!vis && !others.length && typeof radioIsAdmin2 === 'function' && radioIsAdmin2()) h += '<button onclick="radioReqOpen(window._radioQ)" style="margin-top:8px;background:var(--bg-elevated,#1b2340);color:#facc15;border:1px solid #facc15;border-radius:14px;padding:7px 12px;font:inherit;font-size:0.82rem;cursor:pointer;">➕ Přidat požadavek na rádio „' + esc(window._radioQ) + '“ do logu</button>';
     sug.innerHTML = h; sug.style.display = (vis && !others.length) ? 'none' : '';
 }
 function radioSearchInput(v) { window._radioQ = String(v || ''); radioApplyFilter(); }
