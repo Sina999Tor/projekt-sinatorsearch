@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-13r">
+<meta name="sinator-version" content="2026-12-13s">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8301,6 +8301,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-13s', date: '13. 12. 2026', items: [
+            { text: '🔍 Online rádia: lupa v záhlaví — rychlé hledání / filtrování stanic s našeptávačem. Seznam se zužuje už podle prvních písmen (název i žánr, bez ohledu na diakritiku a velká písmena) a pod polem se nabídnou i stanice z ostatních seznamů (Slovensko, Polsko…); klepnutím se přepne seznam a stanice se pustí' }
+        ] },
         { version: '2026-12-13r', date: '13. 12. 2026', items: [
             { admin: true, text: '🔀 Online rádia (Admin level 2): po podržení stanice nová volba „Špatné rádio (nesedí název)“ — otevře okno, kam napíšeš krátký popis nebo pravé jméno rádia; uloží se do Logu rádií (stanice dostane 🔀) a při kopírování se přidá k seznamu i s adresou streamu, který právě hrál' }
         ] },
@@ -27946,6 +27949,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         <div class="radio-modal-header">
             <h3>📻 Online rádia</h3>
             <div style="display:flex;gap:8px;align-items:center;">
+<button id="radioSearchBtn" onclick="radioSearchToggle()" title="Hledat rádio" style="background:none;border:1px solid var(--border);color:var(--text);min-width:30px;height:30px;padding:0 8px;border-radius:15px;cursor:pointer;font-size:0.8rem;">🔍</button>
 <button id="radioSleepBtn" onclick="radioSleepOpen()" title="Časovač vypnutí / chytrý spánek" style="background:none;border:1px solid var(--border);color:var(--text);min-width:30px;height:30px;padding:0 8px;border-radius:15px;cursor:pointer;font-size:0.8rem;">😴</button>
 <button onclick="closeRadioModal()" style="background:none;border:1px solid var(--border);color:var(--text);width:30px;height:30px;border-radius:50%;cursor:pointer;">✕</button>
             </div>
@@ -27968,6 +27972,13 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             <button class="rsb-btn" id="rsbWebBtn" onclick="radioMenuToggle('web')"><span>🌐 Web</span><span class="rsb-arr">▾</span></button>
         </div>
         <div class="rsb-menu" id="radioMenu" style="display:none"></div>
+        <div id="radioSearchBar" style="display:none;padding:8px 12px 6px;border-bottom:1px solid var(--border);">
+            <div style="display:flex;gap:8px;align-items:center;">
+                <input id="radioSearchInput" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="🔎 Hledat rádio podle názvu nebo žánru…" oninput="radioSearchInput(this.value)" style="flex:1;min-width:0;box-sizing:border-box;background:var(--bg-elevated,#1b2340);color:var(--text,#fff);border:1px solid var(--border,#26304d);border-radius:12px;padding:9px 12px;font:inherit;font-size:0.95rem;">
+                <button onclick="radioSearchClose()" title="Zavřít hledání" style="background:none;border:1px solid var(--border);color:var(--text);width:34px;height:34px;border-radius:50%;cursor:pointer;">✕</button>
+            </div>
+            <div id="radioSearchSug" style="display:none;margin-top:8px;font-size:0.8rem;line-height:1.4;"></div>
+        </div>
         <div class="radio-grid" id="radioGrid"></div>
     </div>
 </div>
@@ -50171,6 +50182,46 @@ function radioMenuToggle(which) {
     m.dataset.open = which; m.style.display = 'block';
 }
 
+/* 🔍 Hledání / našeptávač rádií: filtruje mřížku podle písmen, nabízí i stanice z ostatních seznamů */
+window._radioQ = '';
+function _radioTokens(q) { return _rbNorm(q).split(/\s+/).filter(Boolean); }
+function _radioMatch(r, toks) { if (!toks.length) return true; const t = _rbNorm((r.name || '') + ' ' + (r.genre || '')); return toks.every(x => t.indexOf(x) >= 0); }
+function radioApplyFilter() {
+    const q = window._radioQ || '', toks = _radioTokens(q), sug = document.getElementById('radioSearchSug');
+    let vis = 0;
+    document.querySelectorAll('#radioGrid .radio-item').forEach(function (el, i) {
+        const ok = !toks.length || _radioMatch(RADIOS[i] || {}, toks);
+        el.style.display = ok ? '' : 'none'; if (ok) vis++;
+    });
+    if (!sug) return;
+    if (!toks.length) { sug.style.display = 'none'; sug.innerHTML = ''; return; }
+    const others = [];
+    Object.keys(RADIO_LISTS).forEach(function (k) {
+        if (k === 'fav' || k === radioState.country) return;
+        (RADIO_LISTS[k].items || []).forEach(function (r, idx) { if (others.length < 8 && _radioMatch(r, toks)) others.push({ k: k, idx: idx, r: r }); });
+    });
+    const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    let h = '<div style="opacity:.7;margin-bottom:4px;">' + (vis ? vis + ' × v tomto seznamu' : '😕 V tomto seznamu nic') + (others.length ? ' · také jinde:' : '') + '</div>';
+    if (others.length) h += '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + others.map(o => '<button onclick="radioSearchGo(\'' + o.k + '\',' + o.idx + ')" style="background:var(--bg-elevated,#1b2340);color:var(--text,#fff);border:1px solid var(--border,#26304d);border-radius:14px;padding:5px 10px;font:inherit;font-size:0.8rem;cursor:pointer;">' + esc(o.r.name) + ' <span style="opacity:.6;">' + esc(RADIO_LISTS[o.k].label) + '</span></button>').join('') + '</div>';
+    sug.innerHTML = h; sug.style.display = (vis && !others.length) ? 'none' : '';
+}
+function radioSearchInput(v) { window._radioQ = String(v || ''); radioApplyFilter(); }
+function radioSearchToggle() {
+    const bar = document.getElementById('radioSearchBar'); if (!bar) return;
+    if (bar.style.display === 'none') { bar.style.display = ''; const i = document.getElementById('radioSearchInput'); if (i) { i.value = window._radioQ || ''; setTimeout(function () { try { i.focus(); } catch (e) {} }, 60); } radioApplyFilter(); }
+    else radioSearchClose();
+}
+function radioSearchClose() {
+    window._radioQ = ''; const bar = document.getElementById('radioSearchBar'), i = document.getElementById('radioSearchInput');
+    if (i) i.value = ''; if (bar) bar.style.display = 'none'; radioApplyFilter();
+}
+function radioSearchGo(k, idx) {
+    switchRadioCountry(k);
+    const i = document.getElementById('radioSearchInput'); if (i) { window._radioQ = RADIO_LISTS[k].items[idx].name; i.value = window._radioQ; }
+    radioApplyFilter(); playRadio(idx);
+}
+window.radioSearchToggle = radioSearchToggle; window.radioSearchClose = radioSearchClose; window.radioSearchInput = radioSearchInput; window.radioSearchGo = radioSearchGo;
+
 function renderRadioGrid() {
     const grid = document.getElementById('radioGrid');
     if (!grid) return;
@@ -50188,6 +50239,7 @@ function renderRadioGrid() {
         </div>`).join('');
     _radioBindLongPress();
     _radioUi();
+    radioApplyFilter();
 }
 
 function openRadioModal() {
