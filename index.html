@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-15b">
+<meta name="sinator-version" content="2026-12-15c">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8301,6 +8301,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-15c', date: '15. 12. 2026', items: [
+            { text: '⏰ Online rádia: Buzení rádiem — ikona ⏰ vedle časovače vypnutí. Až 10 budíků (čas, dny v týdnu, stanice z libovolného seznamu), postupné zesilování, odložení o 10 minut, volitelně otevřít i TV a záložní 📱 systémový budík telefonu. Budík hraje, když je appka otevřená a zařízení běží (z vypnutého zařízení ani z pozadí systém webovou appku nespustí)' }
+        ] },
         { version: '2026-12-15b', date: '15. 12. 2026', items: [
             { admin: true, text: '👯 Log rádií → „Hraje stejně jako…“: nově jde rádio vybrat z rozbalovacího seznamu všech dostupných stanic (podle seznamů Česko / Slovensko / …), nejen psát' }
         ] },
@@ -27960,6 +27963,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             <h3>📻 Online rádia</h3>
             <div style="display:flex;gap:8px;align-items:center;">
 <button id="radioSearchBtn" onclick="radioSearchToggle()" title="Hledat rádio" style="background:none;border:1px solid var(--border);color:var(--text);min-width:30px;height:30px;padding:0 8px;border-radius:15px;cursor:pointer;font-size:0.8rem;">🔍</button>
+<button id="radioAlarmBtn" onclick="radioAlarmOpen()" title="Buzení rádiem" style="background:none;border:1px solid var(--border);color:var(--text);min-width:30px;height:30px;padding:0 8px;border-radius:15px;cursor:pointer;font-size:0.8rem;">⏰</button>
 <button id="radioSleepBtn" onclick="radioSleepOpen()" title="Časovač vypnutí / chytrý spánek" style="background:none;border:1px solid var(--border);color:var(--text);min-width:30px;height:30px;padding:0 8px;border-radius:15px;cursor:pointer;font-size:0.8rem;">😴</button>
 <button onclick="closeRadioModal()" style="background:none;border:1px solid var(--border);color:var(--text);width:30px;height:30px;border-radius:50%;cursor:pointer;">✕</button>
             </div>
@@ -50318,6 +50322,138 @@ function radioSearchGo(k, idx) {
     radioApplyFilter(); playRadio(idx);
 }
 window.radioSearchToggle = radioSearchToggle; window.radioSearchClose = radioSearchClose; window.radioSearchInput = radioSearchInput; window.radioSearchGo = radioSearchGo;
+
+/* ⏰ Buzení rádiem — až 10 budíků (čas, dny, stanice); běží, když je appka otevřená. Záloha: systémový budík (Android intent). */
+const RADIO_ALARM_MAX = 10;
+function _alRead() { try { const a = JSON.parse(localStorage.getItem('sinator_radio_alarms') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function _alWrite(a) { try { localStorage.setItem('sinator_radio_alarms', JSON.stringify(a)); } catch (e) {} }
+function _alFind(a) {
+    const L = RADIO_LISTS[a.list];
+    if (L) { const i = L.items.findIndex(x => x.name === a.name); if (i >= 0) return { k: a.list, idx: i }; }
+    for (const k of Object.keys(RADIO_LISTS)) { if (k === 'fav') continue; const i = RADIO_LISTS[k].items.findIndex(x => x.name === a.name); if (i >= 0) return { k: k, idx: i }; }
+    return { k: 'cz', idx: 0 };
+}
+const _AL_DAYS = [['Po', 1], ['Út', 2], ['St', 3], ['Čt', 4], ['Pá', 5], ['So', 6], ['Ne', 0]];
+function _alDaysTxt(a) { if (!a.days || !a.days.length) return 'jednou'; if (a.days.length === 7) return 'každý den'; return _AL_DAYS.filter(d => a.days.indexOf(d[1]) >= 0).map(d => d[0]).join(' '); }
+function _alDueKey(a, now) {   // vrátí klíč spuštění, pokud má budík teď zazvonit (okno 15 min po nastaveném čase)
+    if (!a.enabled) return '';
+    const hm = String(a.time || '').split(':'), h = parseInt(hm[0], 10), m = parseInt(hm[1], 10); if (isNaN(h) || isNaN(m)) return '';
+    const cand = new Date(now); cand.setHours(h, m, 0, 0);
+    const diff = now - cand.getTime(); if (diff < 0 || diff > 15 * 60000) return '';
+    if (a.days && a.days.length && a.days.indexOf(cand.getDay()) < 0) return '';
+    const key = cand.toDateString() + ' ' + a.time; if (a.last === key) return '';
+    if (a.armedAt && a.armedAt > cand.getTime()) return '';   // vytvořen až po tomto čase → nespouštět zpětně
+    return key;
+}
+function radioAlarmTick() {
+    try {
+        const now = Date.now(); if (window._alRing) return;
+        const arr = _alRead();
+        for (const a of arr) { const key = _alDueKey(a, now); if (key) { a.last = key; _alWrite(arr); radioAlarmFire(a); return; } }
+        const sn = JSON.parse(localStorage.getItem('sinator_alarm_snooze') || 'null');
+        if (sn && sn.ts <= now && now - sn.ts < 15 * 60000) { localStorage.removeItem('sinator_alarm_snooze'); const a = arr.filter(x => x.id === sn.id)[0] || sn.a; if (a) radioAlarmFire(a); }
+        else if (sn && now - sn.ts >= 15 * 60000) localStorage.removeItem('sinator_alarm_snooze');
+    } catch (e) {}
+}
+function radioAlarmFire(a, test) {
+    const f = _alFind(a); window._alRing = a;
+    try { openRadioModal(); } catch (e) {}
+    try { if (radioState.country !== f.k) switchRadioCountry(f.k); radioState.skipCount = 0; radioState.dir = 1; radioStart(f.idx, false); } catch (e) {}
+    const au = document.getElementById('radioAudio'), t0 = Date.now();
+    if (a.fade !== false && au) { try { au.volume = 0.05; } catch (e) {} window._alFade = setInterval(function () { try { au.volume = Math.min(1, 0.05 + (Date.now() - t0) / 60000); if (au.volume >= 1) clearInterval(window._alFade); } catch (e) { clearInterval(window._alFade); } }, 2000); }
+    if (a.tv && typeof openTvModal === 'function') { try { openTvModal(); } catch (e) {} }
+    const L = RADIO_LISTS[f.k].items[f.idx] || {}, nm = L.name || a.name;
+    radioAlarmRingUi(a, nm, !!test);
+}
+function radioAlarmRingUi(a, nm, test) {
+    const old = document.getElementById('rpAlarmRing'); if (old) old.remove();
+    const o = document.createElement('div'); o.id = 'rpAlarmRing';
+    o.style.cssText = 'position:fixed;inset:0;z-index:100500;background:linear-gradient(160deg,#1a1033,#3b0d2e);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;';
+    const B = 'border:none;border-radius:18px;padding:16px 22px;font:inherit;font-size:1.1rem;font-weight:700;cursor:pointer;min-width:230px;';
+    o.innerHTML = '<div style="font-size:3.2rem;">⏰</div><div id="rpAlClock" style="font-size:3.4rem;font-weight:800;letter-spacing:2px;"></div>'
+        + '<div style="font-size:1.05rem;opacity:.85;">' + (test ? 'Zkouška budíku' : 'Budík ' + _rpEsc(a.time || '')) + ' · 📻 ' + _rpEsc(nm) + '</div>'
+        + '<div id="rpAlHint" style="font-size:0.85rem;color:#facc15;min-height:1.2em;"></div>'
+        + '<button style="' + B + 'background:#ef4444;color:#fff;" onclick="radioAlarmStop()">⏹ Vypnout</button>'
+        + '<button style="' + B + 'background:#3b82f6;color:#fff;" onclick="radioAlarmSnooze()">💤 Odložit o 10 min</button>'
+        + '<button style="' + B + 'background:#22c55e;color:#04210f;" onclick="radioAlarmReplay()">▶ Spustit rádio</button>';
+    document.body.appendChild(o);
+    const tick = function () { const c = document.getElementById('rpAlClock'); if (!c) { clearInterval(window._alClk); return; } const d = new Date(); c.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    tick(); clearInterval(window._alClk); window._alClk = setInterval(tick, 1000);
+    clearTimeout(window._alHint); window._alHint = setTimeout(function () { const h = document.getElementById('rpAlHint'); if (h && !(radioState.status === 'playing')) h.textContent = 'Zvuk se zatím nespustil — klepni na „▶ Spustit rádio“'; }, 12000);
+}
+function radioAlarmClose() { clearInterval(window._alFade); clearInterval(window._alClk); clearTimeout(window._alHint); const o = document.getElementById('rpAlarmRing'); if (o) o.remove(); try { const au = document.getElementById('radioAudio'); if (au) au.volume = 1; } catch (e) {} }
+function radioAlarmStop() {
+    const a = window._alRing; window._alRing = null; radioAlarmClose(); try { stopRadio(); } catch (e) {}
+    if (a && a.id && (!a.days || !a.days.length)) { const arr = _alRead(); arr.forEach(x => { if (x.id === a.id) x.enabled = false; }); _alWrite(arr); }
+}
+function radioAlarmSnooze() {
+    const a = window._alRing; window._alRing = null; radioAlarmClose(); try { stopRadio(); } catch (e) {}
+    try { localStorage.setItem('sinator_alarm_snooze', JSON.stringify({ ts: Date.now() + 10 * 60000, id: a && a.id, a: a })); showToast('💤 Odloženo o 10 minut'); } catch (e) {}
+}
+function radioAlarmReplay() { const a = window._alRing; if (!a) return; const f = _alFind(a); try { if (radioState.country !== f.k) switchRadioCountry(f.k); radioStart(f.idx, false); } catch (e) {} }
+function radioAlarmSys(id) {   // záložní systémový budík telefonu (Android Hodiny) — otevře Hodiny s předvyplněným časem
+    const a = _alRead().filter(x => x.id === id)[0]; if (!a) return;
+    const hm = a.time.split(':'), h = parseInt(hm[0], 10), m = parseInt(hm[1], 10);
+    if (!/android/i.test(navigator.userAgent)) { try { showToast('📱 Systémový budík jde přidat jen na Androidu'); } catch (e) {} return; }
+    location.href = 'intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=' + h + ';i.android.intent.extra.alarm.MINUTES=' + m + ';S.android.intent.extra.alarm.MESSAGE=Sinator%20bud%C3%ADk;end';
+}
+/* — okno správy budíků — */
+function radioAlarmDlg(html) {
+    let o = document.getElementById('rpAlOv');
+    if (!o) { o = document.createElement('div'); o.id = 'rpAlOv'; o.style.cssText = 'position:fixed;inset:0;z-index:100400;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:14px;'; o.onclick = function (e) { if (e.target === o) radioAlarmDlgClose(); }; document.body.appendChild(o); }
+    o.innerHTML = '<div style="width:100%;max-width:460px;max-height:92vh;overflow:auto;background:#2f2f31;color:#f2f2f2;border-radius:20px;padding:16px;">' + html + '</div>';
+}
+function radioAlarmDlgClose() { const o = document.getElementById('rpAlOv'); if (o) o.remove(); }
+function radioAlarmOpen() { radioAlarmList(); }
+function radioAlarmList() {
+    const arr = _alRead();
+    const rows = arr.map(a => { const f = _alFind(a), nm = ((RADIO_LISTS[f.k] || {}).items || [])[f.idx]; return '<div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #444;">'
+        + '<input type="checkbox" ' + (a.enabled ? 'checked ' : '') + 'onchange="radioAlarmToggle(' + a.id + ')" style="width:22px;height:22px;flex-shrink:0;">'
+        + '<div style="flex:1;min-width:0;"><div style="font-size:1.5rem;font-weight:700;' + (a.enabled ? '' : 'opacity:.45;') + '">' + _rpEsc(a.time) + '</div><div style="font-size:0.78rem;opacity:.75;line-height:1.35;">' + _alDaysTxt(a) + ' · 📻 ' + _rpEsc(nm ? nm.name : a.name) + (a.tv ? ' · 📺' : '') + '</div></div>'
+        + '<button class="settings-btn-small" style="padding:6px 9px;" title="Systémový budík (záloha)" onclick="radioAlarmSys(' + a.id + ')">📱</button>'
+        + '<button class="settings-btn-small" style="padding:6px 9px;" onclick="radioAlarmEdit(' + a.id + ')">✏️</button>'
+        + '<button class="settings-btn-small" style="padding:6px 9px;" onclick="radioAlarmDel(' + a.id + ')">🗑️</button></div>'; }).join('');
+    radioAlarmDlg('<div style="display:flex;justify-content:space-between;align-items:center;"><div style="font-size:1.15rem;font-weight:700;">⏰ Buzení rádiem</div><button class="settings-btn-small" onclick="radioAlarmDlgClose()">✕</button></div>'
+        + '<div style="font-size:0.76rem;opacity:.7;margin:6px 0 4px;line-height:1.4;">Budík pustí vybranou stanici v nastavený čas. Funguje, když je appka otevřená a zařízení běží — pro jistotu přidej i 📱 systémový budík telefonu.</div>'
+        + (rows || '<div style="padding:18px 0;text-align:center;opacity:.6;">Zatím žádný budík.</div>')
+        + '<button class="settings-btn-small" style="width:100%;margin-top:10px;padding:11px;border-color:#22c55e;color:#22c55e;"' + (arr.length >= RADIO_ALARM_MAX ? ' disabled' : '') + ' onclick="radioAlarmEdit(0)">➕ Nový budík (' + arr.length + '/' + RADIO_ALARM_MAX + ')</button>');
+}
+function radioAlarmToggle(id) { const arr = _alRead(); arr.forEach(a => { if (a.id === id) { a.enabled = !a.enabled; if (a.enabled) { a.armedAt = Date.now(); a.last = ''; } } }); _alWrite(arr); radioAlarmList(); }
+function radioAlarmDel(id) { if (!confirm('Smazat budík?')) return; _alWrite(_alRead().filter(a => a.id !== id)); radioAlarmList(); }
+function radioAlarmEdit(id) {
+    const arr = _alRead(); let a = arr.filter(x => x.id === id)[0];
+    if (!a) {   // nový: výchozí stanice = právě vybraná / první česká
+        let lk = 'cz', nm = ((RADIO_LISTS.cz.items || [])[0] || {}).name;
+        try { const cur = RADIOS[radioState.current]; if (cur) { lk = radioState.country === 'genre' || radioState.country === 'fav' ? lk : radioState.country; nm = cur.name; } } catch (e) {}
+        const d = new Date(Date.now() + 3600000);
+        a = { id: 0, time: String(d.getHours()).padStart(2, '0') + ':00', days: [1, 2, 3, 4, 5], list: lk, name: nm, fade: true, tv: false, enabled: true };
+    }
+    const chips = _AL_DAYS.map(d => '<label style="display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:38px;border-radius:19px;border:1px solid #666;background:' + (a.days.indexOf(d[1]) >= 0 ? '#3b82f6' : '#1c1c1e') + ';cursor:pointer;font-size:0.85rem;"><input type="checkbox" class="alDay" value="' + d[1] + '" ' + (a.days.indexOf(d[1]) >= 0 ? 'checked ' : '') + 'style="display:none;" onchange="this.parentNode.style.background=this.checked?\'#3b82f6\':\'#1c1c1e\'">' + d[0] + '</label>').join(' ');
+    const sel = Object.keys(RADIO_LISTS).filter(k => k !== 'fav').map(k => '<optgroup label="' + _rpEsc(RADIO_LISTS[k].label) + '">' + RADIO_LISTS[k].items.map(x => '<option value="' + k + '|' + _rpEsc(x.name) + '"' + (k === a.list && x.name === a.name ? ' selected' : '') + '>' + _rpEsc(x.name) + '</option>').join('') + '</optgroup>').join('');
+    const I = 'width:100%;box-sizing:border-box;background:#1c1c1e;color:#fff;border:1px solid #555;border-radius:12px;padding:10px;font:inherit;font-size:1rem;';
+    radioAlarmDlg('<div style="font-size:1.1rem;font-weight:700;margin-bottom:10px;">' + (id ? '✏️ Upravit budík' : '➕ Nový budík') + '</div>'
+        + '<div style="font-size:0.78rem;opacity:.7;margin-bottom:4px;">Čas buzení</div><input id="alTime" type="time" value="' + _rpEsc(a.time) + '" style="' + I + 'font-size:1.8rem;text-align:center;">'
+        + '<div style="font-size:0.78rem;opacity:.7;margin:12px 0 6px;">Dny (nic = jednorázově)</div><div style="display:flex;flex-wrap:wrap;gap:6px;">' + chips + '</div>'
+        + '<div style="font-size:0.78rem;opacity:.7;margin:12px 0 4px;">Stanice</div><select id="alStation" style="' + I + '">' + sel + '</select>'
+        + '<label style="display:flex;gap:10px;align-items:center;margin-top:12px;font-size:0.9rem;"><input type="checkbox" id="alFade" ' + (a.fade !== false ? 'checked ' : '') + 'style="width:20px;height:20px;"> 🔈 Postupně zesilovat (60 s)</label>'
+        + '<label style="display:flex;gap:10px;align-items:center;margin-top:8px;font-size:0.9rem;"><input type="checkbox" id="alTv" ' + (a.tv ? 'checked ' : '') + 'style="width:20px;height:20px;"> 📺 Otevřít i TV — živé vysílání</label>'
+        + '<div style="font-size:0.72rem;opacity:.55;margin-top:4px;line-height:1.4;">TV ze standby webová appka zapnout neumí — TV musí být zapnutá nebo appka spuštěná.</div>'
+        + '<div style="display:flex;gap:8px;margin-top:14px;"><button class="settings-btn-small" style="flex:1;border-color:#22c55e;color:#22c55e;padding:11px;" onclick="radioAlarmSave(' + id + ')">💾 Uložit</button><button class="settings-btn-small" style="padding:11px;" onclick="radioAlarmTest()">🔔 Zkusit</button><button class="settings-btn-small" style="padding:11px;" onclick="radioAlarmList()">Zpět</button></div>');
+}
+function _alForm() {
+    const v = (document.getElementById('alStation') || {}).value || 'cz|', sp = v.indexOf('|');
+    return { time: (document.getElementById('alTime') || {}).value || '07:00', days: Array.prototype.slice.call(document.querySelectorAll('.alDay:checked')).map(x => parseInt(x.value, 10)), list: v.slice(0, sp), name: v.slice(sp + 1), fade: !!(document.getElementById('alFade') || {}).checked, tv: !!(document.getElementById('alTv') || {}).checked };
+}
+function radioAlarmSave(id) {
+    const f = _alForm(), arr = _alRead();
+    if (id) { const a = arr.filter(x => x.id === id)[0]; if (a) { Object.assign(a, f, { enabled: true, armedAt: Date.now(), last: '' }); } }
+    else { if (arr.length >= RADIO_ALARM_MAX) return; arr.push(Object.assign({ id: Date.now() }, f, { enabled: true, armedAt: Date.now(), last: '' })); }
+    _alWrite(arr); radioAlarmList(); try { showToast('⏰ Budík uložen: ' + f.time); } catch (e) {}
+}
+function radioAlarmTest() { const f = _alForm(); f.fade = false; radioAlarmDlgClose(); radioAlarmFire(f, true); }
+window.radioAlarmOpen = radioAlarmOpen; window.radioAlarmList = radioAlarmList; window.radioAlarmEdit = radioAlarmEdit; window.radioAlarmSave = radioAlarmSave; window.radioAlarmToggle = radioAlarmToggle; window.radioAlarmDel = radioAlarmDel; window.radioAlarmTest = radioAlarmTest; window.radioAlarmSys = radioAlarmSys;
+window.radioAlarmStop = radioAlarmStop; window.radioAlarmSnooze = radioAlarmSnooze; window.radioAlarmReplay = radioAlarmReplay; window.radioAlarmDlgClose = radioAlarmDlgClose;
+setInterval(radioAlarmTick, 15000); document.addEventListener('visibilitychange', radioAlarmTick); window.addEventListener('focus', radioAlarmTick); setTimeout(radioAlarmTick, 4000);
 
 function renderRadioGrid() {
     const grid = document.getElementById('radioGrid');
