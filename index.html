@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17e">
+<meta name="sinator-version" content="2026-12-17f">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8400,6 +8400,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17f', date: '17. 12. 2026', items: [
+            { text: 'Admin level 2 se dostane do appky heslem správce i na odebraném zařízení, bez schvalování, a odebrání ani smazání ho nezamkne', admin: true }
+        ] },
         { version: '2026-12-17e', date: '17. 12. 2026', items: [
             { text: 'Odebraný nebo smazaný uživatel je z appky venku (nepomůže heslo ani znovuzadání jména), dokud znovu nepožádá o přístup a admin to neschválí' }
         ] },
@@ -53808,7 +53811,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function _unlock() {
         // Odebraný / smazaný uživatel se dovnitř nedostane (ani heslem), dokud znovu nepožádá a admin to neschválí.
-        if (localStorage.getItem('sinator_access_revoked') === '1') {
+        if (localStorage.getItem('sinator_access_revoked') === '1' && !(window._isAdminLevel2 && window._isAdminLevel2())) {
             _showLock();
             try { if (typeof window.openAccessRequestModal === 'function') window.openAccessRequestModal(); } catch (e) {}
             return;
@@ -54226,6 +54229,26 @@ window.SinatorQR = (function () {
         if (btn) btn.disabled = true;
 
         try {
+            // Pojistka: odebrané zařízení pustí dovnitř jen admin heslo (Admin level 2, ověřuje server), bez schvalování
+            if (localStorage.getItem('sinator_access_revoked') === '1') {
+                try {
+                    const ar = await fetch('/api/admin-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: val }) });
+                    const ad = await ar.json().catch(() => null);
+                    if (ad && ad.success && ad.level === 2) {
+                        localStorage.setItem('sinator_admin_mode', '1');
+                        localStorage.setItem('sinator_admin_level', '2');
+                        try { localStorage.setItem('sinator_admin_hash2', ad.adminHash2 || ''); } catch (e) {}
+                        localStorage.removeItem('sinator_access_revoked');
+                        try {   // pokud admin heslo platí i jako heslo appky, získá i její token
+                            const lr = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: val }) });
+                            const ld = await lr.json().catch(() => null);
+                            if (ld && ld.success) sessionStorage.setItem(_TK, ld.token);
+                        } catch (e) {}
+                        _unlock();
+                        return;
+                    }
+                } catch (e) {}
+            }
             const response = await fetch('/api/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -55455,7 +55478,7 @@ function _startUserPresenceHeartbeat(nick) {
     let firstSnap = true;
     _ownPresenceUnsub = onValue(userRef, (snap) => {
       if (firstSnap) { firstSnap = false; return; }
-      if (!snap.exists()) { _revokeLocalAccess('⛔ Váš účet byl správcem smazán. Pro další používání appky znovu požádejte o přístup.'); }
+      if (!snap.exists()) { if (_isAdm2()) _forceNicknameReset(); else _revokeLocalAccess('⛔ Váš účet byl správcem smazán. Pro další používání appky znovu požádejte o přístup.'); }
     });
     // Sleduj příkazy od admin level 2 (např. odhlášení z admin režimu).
     // Pozn.: příkazy se ukládají do "presence/_cmd_<key>", protože jen větev
@@ -55484,7 +55507,7 @@ function _startUserPresenceHeartbeat(nick) {
         if (_ownCommandsUnsub) { _ownCommandsUnsub(); _ownCommandsUnsub = null; }
         alert('🔄 Aplikace byla resetována správcem — zadejte prosím heslo a jméno znovu.');
       }
-      if (cmd && cmd.revokeAccess) {
+      if (cmd && cmd.revokeAccess && !_isAdm2()) {
         // Odebrání přístupu do appky správcem: zamknout + smazat jméno
         _revokeLocalAccess('⛔ Přístup do aplikace vám byl odebrán správcem.');
       }
@@ -55715,7 +55738,7 @@ function _attachAccessReqListener(nick) {
   _accessReqUnsub = onValue(ref(rtdb, 'presence/_req_' + key), (snap) => {
     const granted = localStorage.getItem(ACCESS_GRANTED_KEY) === '1';
     if (!snap.exists()) {
-      if (granted) _revokeLocalAccess('⛔ Přístup do aplikace vám byl odebrán správcem.');
+      if (granted && !_isAdm2()) _revokeLocalAccess('⛔ Přístup do aplikace vám byl odebrán správcem.');
       return;
     }
     const r = snap.val() || {};
@@ -55764,7 +55787,7 @@ function _attachAccessReqListener(nick) {
       if (_renamePending()) { _nickRevert(); return; }
       _setAccessStatus('❌ Žádost byla zamítnuta.', '#ff6b6b');
     } else if (r.st === 'revoked') {
-      if (granted) _revokeLocalAccess('⛔ Přístup do aplikace vám byl odebrán správcem.');
+      if (granted && !_isAdm2()) _revokeLocalAccess('⛔ Přístup do aplikace vám byl odebrán správcem.');
       _setAccessStatus('⛔ Přístup byl odebrán.', '#ff6b6b');
     }
   });
