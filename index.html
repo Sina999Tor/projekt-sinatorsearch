@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17a">
+<meta name="sinator-version" content="2026-12-17b">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -86,15 +86,18 @@ try{if(/[?&]sinexit=1/.test(location.search)){document.documentElement.style.bac
   window.sinWizardOpen = function () { call('closeSettingsModal'); open(0); };
   window.addEventListener('load', function () {
     if (g(F) !== 'pending') return;
-    // počkej, až zmizí okno s přezdívkou / žádostí o přístup
+    // spustit až uvnitř appky: odemčeno (heslem nebo schválením) a zadaná přezdívka
     var t = setInterval(function () {
-      var busy = ['nickSetupOverlay', 'accessReqOverlay'].some(function (id) { var el = document.getElementById(id); return el && getComputedStyle(el).display !== 'none'; });
-      if (!busy) { clearInterval(t); if (g(F) === 'pending' && !box) open(); }
+      if (g(F) !== 'pending' || box) return clearInterval(t);
+      var busy = document.body.classList.contains('app-locked') || g('sinator_app_unlocked') !== '1' || !g('sinator_user_nick') || !!document.getElementById('whatsNewOverlay') ||
+        ['nickSetupOverlay', 'accessReqOverlay'].some(function (id) { var el = document.getElementById(id); return el && getComputedStyle(el).display !== 'none'; });
+      if (!busy) { clearInterval(t); open(); }
     }, 1500);
   });
 })();
 </script>
 <style>
+body.app-locked #sinWizardBox{display:none!important}
 #sinWizardBox{position:fixed;inset:0;z-index:999000;display:flex;overflow:auto;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));background:rgba(6,6,10,.95)}
 #sinWizardBox .wz-c{margin:auto;width:100%;max-width:420px;background:#141414;color:#ddd;border:1px solid rgba(255,215,0,.3);border-radius:18px;padding:20px;font-size:.88rem;line-height:1.55}
 #sinWizardBox h2{color:#ffd700;font-size:1.25rem;margin:4px 0 10px}
@@ -8393,6 +8396,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17b', date: '17. 12. 2026', items: [
+            { text: '🧭 Průvodce nastavením se spustí až po vstupu do appky (odemčení nebo schválení přístupu a zadání přezdívky), ne přes zamykací obrazovku' }
+        ] },
         { version: '2026-12-17a', date: '17. 12. 2026', items: [
             { text: '🧭 Průvodce prvním nastavením: jazyk, vzhled, klíče, propojení a přenos z jiného zařízení. Kdo už má nastaveno, toho neruší; znovu ho spustíš v Nastavení.' }
         ] },
