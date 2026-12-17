@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17h">
+<meta name="sinator-version" content="2026-12-17i">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8419,6 +8419,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17i', date: '17. 12. 2026', items: [
+            { text: '🏅 Sport live se skrývá a zapíná spolu s IPTV (tlačítko 📺 IPTV u uživatele ve správě)' }
+        ] },
         { version: '2026-12-17h', date: '17. 12. 2026', items: [
             { text: 'Oprava: ve správě uživatelů se znovu zobrazuje seznam uživatelů (po přidání tlačítka IPTV se nevykresloval)', admin: true }
         ] },
@@ -28304,7 +28307,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             <span style="font-size:1.6rem;">🎦</span>
             <div><div style="color:var(--gold);font-weight:700;">Kino</div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Program kin a rezervace vstupenek</div></div>
         </button>
-        <button onclick="pushModalAndOpen('tvRadioModal', _openTvRadioModalDirect, openHockeyLive)" class="menu-row-btn" onmouseover="this.style.borderColor='rgba(255,255,255,0.25)'" onmouseout="this.style.borderColor='var(--border)'">
+        <button data-iptv-gate="1" style="display:none" onclick="pushModalAndOpen('tvRadioModal', _openTvRadioModalDirect, openHockeyLive)" class="menu-row-btn" onmouseover="this.style.borderColor='rgba(255,255,255,0.25)'" onmouseout="this.style.borderColor='var(--border)'">
             <span style="font-size:1.6rem;">🏅</span>
             <div><div style="color:#38bdf8;font-weight:700;">Sport live</div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Co běží teď a dnes — hokej, fotbal a další (z programu stanic)</div></div>
         </button>
@@ -31392,6 +31395,7 @@ function closeHockeyLive() {
 }
 window.closeHockeyLive = closeHockeyLive;
 async function openHockeyLive(refresh) {
+    if (!window._iptvAllowed()) { try { _favToast('🏅 Sport live ti zatím nezapnul správce.'); } catch (e) {} return; }
     const m = document.getElementById('hockeyLiveModal'), body = document.getElementById('hockeyLiveBody');
     if (!m || !body) return;
     m.style.display = 'flex'; m.classList.add('open');
