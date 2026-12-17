@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17k">
+<meta name="sinator-version" content="2026-12-17l">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8419,6 +8419,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17l', date: '17. 12. 2026', items: [
+            { text: '➕ Online rádia: po přidání rádia zůstanou výsledky hledání otevřené, takže jde přidat další. Okno se zavře až tlačítkem Zavřít' }
+        ] },
         { version: '2026-12-17k', date: '17. 12. 2026', items: [
             { text: '➕ Online rádia: přidej si vlastní rádio (název + země), appka s AI najde stream, vyzkoušíš ho a uložíš do seznamu „Mé přidané“' }
         ] },
@@ -50357,7 +50360,7 @@ function radioAddOpen() {
     const inp = 'width:100%;box-sizing:border-box;padding:11px 12px;margin-bottom:8px;border-radius:10px;border:1px solid #555;background:#1f1f21;color:#fff;font-size:1rem;';
     const o = document.createElement('div'); o.id = 'rpAddOv';
     o.style.cssText = 'position:fixed;inset:0;z-index:100200;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:40px 14px 14px;';
-    o.onclick = function (e) { if (e.target === o) radioAddClose(); };
+    
     o.innerHTML = '<div style="width:100%;max-width:420px;max-height:85vh;overflow-y:auto;background:#2f2f31;color:#f2f2f2;border-radius:20px;padding:16px;">'
         + '<div style="font-weight:700;margin-bottom:10px;">➕ Přidat rádio</div>'
         + '<input id="raName" placeholder="Název rádia" style="' + inp + '">'
@@ -50414,7 +50417,7 @@ async function radioAddSearch() {
     out.innerHTML = note + (found.length ? found.map((f, i) =>
         '<div style="border:1px solid #555;border-radius:10px;padding:8px;margin:6px 0;"><b>' + _rpEsc(f.name) + '</b><div style="opacity:.65;">' + _rpEsc(f.info) + '</div>'
         + '<div style="display:flex;gap:6px;"><button id="raTry' + i + '" class="rsb-opt" style="flex:1;" onclick="radioAddTest(' + i + ')">▶ Vyzkoušet</button>'
-        + '<button class="rsb-opt" style="flex:1;" onclick="radioAddSave(' + i + ')">➕ Přidat</button></div></div>').join('')
+        + '<button class="rsb-opt" style="flex:1;" id="raAdd' + i + '" onclick="radioAddSave(' + i + ')">➕ Přidat</button></div></div>').join('')
         : '<div style="margin:8px 0;">' + (failed ? 'Databáze rádií neodpovídá, zkus to později.' : 'Nic nenalezeno. Zkus jiný název.') + '</div>');
 }
 async function radioAddTest(i) {
@@ -50429,14 +50432,15 @@ async function radioAddTest(i) {
     try { await a.play(); if (radioAdd.audio === a) b.textContent = '⏹ Hraje'; }
     catch (e) { if (radioAdd.audio === a) b.textContent = '❌ Nehraje'; }
 }
+function _radioAddDone(i, t) { const b = document.getElementById('raAdd' + i); if (b) { b.textContent = t; b.disabled = true; } }
 function radioAddSave(i) {
     const f = radioAdd.found[i]; if (!f) return;
     const a = _radioMineRead();
-    if (a.some(x => (x.urls || [])[0] === f.url)) { showToast('Tohle rádio už máš přidané'); return; }
+    if (a.some(x => (x.urls || [])[0] === f.url)) { _radioAddDone(i, '✅ Už přidané'); return; }
     let n = f.name, k = 2; while (a.some(x => x.name === n)) n = f.name + ' ' + k++;
     a.push({ name: n, genre: radioAdd.cc || 'Vlastní', emoji: '📻', q: n, tk: [], no: [], stream: f.url, urls: [f.url], cc: radioAdd.cc || '', src: 'mine' });
     if (!_radioMineWrite(a)) { showToast('Uložení se nepodařilo (plné úložiště)'); return; }
-    radioAddClose(); RADIO_LISTS.mine.items = a; switchRadioCountry('mine'); renderRadioGrid();
+    _radioAddDone(i, '✅ Přidáno'); RADIO_LISTS.mine.items = a; switchRadioCountry('mine'); renderRadioGrid();
     showToast('➕ Přidáno: ' + n);
 }
 
