@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17l">
+<meta name="sinator-version" content="2026-12-17m">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8419,6 +8419,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17m', date: '17. 12. 2026', items: [
+            { text: '🔎 Online rádia → ➕: hledání podle části názvu, žánru i země, všechny výsledky po stránkách (10 na stránku)' }
+        ] },
         { version: '2026-12-17l', date: '17. 12. 2026', items: [
             { text: '➕ Online rádia: po přidání rádia zůstanou výsledky hledání otevřené, takže jde přidat další. Okno se zavře až tlačítkem Zavřít' }
         ] },
@@ -50363,9 +50366,10 @@ function radioAddOpen() {
     
     o.innerHTML = '<div style="width:100%;max-width:420px;max-height:85vh;overflow-y:auto;background:#2f2f31;color:#f2f2f2;border-radius:20px;padding:16px;">'
         + '<div style="font-weight:700;margin-bottom:10px;">➕ Přidat rádio</div>'
-        + '<input id="raName" placeholder="Název rádia" style="' + inp + '">'
-        + '<input id="raCountry" placeholder="Země (např. Česko)" value="Česko" style="' + inp + '">'
-        + '<button class="rsb-opt" style="width:100%;justify-content:center;" onclick="radioAddSearch()">🤖 Najít stream</button>'
+        + '<input id="raName" placeholder="Název (stačí část)" style="' + inp + '">'
+        + '<input id="raGenre" placeholder="Žánr (např. rock, dechovka, dnb)" style="' + inp + '">'
+        + '<input id="raCountry" placeholder="Země (prázdné = celý svět)" value="Česko" style="' + inp + '">'
+        + '<button class="rsb-opt" style="width:100%;justify-content:center;" onclick="radioAddSearch()">🔎 Hledat</button>'
         + '<div id="raOut" style="font-size:.85rem;"></div>'
         + '<button class="rsb-opt" style="width:100%;justify-content:center;" onclick="radioAddClose()">Zavřít</button></div>';
     document.body.appendChild(o);
@@ -50389,36 +50393,72 @@ async function _radioAddAi(name, country) {
     }
     return null;
 }
+const RADIO_ADD_PER = 10;
+const RADIO_GENRE_ALIAS = { dechovka: ['dechovka', 'brass', 'polka', 'folklor'], lidovky: ['folk', 'folklor', 'lidov'], zpravy: ['news', 'zpravy', 'info'], pohadky: ['pohad', 'children', 'kids'], detske: ['children', 'kids', 'detsk'], klasika: ['classic', 'klasik'], vazna: ['classical'], tanecni: ['dance'], dnb: ['dnb', 'drum and bass', 'drum & bass', "drum'n'bass"], 'hip hop': ['hip hop', 'hip-hop', 'hiphop', 'rap'], vanocni: ['christmas', 'xmas', 'vanoc'], mluvene: ['talk', 'spoken'], oldies: ['oldies', '60s', '70s', '80s'] };
 async function radioAddSearch() {
-    const name = document.getElementById('raName').value.trim(), country = document.getElementById('raCountry').value.trim();
-    const out = document.getElementById('raOut'); if (!name) { out.textContent = 'Napiš název rádia.'; return; }
+    const val = id => document.getElementById(id).value.trim();
+    const name = val('raName'), genre = val('raGenre'), country = val('raCountry');
+    const out = document.getElementById('raOut'); if (!name && !genre && !country) { out.textContent = 'Vyplň aspoň jedno pole.'; return; }
     const run = ++radioAdd.run; _radioAddStopTest(); out.textContent = '⏳ Hledám…';
-    const codes = { cesko: 'CZ', 'ceska republika': 'CZ', cr: 'CZ', slovensko: 'SK', polsko: 'PL', nemecko: 'DE', rakousko: 'AT', britanie: 'GB', 'velka britanie': 'GB', anglie: 'GB', usa: 'US', francie: 'FR', italie: 'IT', spanelsko: 'ES', chorvatsko: 'HR', madarsko: 'HU' };
-    const ai = await _radioAddAi(name, country);
-    const cc = codes[_rbNorm(country)] || (country.length === 2 ? country.toUpperCase() : String((ai && ai.cc) || '').toUpperCase());
-    const found = [], add = (n, u, info, fromAi) => {
+    const codes = { cesko: 'CZ', 'ceska republika': 'CZ', cr: 'CZ', slovensko: 'SK', polsko: 'PL', nemecko: 'DE', rakousko: 'AT', britanie: 'GB', 'velka britanie': 'GB', anglie: 'GB', usa: 'US', francie: 'FR', italie: 'IT', spanelsko: 'ES', chorvatsko: 'HR', madarsko: 'HU', nizozemsko: 'NL', svycarsko: 'CH' };
+    let cc = codes[_rbNorm(country)] || (country.length === 2 ? country.toUpperCase() : '');
+    let ai = null;
+    if (country && !cc) {
+        ai = await _radioAddAi(name, country); cc = String((ai && ai.cc) || '').toUpperCase();
+        if (run !== radioAdd.run) return;
+        if (!cc) { out.textContent = 'Zemi „' + country + '“ neznám, napiš dvoupísmenný kód (např. SE).'; return; }
+    }
+    const words = _rbNorm(name).split(/\s+/).filter(Boolean);
+    const g = _rbNorm(genre), tags = g ? (RADIO_GENRE_ALIAS[g] || [g]) : [];
+    const nameOk = n => { const t = _rbNorm(n); return words.every(w => t.indexOf(w) >= 0); };
+    const genreOk = st => !tags.length || tags.some(x => _rbNorm((st.tags || '') + ' ' + (st.name || '')).indexOf(x) >= 0);
+    const found = [], seen = {};
+    const add = (n, u, info, scc, fromAi) => {
         u = String(u || '').trim(); if (!/^https?:\/\//i.test(u)) return;
         if (!window.SinBridge && location.protocol === 'https:') u = u.replace(/^http:/i, 'https:');
-        if (found.length < 8 && !found.some(f => f.url === u)) found.push({ name: n, url: u, info: info, ai: fromAi });
+        if (!seen[u]) { seen[u] = 1; found.push({ name: n, url: u, info: info, cc: scc || '', ai: fromAi }); }
     };
-    const names = [name].concat((ai && Array.isArray(ai.names)) ? ai.names.slice(0, 4) : []);
     let failed = false;
-    for (const q of names) {
-        if (found.length >= 6) break;
+    const load = async q => {
         try {
-            const list = await _rbFetch('/json/stations/search?name=' + encodeURIComponent(q) + (cc ? '&countrycode=' + encodeURIComponent(cc) : '') + '&hidebroken=true&order=clickcount&reverse=true&limit=8');
-            list.forEach(st => add(String(st.name).trim(), st.url_resolved || st.url, [st.countrycode, st.codec, st.bitrate ? st.bitrate + ' kbps' : ''].filter(Boolean).join(' · '), false));
+            const list = await _rbFetch('/json/stations/search?' + q + 'hidebroken=true&order=clickcount&reverse=true');
+            list.forEach(st => { if (nameOk(st.name) && genreOk(st)) add(String(st.name).trim(), st.url_resolved || st.url, [st.countrycode, st.codec, st.bitrate ? st.bitrate + ' kbps' : '', String(st.tags || '').split(',').slice(0, 3).join(', ')].filter(Boolean).join(' · '), st.countrycode, false); });
         } catch (e) { failed = true; }
+    };
+    if (cc) {
+        // všechny stanice země, filtruje se až v appce (část názvu, bez ohledu na diakritiku)
+        await load('countrycode=' + encodeURIComponent(cc) + '&limit=5000&');
+    } else {
+        const longest = name.split(/\s+/).sort((a, b) => b.length - a.length)[0] || '';
+        const n = longest ? 'name=' + encodeURIComponent(longest) + '&' : '';
+        if (tags.length) { for (const t of tags) await load(n + 'tag=' + encodeURIComponent(t) + '&limit=500&'); }
+        else await load(n + 'limit=1000&');
     }
-    ((ai && Array.isArray(ai.urls)) ? ai.urls.slice(0, 3) : []).forEach(u => add(name, u, 'tip od AI, vyzkoušej', true));
+    if (name && found.length < 3) {
+        ai = ai || await _radioAddAi(name, country || 'any');
+        ((ai && Array.isArray(ai.urls)) ? ai.urls.slice(0, 3) : []).forEach(u => add(name, u, 'tip od AI, vyzkoušej', cc, true));
+    }
     if (run !== radioAdd.run) return;
-    radioAdd.found = found; radioAdd.cc = cc;
-    const note = ai ? '' : '<div style="opacity:.7;margin:6px 0;">AI nebyla k dispozici (klíče v Nastavení), hledám jen v databázi.</div>';
-    out.innerHTML = note + (found.length ? found.map((f, i) =>
-        '<div style="border:1px solid #555;border-radius:10px;padding:8px;margin:6px 0;"><b>' + _rpEsc(f.name) + '</b><div style="opacity:.65;">' + _rpEsc(f.info) + '</div>'
-        + '<div style="display:flex;gap:6px;"><button id="raTry' + i + '" class="rsb-opt" style="flex:1;" onclick="radioAddTest(' + i + ')">▶ Vyzkoušet</button>'
-        + '<button class="rsb-opt" style="flex:1;" id="raAdd' + i + '" onclick="radioAddSave(' + i + ')">➕ Přidat</button></div></div>').join('')
-        : '<div style="margin:8px 0;">' + (failed ? 'Databáze rádií neodpovídá, zkus to později.' : 'Nic nenalezeno. Zkus jiný název.') + '</div>');
+    radioAdd.found = found; radioAdd.failed = failed;
+    radioAddPage(0);
+}
+function radioAddPage(p) {
+    const out = document.getElementById('raOut'); if (!out) return;
+    _radioAddStopTest();
+    const all = radioAdd.found, pages = Math.ceil(all.length / RADIO_ADD_PER);
+    if (!pages) { out.innerHTML = '<div style="margin:8px 0;">' + (radioAdd.failed ? 'Databáze rádií neodpovídá, zkus to později.' : 'Nic nenalezeno. Zkus kratší název nebo jiný žánr.') + '</div>'; return; }
+    p = Math.max(0, Math.min(p, pages - 1));
+    const have = {}; _radioMineRead().forEach(r => { have[(r.urls || [])[0]] = 1; });
+    const nav = pages < 2 ? '' : '<div style="display:flex;gap:6px;align-items:center;">'
+        + '<button class="rsb-opt" style="flex:1;justify-content:center;" ' + (p ? '' : 'disabled ') + 'onclick="radioAddPage(' + (p - 1) + ')">◀ Předchozí</button><span>' + (p + 1) + ' / ' + pages + '</span>'
+        + '<button class="rsb-opt" style="flex:1;justify-content:center;" ' + (p < pages - 1 ? '' : 'disabled ') + 'onclick="radioAddPage(' + (p + 1) + ')">Další ▶</button></div>';
+    out.innerHTML = '<div style="opacity:.7;margin:6px 0;">Nalezeno: ' + all.length + '</div>' + all.slice(p * RADIO_ADD_PER, (p + 1) * RADIO_ADD_PER).map((f, k) => {
+        const i = p * RADIO_ADD_PER + k;
+        return '<div style="border:1px solid #555;border-radius:10px;padding:8px;margin:6px 0;"><b>' + _rpEsc(f.name) + '</b><div style="opacity:.65;">' + _rpEsc(f.info) + '</div>'
+            + '<div style="display:flex;gap:6px;"><button id="raTry' + i + '" class="rsb-opt" style="flex:1;" onclick="radioAddTest(' + i + ')">▶ Vyzkoušet</button>'
+            + '<button class="rsb-opt" style="flex:1;" id="raAdd' + i + '" ' + (have[f.url] ? 'disabled>✅ Přidáno' : 'onclick="radioAddSave(' + i + ')">➕ Přidat') + '</button></div></div>';
+    }).join('') + nav;
+    out.parentNode.scrollTop = 0;
 }
 async function radioAddTest(i) {
     const f = radioAdd.found[i], b = document.getElementById('raTry' + i); if (!f || !b) return;
@@ -50438,7 +50478,7 @@ function radioAddSave(i) {
     const a = _radioMineRead();
     if (a.some(x => (x.urls || [])[0] === f.url)) { _radioAddDone(i, '✅ Už přidané'); return; }
     let n = f.name, k = 2; while (a.some(x => x.name === n)) n = f.name + ' ' + k++;
-    a.push({ name: n, genre: radioAdd.cc || 'Vlastní', emoji: '📻', q: n, tk: [], no: [], stream: f.url, urls: [f.url], cc: radioAdd.cc || '', src: 'mine' });
+    a.push({ name: n, genre: f.cc || 'Vlastní', emoji: '📻', q: n, tk: [], no: [], stream: f.url, urls: [f.url], cc: f.cc || '', src: 'mine' });
     if (!_radioMineWrite(a)) { showToast('Uložení se nepodařilo (plné úložiště)'); return; }
     _radioAddDone(i, '✅ Přidáno'); RADIO_LISTS.mine.items = a; switchRadioCountry('mine'); renderRadioGrid();
     showToast('➕ Přidáno: ' + n);
