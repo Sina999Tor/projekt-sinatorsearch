@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17c">
+<meta name="sinator-version" content="2026-12-17d">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -24,6 +24,10 @@ try{if(/[?&]sinexit=1/.test(location.search)){document.documentElement.style.bac
     var used = ['tmdb_api_key','user_nick','access_granted','favs','watched','theme','gemini_api_key','groq_api_key','openrouter_key','trakt','simkl','histra_token']
       .some(function (k) { return g('sinator_' + k); });
     s(F, used ? 'done' : 'pending');
+  }
+  if (g(F) === 'pending' && !g('sinator_fresh_version')) {
+    var mv = document.querySelector('meta[name="sinator-version"]');
+    s('sinator_fresh_version', mv ? mv.getAttribute('content') || '' : ''); // nový uživatel už běží na nejnovější verzi
   }
   var box, i = 0;
   function has(k) { return !!g('sinator_' + k); }
@@ -8396,6 +8400,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17d', date: '17. 12. 2026', items: [
+            { text: 'Nový uživatel už nevidí „Co je nového“ ani nabídku aktualizace pro verzi, se kterou appku poprvé spustil. Zobrazí se až u další novější verze.' }
+        ] },
         { version: '2026-12-17c', date: '17. 12. 2026', items: [
             { text: '🧭 Průvodce: Trakt, Simkl, Histra a přenos z jiného zařízení už neotevřou prázdnou stránku (párování je v Nastavení → Aplikace → Aplikace pro TV)' }
         ] },
@@ -9635,6 +9642,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // Okno se zobrazí až ve chvíli, kdy je appka odemčená a uživatel má jméno (schválený/přihlášený).
     // Dřív se kontrola spustila jen jednou — když se appka odemkla později (heslo, schválení adminem,
     // zadání jména), okno už nevyskočilo. Teď se kontrola opakuje, dokud se okno nezobrazí.
+    function _wnFreshSkip(e) { try { var f = localStorage.getItem('sinator_fresh_version') || ''; return !!(f && e && e.version <= f); } catch (x) { return false; } }
     let _wnTimer = null;
     function _scheduleWhatsNew() {
         if (_wnTimer) return;
@@ -9643,7 +9651,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
             tries++;
             const latest = _clLatestVisible();
             let done = !latest;
-            try { if (latest && localStorage.getItem('sinator_whatsnew_seen') === latest.version) done = true; } catch (e) {}
+            try { if (latest && (localStorage.getItem('sinator_whatsnew_seen') === latest.version || _wnFreshSkip(latest))) done = true; } catch (e) {}
             if (done || document.getElementById('whatsNewOverlay') || tries > 400) { clearInterval(_wnTimer); _wnTimer = null; return; }
             if (_canShowWhatsNew()) { clearInterval(_wnTimer); _wnTimer = null; showWhatsNewIfNeeded(); }
         }, 1500);
@@ -9667,7 +9675,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
         const latest = _clLatestVisible();
         if (!latest) return;
         try {
-            if (localStorage.getItem('sinator_whatsnew_seen') === latest.version) return;
+            if (localStorage.getItem('sinator_whatsnew_seen') === latest.version || _wnFreshSkip(latest)) return;
         } catch(e) {}
         if (document.getElementById('whatsNewOverlay')) return;
         // Nezobrazovat zamčené appce ani novému uživateli bez přezdívky (okno by blokovalo psaní)
@@ -10311,6 +10319,8 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
             var v = String(rel.version);
             if (v === window.SIN_VERSION) { if (_sinPending()) { _sinSetPending(''); window._sinRenderVersion(); } return; }
             if (_sinIsAdmin2()) return;                 // Admin level 2 si aktualizuje sám v Admin → Aktualizace
+            var _fv = ''; try { _fv = localStorage.getItem('sinator_fresh_version') || ''; } catch (e) {}
+            if (_fv && v <= _fv) return;                // nový uživatel už má nejnovější, nabídka až při další aktualizaci
             if (_sinHandled[v]) return;
             if (_sinBusy()) { setTimeout(_sinEvalRelease, 4000); return; }
             _sinHandled[v] = true;
