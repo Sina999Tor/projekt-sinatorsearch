@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17d">
+<meta name="sinator-version" content="2026-12-17e">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -355,7 +355,7 @@ body.app-locked #sinWizardBox{display:none!important}
         var PASS = {};
         (['sinator_tmdb_api_key', FLAG, IPH, 'sinator_tv_mode',
          'sinator_access_granted', 'sinator_access_nick', 'sinator_device_id', 'sinator_user_nick', 'sinator_d_nick',
-         'sinator_app_unlocked', 'sinator_pwd_never_required', 'sinator_pwd_always_required']).forEach(function (k) { PASS[k] = 1; });
+         'sinator_app_unlocked', 'sinator_pwd_never_required', 'sinator_pwd_always_required', 'sinator_access_revoked']).forEach(function (k) { PASS[k] = 1; });
         var sand = { local: {}, session: {} }, P = Storage.prototype;
         var g = P.getItem, st = P.setItem, rm = P.removeItem, cl = P.clear;
         function which(o) { try { return o === window.localStorage ? 'local' : 'session'; } catch (e) { return 'session'; } }
@@ -8400,6 +8400,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17e', date: '17. 12. 2026', items: [
+            { text: 'Odebraný nebo smazaný uživatel je z appky venku (nepomůže heslo ani znovuzadání jména), dokud znovu nepožádá o přístup a admin to neschválí' }
+        ] },
         { version: '2026-12-17d', date: '17. 12. 2026', items: [
             { text: 'Nový uživatel už nevidí „Co je nového“ ani nabídku aktualizace pro verzi, se kterou appku poprvé spustil. Zobrazí se až u další novější verze.' }
         ] },
@@ -23850,7 +23853,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 // i na content:// kde localStorage nemusí být dostupné)
                 // Přezdívka a identita zařízení se nikdy nepřepisují: pokud už zařízení svou přezdívku má, import ji nechá být
                 const _hasOwnNick = !!(_store.getItem('sinator_user_nick') || _store.getItem('sinator_d_nick'));
-                const _IDENT = /^sinator_(user_nick|d_nick|nick_locked|nick_rename|access_nick|access_granted|device_id)$/;
+                const _IDENT = /^sinator_(user_nick|d_nick|nick_locked|nick_rename|access_nick|access_granted|access_revoked|device_id)$/;
                 if(d.raw && typeof d.raw === 'object') {
                     Object.entries(d.raw).forEach(([k, v]) => {
                         if(_hasOwnNick && _IDENT.test(k)) return;
@@ -23976,7 +23979,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
     }
     // Balíček pro přenos = stejná struktura jako „Plná záloha“, ale bez cache a bez nastavení TV režimu / profilů daného zařízení
     // Identita zařízení se při párování NIKDY nepřenáší: každé zařízení si drží vlastní název, ID, přístup a admin režim
-    const _PAIR_SKIP = /^(sinator_(user_nick|d_nick|nick_locked|nick_rename|access_granted|access_nick|app_unlocked|auth_token|device_id|pair_link|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
+    const _PAIR_SKIP = /^(sinator_(user_nick|d_nick|nick_locked|nick_rename|access_granted|access_revoked|access_nick|app_unlocked|auth_token|device_id|pair_link|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
     function _pairSanitize(d) {
         if (d && d.raw && typeof d.raw === 'object') Object.keys(d.raw).forEach(k => { if (_PAIR_SKIP.test(k)) delete d.raw[k]; });
         if (d && d.settings) d.settings.nick = '';
@@ -53804,6 +53807,12 @@ document.addEventListener('DOMContentLoaded', function() {
     function _getLockEl() { return document.getElementById('lockScreen'); }
 
     function _unlock() {
+        // Odebraný / smazaný uživatel se dovnitř nedostane (ani heslem), dokud znovu nepožádá a admin to neschválí.
+        if (localStorage.getItem('sinator_access_revoked') === '1') {
+            _showLock();
+            try { if (typeof window.openAccessRequestModal === 'function') window.openAccessRequestModal(); } catch (e) {}
+            return;
+        }
         var el = _getLockEl();
         if (el) el.classList.add('hidden');
         document.body.classList.remove('app-locked');
@@ -55426,6 +55435,7 @@ window._sinDevP = _sinDeviceInfo();
 
 // Pravidelně zapisuje "jsem tu" do Firebase pro danou přezdívku (v presence/)
 function _startUserPresenceHeartbeat(nick) {
+  try { if (localStorage.getItem('sinator_access_revoked') === '1') return; } catch (e) {}
   const key = _sanitizeNickKey(nick);
   if (!key) return;
   window._sinMyKey = key; try { if (window._sinRelRecalc) window._sinRelRecalc(); } catch (e) {}
@@ -55445,7 +55455,7 @@ function _startUserPresenceHeartbeat(nick) {
     let firstSnap = true;
     _ownPresenceUnsub = onValue(userRef, (snap) => {
       if (firstSnap) { firstSnap = false; return; }
-      if (!snap.exists()) { _forceNicknameReset(); }
+      if (!snap.exists()) { _revokeLocalAccess('⛔ Váš účet byl správcem smazán. Pro další používání appky znovu požádejte o přístup.'); }
     });
     // Sleduj příkazy od admin level 2 (např. odhlášení z admin režimu).
     // Pozn.: příkazy se ukládají do "presence/_cmd_<key>", protože jen větev
@@ -55685,6 +55695,7 @@ function _setAccessStatus(t, c) { if (typeof window._setAccessReqStatus === 'fun
 
 // Lokální odebrání přístupu: zamknout appku (i přes "Nikdy nevyžadovat heslo"), smazat jméno, zastavit heartbeat
 function _revokeLocalAccess(msg) {
+  try { localStorage.setItem('sinator_access_revoked', '1'); } catch(e) {}   // zpět jen po nové žádosti a schválení adminem
   try { localStorage.removeItem(ACCESS_GRANTED_KEY); } catch(e) {}
   try { localStorage.removeItem(USER_NICK_KEY); localStorage.removeItem(NICK_LOCK_KEY); localStorage.removeItem(NICK_REN_KEY); } catch(e) {}
   try { localStorage.removeItem('sinator_d_nick'); } catch(e) {}
@@ -55723,6 +55734,7 @@ function _attachAccessReqListener(nick) {
       } catch (e) {}
       const locked = document.body.classList.contains('app-locked');
       if (!granted) {
+        try { localStorage.removeItem('sinator_access_revoked'); } catch (e) {}   // nové schválení adminem
         // První schválení: heslo defaultně vypnuté ("Nikdy nevyžadovat heslo")
         try {
           localStorage.setItem(ACCESS_GRANTED_KEY, '1');
@@ -56084,7 +56096,9 @@ function attachAdminUsersListener() {
         if (!window._isAdminLevel2()) return;
         const key = delBtn.getAttribute('data-key');
         const nick = delBtn.getAttribute('data-nick');
-        if (!confirm(`Opravdu smazat uživatele "${nick}"? Při dalším spuštění appky (nebo hned, pokud ji má otevřenou) si bude muset znovu zadat jméno.`)) return;
+        if (!confirm(`Opravdu smazat uživatele "${nick}"? Appka se mu zamkne (hned, pokud ji má otevřenou) a dovnitř se dostane až po nové žádosti, kterou ty schválíš.`)) return;
+        remove(ref(rtdb, 'presence/_req_' + key)).catch(() => {});   // i schválená žádost, jinak by se uživatel vrátil sám
+        set(ref(rtdb, 'presence/_cmd_' + key), { revokeAccess: true, ts: Date.now() }).catch(() => {});
         remove(ref(rtdb, 'presence/' + key)).catch(err => alert('❌ Smazání se nezdařilo: ' + (err && err.message || err)));
         return;
       }
@@ -56111,7 +56125,7 @@ function attachAdminUsersListener() {
         if (!window._isAdminLevel2()) return;
         const key = noAccessBtn.getAttribute('data-key');
         const nick = noAccessBtn.getAttribute('data-nick');
-        if (!confirm(`Odebrat uživateli "${nick}" přístup do appky? Appka se mu hned zamkne a smaže se jeho jméno. (Pokud přístup získal schválením žádosti, bez nové žádosti se už nedostane dovnitř.)`)) return;
+        if (!confirm(`Odebrat uživateli "${nick}" přístup do appky? Appka se mu hned zamkne, smaže se jeho jméno a dovnitř se dostane až po nové žádosti, kterou ty schválíš. (Pokud přístup získal schválením žádosti, bez nové žádosti se už nedostane dovnitř.)`)) return;
         set(ref(rtdb, 'presence/_cmd_' + key), { revokeAccess: true, ts: Date.now() })
           .catch(err => alert('❌ Odebrání přístupu se nezdařilo: ' + (err && err.message || err)));
         const rRef = ref(rtdb, 'presence/_req_' + key);
