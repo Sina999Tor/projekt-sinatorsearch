@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17f">
+<meta name="sinator-version" content="2026-12-17g">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -111,6 +111,25 @@ body.app-locked #sinWizardBox{display:none!important}
 #sinWizardBox .wz-b.on{border-color:#ffd700;color:#ffd700;font-weight:700}
 #sinWizardBox .wz-n{display:flex;gap:8px}#sinWizardBox .wz-n .wz-b{margin:8px 0 0}
 </style>
+<script id="sinIptv">
+/* IPTV živé vysílání: ve výchozím stavu skryté, zapíná ho admin u konkrétního uživatele (Admin level 2 ho má vždy). */
+(function () {
+  function g(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  window._iptvAllowed = function () { return (g('sinator_admin_mode') === '1' && g('sinator_admin_level') === '2') || g('sinator_iptv_allowed') === '1'; };
+  window._iptvApply = function () {
+    var ok = window._iptvAllowed();
+    document.querySelectorAll('[data-iptv-gate]').forEach(function (b) { b.style.display = ok ? '' : 'none'; });
+  };
+  window._iptvSet = function (on) {
+    try { if (on) localStorage.setItem('sinator_iptv_allowed', '1'); else localStorage.removeItem('sinator_iptv_allowed'); } catch (e) {}
+    window._iptvApply();
+    if (!on && !window._iptvAllowed()) { try { var m = document.getElementById('tvModal'); if (m && m.classList.contains('open') && window.closeTvModal) window.closeTvModal(); } catch (e) {} }
+  };
+  document.addEventListener('DOMContentLoaded', window._iptvApply);
+  window.addEventListener('load', window._iptvApply);
+  setInterval(window._iptvApply, 2500);
+})();
+</script>
 <script id="sinI18n">
 (function () {
   var LANG = 'cs';
@@ -355,7 +374,7 @@ body.app-locked #sinWizardBox{display:none!important}
         var PASS = {};
         (['sinator_tmdb_api_key', FLAG, IPH, 'sinator_tv_mode',
          'sinator_access_granted', 'sinator_access_nick', 'sinator_device_id', 'sinator_user_nick', 'sinator_d_nick',
-         'sinator_app_unlocked', 'sinator_pwd_never_required', 'sinator_pwd_always_required', 'sinator_access_revoked']).forEach(function (k) { PASS[k] = 1; });
+         'sinator_app_unlocked', 'sinator_pwd_never_required', 'sinator_pwd_always_required', 'sinator_access_revoked', 'sinator_iptv_allowed']).forEach(function (k) { PASS[k] = 1; });
         var sand = { local: {}, session: {} }, P = Storage.prototype;
         var g = P.getItem, st = P.setItem, rm = P.removeItem, cl = P.clear;
         function which(o) { try { return o === window.localStorage ? 'local' : 'session'; } catch (e) { return 'session'; } }
@@ -8400,6 +8419,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17g', date: '17. 12. 2026', items: [
+            { text: '📺 IPTV živé vysílání je ve výchozím stavu skryté. Zpřístupní ho správce ve správě uživatelů (ⓘ → 📺 IPTV).' }
+        ] },
         { version: '2026-12-17f', date: '17. 12. 2026', items: [
             { text: 'Admin level 2 se dostane do appky heslem správce i na odebraném zařízení, bez schvalování, a odebrání ani smazání ho nezamkne', admin: true }
         ] },
@@ -23856,7 +23878,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 // i na content:// kde localStorage nemusí být dostupné)
                 // Přezdívka a identita zařízení se nikdy nepřepisují: pokud už zařízení svou přezdívku má, import ji nechá být
                 const _hasOwnNick = !!(_store.getItem('sinator_user_nick') || _store.getItem('sinator_d_nick'));
-                const _IDENT = /^sinator_(user_nick|d_nick|nick_locked|nick_rename|access_nick|access_granted|access_revoked|device_id)$/;
+                const _IDENT = /^sinator_(user_nick|d_nick|nick_locked|nick_rename|access_nick|access_granted|access_revoked|iptv_allowed|device_id)$/;
                 if(d.raw && typeof d.raw === 'object') {
                     Object.entries(d.raw).forEach(([k, v]) => {
                         if(_hasOwnNick && _IDENT.test(k)) return;
@@ -23982,7 +24004,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
     }
     // Balíček pro přenos = stejná struktura jako „Plná záloha“, ale bez cache a bez nastavení TV režimu / profilů daného zařízení
     // Identita zařízení se při párování NIKDY nepřenáší: každé zařízení si drží vlastní název, ID, přístup a admin režim
-    const _PAIR_SKIP = /^(sinator_(user_nick|d_nick|nick_locked|nick_rename|access_granted|access_revoked|access_nick|app_unlocked|auth_token|device_id|pair_link|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
+    const _PAIR_SKIP = /^(sinator_(user_nick|d_nick|nick_locked|nick_rename|access_granted|access_revoked|iptv_allowed|access_nick|app_unlocked|auth_token|device_id|pair_link|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
     function _pairSanitize(d) {
         if (d && d.raw && typeof d.raw === 'object') Object.keys(d.raw).forEach(k => { if (_PAIR_SKIP.test(k)) delete d.raw[k]; });
         if (d && d.settings) d.settings.nick = '';
@@ -28247,7 +28269,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             <span style="font-size:1.6rem;">🌐</span>
             <div><div style="color:#22c55e;font-weight:700;">Živá TV — Oficiální weby</div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Prima, Nova, ČT, JOJ, Seznam TV, Óčko, Slagr a další</div></div>
         </button>
-        <button onclick="pushModalAndOpen('tvRadioModal', _openTvRadioModalDirect, openTvModal)" class="menu-row-btn" onmouseover="this.style.borderColor='rgba(255,255,255,0.25)'" onmouseout="this.style.borderColor='var(--border)'">
+        <button data-iptv-gate="1" style="display:none" onclick="pushModalAndOpen('tvRadioModal', _openTvRadioModalDirect, openTvModal)" class="menu-row-btn" onmouseover="this.style.borderColor='rgba(255,255,255,0.25)'" onmouseout="this.style.borderColor='var(--border)'">
             <span style="font-size:1.6rem;">📺</span>
             <div><div style="color:#00b4d8;font-weight:700;">IPTV — živé vysílání</div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">CZ, SK, DE, FR, IT, UK, US, India a stovky dalších kanálů</div></div>
         </button>
@@ -29371,6 +29393,7 @@ function tvNaturalGroupId(ch) {
 let tvState = window.tvState = { channels: [], activeGroup: 'cz', currentChannel: null, hls: null, clockInterval: null, epgData: {}, epgLoaded: false };
 
 function openTvModal() {
+    if (!window._iptvAllowed()) { try { _favToast('📺 IPTV živé vysílání ti zatím nezapnul správce.'); } catch (e) {} return; }
     const tvM = document.getElementById('tvModal');
     tvM.style.display = '';  // reset případného display:none
     tvM.classList.add('open');
@@ -55486,6 +55509,11 @@ function _startUserPresenceHeartbeat(nick) {
     // samostatná větev "adminCommands" v pravidlech není, proto tam zápis
     // dřív padal na PERMISSION_DENIED.
     if (_ownCommandsUnsub) { _ownCommandsUnsub(); _ownCommandsUnsub = null; }
+    if (window.__sinIptvUnsub) { try { window.__sinIptvUnsub(); } catch (e) {} window.__sinIptvUnsub = null; }
+    window.__sinIptvUnsub = onValue(ref(rtdb, 'presence/_iptv_' + key), (s) => {
+      const v = s.exists() ? s.val() : null;
+      if (typeof window._iptvSet === 'function') window._iptvSet(!!(v && v.on));
+    });
     const cmdRef = ref(rtdb, 'presence/_cmd_' + key);
     _ownCommandsUnsub = onValue(cmdRef, (snap) => {
       if (!snap.exists()) return;
@@ -56120,6 +56148,7 @@ function attachAdminUsersListener() {
         const key = delBtn.getAttribute('data-key');
         const nick = delBtn.getAttribute('data-nick');
         if (!confirm(`Opravdu smazat uživatele "${nick}"? Appka se mu zamkne (hned, pokud ji má otevřenou) a dovnitř se dostane až po nové žádosti, kterou ty schválíš.`)) return;
+        remove(ref(rtdb, 'presence/_iptv_' + key)).catch(() => {});   // nový účet začíná bez IPTV
         remove(ref(rtdb, 'presence/_req_' + key)).catch(() => {});   // i schválená žádost, jinak by se uživatel vrátil sám
         set(ref(rtdb, 'presence/_cmd_' + key), { revokeAccess: true, ts: Date.now() }).catch(() => {});
         remove(ref(rtdb, 'presence/' + key)).catch(err => alert('❌ Smazání se nezdařilo: ' + (err && err.message || err)));
@@ -56141,6 +56170,14 @@ function attachAdminUsersListener() {
         if (!confirm(`Resetovat appku uživatele "${nick}" na dálku? Zamkne se heslem (i kdyby ho měl vypnuté) a bude si muset znovu zadat jméno. Admin práva zůstanou beze změny.`)) return;
         set(ref(rtdb, 'presence/_cmd_' + key), { resetApp: true, ts: Date.now() })
           .catch(err => alert('❌ Reset se nezdařil: ' + (err && err.message || err)));
+        return;
+      }
+      const iptvBtn = e.target.closest('.admin-iptv-user-btn');
+      if (iptvBtn) {
+        if (!window._isAdminLevel2()) return;
+        const key = iptvBtn.getAttribute('data-key'), on = iptvBtn.getAttribute('data-on') === '1';
+        (on ? remove(ref(rtdb, 'presence/_iptv_' + key)) : set(ref(rtdb, 'presence/_iptv_' + key), { on: 1, ts: Date.now() }))
+          .catch(err => alert('❌ Změna se nezdařila: ' + (err && err.message || err)));
         return;
       }
       const noAccessBtn = e.target.closest('.admin-noaccess-user-btn');
@@ -56233,6 +56270,7 @@ function attachAdminUsersListener() {
         if (isLvl2 && !isSelf) {
           if (u.adminLevel === 0) btns.push(chip('admin-grant-user-btn', u.key, u.nick, 'Udělit Admin level 1 na dálku', '🛡️➕ Admin', '#4fc3f7'));
           if (u.adminLevel === 1) btns.push(chip('admin-revoke-user-btn', u.key, u.nick, 'Odebrat Admin level 1', '🛡️➖ Admin', '#ff9f43'));
+          { const ion = !!(all['_iptv_' + u.key] && all['_iptv_' + u.key].on); btns.push(chip('admin-iptv-user-btn', u.key, u.nick, ion ? 'IPTV živé vysílání je zapnuté, klepnutím vypneš' : 'IPTV živé vysílání je vypnuté, klepnutím zapneš', ion ? '📺 IPTV: zapnuto ✅' : '📺 IPTV: vypnuto', ion ? '#22c55e' : '#999')).replace('<button ', '<button data-on="' + (ion ? 1 : 0) + '" '); }
           btns.push(chip('admin-reset-user-btn', u.key, u.nick, 'Resetovat appku na dálku (heslo + jméno znovu, admin práva beze změny)', '🔄 Reset', '#ffaa00'));
           btns.push(chip('admin-noaccess-user-btn', u.key, u.nick, 'Odebrat přístup do appky (zamknout + smazat jméno)', '⛔ Odebrat přístup', '#ff6b6b'));
           if (!u.pendingFirst) btns.push(chip('admin-del-user-btn', u.key, u.nick, 'Smazat uživatele (bude si muset znovu zadat jméno)', '🗑️ Smazat', '#ff6b6b'));
