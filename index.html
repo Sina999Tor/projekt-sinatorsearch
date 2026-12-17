@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-16f">
+<meta name="sinator-version" content="2026-12-17a">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -13,7 +13,98 @@ window._sinByeDoc=function(){try{document.open();document.write('<!DOCTYPE html>
 window._sinByeClose=function(){try{window.close();}catch(e){}setTimeout(function(){try{window.close();}catch(e){}},200);setTimeout(function(){try{window.close();}catch(e){}},700);};   // jen zavření okna — žádné další navigace (history.back / about:blank), které na telefonu vyvolávaly výběr „Otevřít v aplikaci“
 try{if(/[?&]sinexit=1/.test(location.search)){document.documentElement.style.background='#000';try{window.stop();}catch(e){}setTimeout(window._sinByeInner,30);var _w=5000,_m=/[?&]t=(\d+)/.exec(location.search);if(_m){_w=5000-(Date.now()-(+_m[1]));if(!(_w>400))_w=400;if(_w>5000)_w=5000;}setTimeout(window._sinByeClose,0);}}catch(e){}
 })();</script>
-    <script id="sinI18n">
+    <script id="sinWizard">
+/* Průvodce prvním nastavením. Musí běžet před ostatními skripty, aby poznal nového uživatele. */
+(function () {
+  var F = 'sinator_wizard', ST = 'sinator_wizard_step', LS;
+  try { LS = window.localStorage; LS.length; } catch (e) { return; }
+  function g(k) { try { return LS.getItem(k) || ''; } catch (e) { return ''; } }
+  function s(k, v) { try { LS.setItem(k, v); } catch (e) {} }
+  if (!g(F)) {
+    var used = ['tmdb_api_key','user_nick','access_granted','favs','watched','theme','gemini_api_key','groq_api_key','openrouter_key','trakt','simkl','histra_token']
+      .some(function (k) { return g('sinator_' + k); });
+    s(F, used ? 'done' : 'pending');
+  }
+  var box, i = 0;
+  function has(k) { return !!g('sinator_' + k); }
+  function ok(k) { return has(k) ? '<p class="wz-ok">✅ Už máš nastaveno – můžeš pokračovat.</p>' : ''; }
+  function link(u, t) { return '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>'; }
+  function btn(a, t, on) { return '<button type="button" class="wz-b' + (on ? ' on' : '') + '" data-a="' + a + '">' + t + '</button>'; }
+  function key(id, fn, k, ph) {
+    return ok(k) + '<input type="password" id="wz_' + id + '" autocomplete="off" placeholder="' + (has(k) ? 'Nový klíč (nepovinné)' : ph) + '">' + btn('save:' + id + ':' + fn + ':' + k, '💾 Uložit');
+  }
+  var STEPS = [
+    ['👋 Vítej v Sinatoru', function () { return '<p>Krok za krokem nastavíme appku. Povinný je jen TMDB klíč, všechno ostatní můžeš přeskočit a doplnit později v Nastavení.</p><p>Máš už Sinator na jiném zařízení? Data i klíče můžeš přenést párováním: tady zobraz kód a na druhém zařízení ho zadej v Nastavení → Spárovat.</p>' + btn('pair', '📲 Přijmout data z jiného zařízení') + btn('off', '🛠️ Vypnout průvodce, nastavím si sám'); }],
+    ['🌍 Jazyk', function () { var l = window.sinLang ? window.sinLang() : 'cs'; return '<p>Jazyk appky a názvů filmů. Po změně se appka znovu načte a průvodce bude pokračovat.</p>' + btn('lang:cs', '🇨🇿 Čeština', l === 'cs') + btn('lang:sk', '🇸🇰 Slovenčina', l === 'sk'); }],
+    ['🎨 Vzhled', function () { var p = window.sinPreset ? window.sinPreset.get() : '', t = g('sinator_theme') || 'dark'; return '<p>Vyber vzhled, hned se projeví. Barvy a další detaily najdeš v Nastavení → Vzhled.</p>' + btn('theme:dark', '🌙 Tmavý', !p && t === 'dark') + btn('theme:light', '☀️ Světlý', !p && t === 'light') + btn('look:xmas-dark', '🎄 Vánoční tmavý', p === 'xmas-dark') + btn('look:xmas-light', '❄️ Vánoční světlý', p === 'xmas-light'); }],
+    ['🎬 TMDB klíč (povinný)', function () { return '<p>Bez něj se nenačtou filmy, seriály ani plakáty. Je zdarma: zaregistruj se na ' + link('https://www.themoviedb.org/settings/api', 'themoviedb.org') + ', otevři Nastavení → API, vytvoř klíč a vlož ho sem.</p>' + (window._tmdbFromInvite ? '<p class="wz-ok">🎁 Klíč jsi dostal v pozvánce, nic řešit nemusíš.</p>' : '') + key('tmdbApiKeyInput', 'saveApiKey', 'tmdb_api_key', 'TMDB API klíč'); }],
+    ['🤖 AI vyhledávání', function () { return '<p>Díky AI můžeš hledat běžnou větou a povídat si s asistentem. Stačí jeden klíč, další slouží jako záloha.</p><b>Gemini</b> – ' + link('https://aistudio.google.com/apikey', 'získat klíč') + key('geminiApiKeyInput', 'saveGeminiApiKey', 'gemini_api_key', 'Gemini klíč') + '<b>Groq</b> – ' + link('https://console.groq.com/keys', 'získat klíč') + key('groqApiKeyInput', 'saveGroqApiKey', 'groq_api_key', 'Groq klíč') + '<b>OpenRouter</b> – ' + link('https://openrouter.ai/keys', 'získat klíč') + key('openRouterKeyInput', 'saveOpenRouterKey', 'openrouter_key', 'OpenRouter klíč'); }],
+    ['⭐ Hodnocení (OMDb)', function () { return '<p>Nepovinné. Přidá další hodnocení a hledání přes OMDb. Klíč zdarma přijde e-mailem: ' + link('https://www.omdbapi.com/apikey.aspx', 'omdbapi.com') + ' (nezapomeň ho v e-mailu aktivovat).</p>' + key('omdbApiKeyInput', 'saveOmdbApiKey', 'omdb_api_key', 'OMDb klíč'); }],
+    ['🔗 Propojení služeb', function () { return '<p>Nepovinné. Přenese watchlist, historii a hodnocení. Klepni na službu, připoj ji a tlačítkem dole se vrať do průvodce.</p>' + [['trakt','Trakt','trakt'],['simkl','Simkl','simkl'],['histra','Histra','histra_token']].map(function (x) { return btn('conn:' + x[0], (has(x[2]) ? '✅ ' : '') + x[1]); }).join(''); }],
+    ['🎉 Hotovo', function () { var r = [['Vzhled a jazyk', 1], ['TMDB', has('tmdb_api_key')], ['AI', has('gemini_api_key') || has('groq_api_key') || has('openrouter_key')], ['OMDb', has('omdb_api_key')], ['Trakt', has('trakt')], ['Simkl', has('simkl')], ['Histra', has('histra_token')]]; return '<p>' + r.map(function (x) { return (x[1] ? '✅ ' : '➖ ') + x[0]; }).join('<br>') + '</p><p>Vše je uložené přímo v Nastavení. Tam najdeš i Nápovědu a tlačítko pro opětovné spuštění průvodce.</p>'; }]
+  ];
+  function draw() {
+    var last = i === STEPS.length - 1;
+    s(ST, i);
+    box.innerHTML = '<div class="wz-c"><small>Krok ' + (i + 1) + ' z ' + STEPS.length + '</small><h2>' + STEPS[i][0] + '</h2>' + STEPS[i][1]() +
+      '<div class="wz-n">' + (i ? btn('back', '← Zpět') : btn('later', 'Později')) + btn('next', last ? 'Dokončit' : 'Pokračovat →', true) + '</div></div>';
+  }
+  function close(state) { if (state) { s(F, state); try { LS.removeItem(ST); } catch (e) {} } if (box) box.remove(); box = null; }
+  function hide(label) {
+    box.style.display = 'none';
+    var b = document.createElement('button'); b.textContent = label || '← Zpět do průvodce';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483000;padding:12px 20px;border-radius:24px;border:0;background:#ffd700;color:#111;font-weight:700';
+    b.onclick = function () { b.remove(); if (window.closeSettingsModal) window.closeSettingsModal(); if (box) { box.style.display = 'flex'; draw(); } };
+    document.body.appendChild(b);
+  }
+  function call(n, a) { if (typeof window[n] === 'function') return window[n](a); }
+  function click(e) {
+    var t = e.target.closest('[data-a]'); if (!t) return;
+    var a = t.getAttribute('data-a').split(':'), c = a[0];
+    if (c === 'next') { if (i === STEPS.length - 1) return close('done'); i++; }
+    else if (c === 'back') i--;
+    else if (c === 'later') return close();
+    else if (c === 'off') return close('off');
+    else if (c === 'lang') { s(ST, i); if (a[1] !== window.sinLang()) return window.sinSetLang(a[1]); }
+    else if (c === 'theme') { if (window.sinPreset) window.sinPreset.clear(); if ((g('sinator_theme') || 'dark') !== a[1]) call('toggleAppTheme'); }
+    else if (c === 'look') { if (window.sinPreset) window.sinPreset.set(a[1]); }
+    else if (c === 'save') {
+      var v = box.querySelector('#wz_' + a[1]).value.trim(), real = document.getElementById(a[1]);
+      if (!v || !real) return;
+      real.value = v; call(a[2]); // stejná funkce jako v Nastavení (ověření i zápis)
+    }
+    else if (c === 'pair') { call('swOpen', 'profile'); call('pairShowCode'); hide(); return; }
+    else if (c === 'conn') { call('openSettingsModal'); call('swOpen', 'tmdb'); call('switchKeysSubTab', 'connect'); call('switchConnectService', a[1]); hide(); return; }
+    draw();
+  }
+  function open(from) {
+    close();
+    i = from != null ? from : Math.min(+g(ST) || 0, STEPS.length - 1);
+    box = document.createElement('div'); box.id = 'sinWizardBox'; box.onclick = click;
+    document.body.appendChild(box); draw();
+  }
+  window.sinWizardOpen = function () { call('closeSettingsModal'); open(0); };
+  window.addEventListener('load', function () {
+    if (g(F) !== 'pending') return;
+    // počkej, až zmizí okno s přezdívkou / žádostí o přístup
+    var t = setInterval(function () {
+      var busy = ['nickSetupOverlay', 'accessReqOverlay'].some(function (id) { var el = document.getElementById(id); return el && getComputedStyle(el).display !== 'none'; });
+      if (!busy) { clearInterval(t); if (g(F) === 'pending' && !box) open(); }
+    }, 1500);
+  });
+})();
+</script>
+<style>
+#sinWizardBox{position:fixed;inset:0;z-index:999000;display:flex;overflow:auto;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));background:rgba(6,6,10,.95)}
+#sinWizardBox .wz-c{margin:auto;width:100%;max-width:420px;background:#141414;color:#ddd;border:1px solid rgba(255,215,0,.3);border-radius:18px;padding:20px;font-size:.88rem;line-height:1.55}
+#sinWizardBox h2{color:#ffd700;font-size:1.25rem;margin:4px 0 10px}
+#sinWizardBox p{margin:0 0 10px}#sinWizardBox a{color:#38bdf8}#sinWizardBox .wz-ok{color:#7be0a0}
+#sinWizardBox input{width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border-radius:10px;border:1px solid #444;background:#0c0c0c;color:#fff}
+#sinWizardBox .wz-b{display:block;width:100%;margin:6px 0 10px;padding:10px;border-radius:10px;border:1px solid #444;background:#222;color:#eee;cursor:pointer}
+#sinWizardBox .wz-b.on{border-color:#ffd700;color:#ffd700;font-weight:700}
+#sinWizardBox .wz-n{display:flex;gap:8px}#sinWizardBox .wz-n .wz-b{margin:8px 0 0}
+</style>
+<script id="sinI18n">
 (function () {
   var LANG = 'cs';
   try { LANG = localStorage.getItem('sinator_lang') === 'sk' ? 'sk' : 'cs'; } catch (e) {}
@@ -2475,6 +2566,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                 <button class="settings-btn-small" onclick="openTvHelp()">📖 Otevřít v Nápovědě</button>
             </div>
             <template id="tvHelpPairTpl">
+            <button class="settings-btn-small" onclick="sinWizardOpen()" style="width:100%;margin:0 0 12px;">🧭 Spustit průvodce nastavením</button>
             <div class="settings-section pairBlock" style="background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:14px 16px;">
                 <span class="settings-label" style="color:#38bdf8;">📲 Spárovat TV ⇄ mobil</span>
                 <div style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;line-height:1.5;">Přenese nastavení, oblíbené, historii i přihlášení ke službám mezi mobilem a TV. <b>Název zařízení, jeho ID, přístup a admin režim se nepřenáší</b> – každé zařízení si ponechá své. Zařízení, které data <b>přijímá</b>, zobrazí 8místný kód. Druhé zařízení kód zadá a data odešle.</div>
@@ -8301,6 +8393,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17a', date: '17. 12. 2026', items: [
+            { text: '🧭 Průvodce prvním nastavením: jazyk, vzhled, klíče, propojení a přenos z jiného zařízení. Kdo už má nastaveno, toho neruší; znovu ho spustíš v Nastavení.' }
+        ] },
         { version: '2026-12-16f', date: '16. 12. 2026', items: [
             { text: '📻 Rádio: nabídky Česko / Žánry / Web se rozbalí přes celou plochu pod výběrem — stanice pod nimi už nejsou vidět a seznam má víc místa' }
         ] },
