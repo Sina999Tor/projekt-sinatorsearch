@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17p">
+<meta name="sinator-version" content="2026-12-17r">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8419,6 +8419,12 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17r', date: '18. 12. 2026', items: [
+            { text: '📺 Program: přidán doplňkový zdroj EPG open-epg.com (česká Nova a další), duplicitní pořady se slučují' }
+        ] },
+        { version: '2026-12-17q', date: '18. 12. 2026', items: [
+            { text: '📺 Program: zahraniční (chorvatský) program pod českým EPG klíčem (NovaTV.cz) se u CZ| NOVA odmítne' }
+        ] },
         { version: '2026-12-17p', date: '18. 12. 2026', items: [
             { text: '📺 Program: CZ| NOVA už nebere program stejnojmenné zahraniční Novy (chybí-li český, zobrazí se bez programu)' }
         ] },
@@ -32293,6 +32299,21 @@ function _tvEpgCountry(ch) {
     return id ? id[1].toLowerCase() : '';
 }
 const _tvEpgCzSkIdx = new WeakMap();
+// Zdrojové XML občas pod .cz klíčem drží zahraniční program (např. NovaTV.cz = chorvatská Nova TV).
+// Chorvatské/srbské tituly poznáme podle znaků ć/đ a typických slov, které česky nejsou.
+const _tvEpgForeignCache = new WeakMap();
+function _tvEpgLooksForeign(progs) {
+    if (!progs || !progs.length) return false;
+    let r = _tvEpgForeignCache.get(progs);
+    if (r !== undefined) return r;
+    let hits = 0;
+    const re = /[ćđ]|\b(dnevnik|savjetnik|vjen[cč]anje|susjedi|prijatelji|zauvijek|sjedi|ljubav|obitelj)\b/i;
+    for (let i = 0; i < progs.length && i < 80; i++) { if (re.test((progs[i] && progs[i].title) || '')) hits++; }
+    r = hits >= 2;
+    _tvEpgForeignCache.set(progs, r);
+    return r;
+}
+window._tvEpgLooksForeign = _tvEpgLooksForeign;
 // České/slovenské kanály berou program přednostně z EPG kanálů s koncovkou .cz/.sk,
 // aby se nepřipletl stejnojmenný zahraniční kanál (např. chorvatská Nova TV).
 function _tvEpgCzSk(epg, ch) {
@@ -32313,6 +32334,7 @@ function _tvEpgCzSk(epg, ch) {
         // nejdřív podle názvu ("CZ| NOVA HD" → nova), až potom podle tvg-id
         const hit = idx[_tvEpgNormalizeName(ch.name || '')] || idx[_tvEpgNormalizeName(ch.id || '')];
         _tvEpgCzSk.lastKey = hit ? hit.k : '';
+        if (hit && _tvEpgLooksForeign(hit.p)) { _tvEpgCzSk.lastKey = ''; return null; }
         return hit && hit.p && hit.p.length ? hit.p : null;
     } catch (e) { return null; }
 }
@@ -49124,6 +49146,7 @@ function parseXmltvEpg(xml, returnOnly) {
     }
     const progRe = /<programme\s+([^>]+)>([\s\S]*?)<\/programme>/g;
     const buckets = {};
+    const seenP = {};
     let m;
     while((m = progRe.exec(xml)) !== null) {
         const attrs = m[1]; const body = m[2];
@@ -49134,7 +49157,10 @@ function parseXmltvEpg(xml, returnOnly) {
         if(!start || !end) continue;
         const title = (/<title[^>]*>([^<]+)<\/title>/.exec(body)||[])[1]||'';
         const desc  = (/<desc[^>]*>([^<]+)<\/desc>/.exec(body)||[])[1]||'';
-        if(!buckets[chan]) buckets[chan] = [];
+        if(!buckets[chan]) { buckets[chan] = []; seenP[chan] = new Set(); }
+        const _sk = +start + '|' + title;
+        if(seenP[chan].has(_sk)) continue;
+        seenP[chan].add(_sk);
         buckets[chan].push({ title: decodeXmlEntities(title).trim(), start, end, desc: decodeXmlEntities(desc).trim() });
     }
     for(const chan in buckets) buckets[chan].sort((a,b) => a.start - b.start);
@@ -49296,7 +49322,27 @@ async function loadLocalXmlEpg(force) {
             }
             return stale || '';
         };
-        const parts = await Promise.all(groups.map(loadGroup));
+        // Doplňkový zdroj: open-epg.com (má i českou Novu). Přímo, při CORS chybě přes proxy.
+        const loadOpenEpg = async () => {
+            const target = 'https://www.open-epg.com/files/czech.xml';
+            const tries = [target, 'https://corsproxy.io/?url=' + encodeURIComponent(target), 'https://api.allorigins.win/raw?url=' + encodeURIComponent(target)];
+            for (const u of tries) {
+                const short = 'open-epg czech.xml' + (u === target ? '' : ' (proxy)');
+                try {
+                    const res = await fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(90000) });
+                    if (!res.ok) { diag.push(short + ' → HTTP ' + res.status); continue; }
+                    const text = await res.text();
+                    if (text.length < 1000 || text.indexOf('<programme') < 0) { diag.push(short + ' → prázdné/neplatné'); continue; }
+                    const nProg = (text.match(/<programme[\s>]/g) || []).length;
+                    diag.push(short + ' → ' + Math.round(text.length / 1024) + ' kB, ' + nProg + ' pořadů ✓');
+                    return text;
+                } catch (e) {
+                    diag.push(short + ' → chyba: ' + (e && e.name === 'TimeoutError' ? 'timeout' : (e && e.message) || e));
+                }
+            }
+            return '';
+        };
+        const parts = await Promise.all(groups.map(loadGroup).concat([loadOpenEpg()]));
         const combinedXml = parts.filter(Boolean).join('\n');
         tvState._epgXmlDiag = diag;
         tvState.xmlEpgLoaded = combinedXml.length > 100;   // při neúspěchu se příště zkusí znovu
