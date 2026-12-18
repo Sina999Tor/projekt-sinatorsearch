@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17m">
+<meta name="sinator-version" content="2026-12-17n">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8419,6 +8419,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17n', date: '18. 12. 2026', items: [
+            { text: '📺 Program: české a slovenské kanály (např. CZ| NOVA) berou program z českého/slovenského EPG, už se nepřipletou stejnojmenné zahraniční (chorvatská Nova TV)' }
+        ] },
         { version: '2026-12-17m', date: '17. 12. 2026', items: [
             { text: '🔎 Online rádia → ➕: hledání podle části názvu, žánru i země, všechny výsledky po stránkách (10 na stránku)' }
         ] },
@@ -31431,7 +31434,7 @@ function _hockeyCollect() {
     chans.forEach(ch => {
         if (!ch || !ch.name) return;
         const cn = _epgNorm(ch.name); if (!cn) return;
-        let progs = epg[ch.id] || epg[ch.name] || epg[nk(ch.id)] || epg[nk(ch.name)] || nb[nk(ch.id)] || nb[nk(ch.name)];
+        let progs = _tvEpgCzSk(epg, ch) || epg[ch.id] || epg[ch.name] || epg[nk(ch.id)] || epg[nk(ch.name)] || nb[nk(ch.id)] || nb[nk(ch.name)];
         if (!progs || !progs.length) return;
         progs.forEach(p => {
             const st = +p.start, en = +p.end;
@@ -32276,11 +32279,41 @@ function _tvEpgNormalizeName(s) {
         .replace(/[^a-z0-9]/g, '');
 }
 window._tvEpgNormalizeName = _tvEpgNormalizeName;
+// Země kanálu: z předpony názvu ("CZ| NOVA") nebo z koncovky tvg-id ("Nova.cz").
+function _tvEpgCountry(ch) {
+    const nm = /^\s*([a-z]{2,4})\s*\|/i.exec(String((ch && ch.name) || ''));
+    if (nm) return nm[1].toLowerCase();
+    const id = /\.([a-z]{2})(?:@.*)?$/i.exec(String((ch && ch.id) || ''));
+    return id ? id[1].toLowerCase() : '';
+}
+const _tvEpgCzSkIdx = new WeakMap();
+// České/slovenské kanály berou program přednostně z EPG kanálů s koncovkou .cz/.sk,
+// aby se nepřipletl stejnojmenný zahraniční kanál (např. chorvatská Nova TV).
+function _tvEpgCzSk(epg, ch) {
+    try {
+        if (!epg || !ch) return null;
+        const cc = _tvEpgCountry(ch);
+        if (cc !== 'cz' && cc !== 'sk') return null;
+        let idx = _tvEpgCzSkIdx.get(epg);
+        if (!idx) {
+            idx = {};
+            for (const k in epg) {
+                if (!/\.(cz|sk)\d*$/i.test(k)) continue;
+                const key = _tvEpgNormalizeName(k);
+                if (key && !idx[key]) idx[key] = epg[k];
+            }
+            _tvEpgCzSkIdx.set(epg, idx);
+        }
+        const hit = idx[_tvEpgNormalizeName(ch.id || '')] || idx[_tvEpgNormalizeName(ch.name || '')];
+        return hit && hit.length ? hit : null;
+    } catch (e) { return null; }
+}
+window._tvEpgCzSk = _tvEpgCzSk;
 
 function tvFindNowProgramTitle(ch) {
     const epgData = tvState && tvState.epgData;
     if (!epgData || !ch) return '';
-    let progs = epgData[ch.id] || epgData[ch.name];
+    let progs = _tvEpgCzSk(epgData, ch) || epgData[ch.id] || epgData[ch.name];
     if (!progs) {
         const buckets = tvState._epgNormBuckets;
         if (buckets) {
@@ -48659,7 +48692,7 @@ async function buildEpgView() {
         if(seenChannels.has(key)) continue;
         seenChannels.add(key);
 
-        let progs = epg[ch.id] || epg[ch.name] || epg[normKey(ch.id||'')] || epg[normKey(ch.name||'')];
+        let progs = _tvEpgCzSk(epg, ch) || epg[ch.id] || epg[ch.name] || epg[normKey(ch.id||'')] || epg[normKey(ch.name||'')];
         if(!progs) {
             const idNoCz = (ch.id||'').replace(/\.cz$/i,'');
             const nameNoCz = (ch.name||'').replace(/\.cz$/i,'');
@@ -49147,7 +49180,8 @@ function parseXmltvEpg(xml, returnOnly) {
         .replace(/[^a-z0-9]/g, '');              // keep only alphanumeric
 
     const normalizedBuckets = {};
-    for(const [chan, progs] of Object.entries(buckets)) {
+    const _bEntries = Object.entries(buckets).sort((a, b) => (/\.(cz|sk)\d*$/i.test(b[0]) ? 1 : 0) - (/\.(cz|sk)\d*$/i.test(a[0]) ? 1 : 0));
+    for(const [chan, progs] of _bEntries) {
         const key = normalize(chan);
         if(!normalizedBuckets[key]) normalizedBuckets[key] = progs;
     }
