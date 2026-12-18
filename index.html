@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17o">
+<meta name="sinator-version" content="2026-12-17p">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8419,6 +8419,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17p', date: '18. 12. 2026', items: [
+            { text: '📺 Program: CZ| NOVA už nebere program stejnojmenné zahraniční Novy (chybí-li český, zobrazí se bez programu)' }
+        ] },
         { version: '2026-12-17o', date: '18. 12. 2026', items: [
             { text: '📺 Program: české kanály se párují nejdřív podle názvu; v hlavičce kanálu je drobně vidět, ze kterého EPG klíče program je' }
         ] },
@@ -31437,7 +31440,7 @@ function _hockeyCollect() {
     chans.forEach(ch => {
         if (!ch || !ch.name) return;
         const cn = _epgNorm(ch.name); if (!cn) return;
-        let progs = _tvEpgCzSk(epg, ch) || epg[ch.id] || epg[ch.name] || epg[nk(ch.id)] || epg[nk(ch.name)] || nb[nk(ch.id)] || nb[nk(ch.name)];
+        let progs = _tvEpgCzSk(epg, ch) || (_tvEpgBlock(ch) ? null : (epg[ch.id] || epg[ch.name] || epg[nk(ch.id)] || epg[nk(ch.name)] || nb[nk(ch.id)] || nb[nk(ch.name)]));
         if (!progs || !progs.length) return;
         progs.forEach(p => {
             const st = +p.start, en = +p.end;
@@ -32313,13 +32316,23 @@ function _tvEpgCzSk(epg, ch) {
         return hit && hit.p && hit.p.length ? hit.p : null;
     } catch (e) { return null; }
 }
+// Názvy, které existují ve více zemích (Nova = CZ i HR...): český/slovenský kanál s takovým názvem
+// smí brát program jen z EPG klíče s koncovkou .cz/.sk, nikdy z holého názvu.
+const _TV_EPG_AMBIG = { nova: 1, doma: 1, rtl: 1, pink: 1, sport1: 1, sport2: 1 };
+function _tvEpgBlock(ch) {
+    try {
+        const cc = _tvEpgCountry(ch);
+        return (cc === 'cz' || cc === 'sk') && !!_TV_EPG_AMBIG[_tvEpgNormalizeName((ch && ch.name) || '')];
+    } catch (e) { return false; }
+}
 window._tvEpgCzSk = _tvEpgCzSk;
+window._tvEpgBlock = _tvEpgBlock;
 
 function tvFindNowProgramTitle(ch) {
     const epgData = tvState && tvState.epgData;
     if (!epgData || !ch) return '';
-    let progs = _tvEpgCzSk(epgData, ch) || epgData[ch.id] || epgData[ch.name];
-    if (!progs) {
+    let progs = _tvEpgCzSk(epgData, ch) || (_tvEpgBlock(ch) ? null : (epgData[ch.id] || epgData[ch.name]));
+    if (!progs && !_tvEpgBlock(ch)) {
         const buckets = tvState._epgNormBuckets;
         if (buckets) {
             progs = buckets[_tvEpgNormalizeName(ch.id || '')] || buckets[_tvEpgNormalizeName(ch.name || '')];
@@ -48699,8 +48712,8 @@ async function buildEpgView() {
 
         _tvEpgCzSk.lastKey = '';
         let progs = _tvEpgCzSk(epg, ch), _ek = progs ? _tvEpgCzSk.lastKey : '';
-        if(!progs) { for(const _k of [ch.id, ch.name, normKey(ch.id||''), normKey(ch.name||'')]) { if(_k && epg[_k]) { progs = epg[_k]; _ek = _k; break; } } }
-        if(!progs) {
+        if(!progs && !_tvEpgBlock(ch)) { for(const _k of [ch.id, ch.name, normKey(ch.id||''), normKey(ch.name||'')]) { if(_k && epg[_k]) { progs = epg[_k]; _ek = _k; break; } } }
+        if(!progs && !_tvEpgBlock(ch)) {
             const idNoCz = (ch.id||'').replace(/\.cz$/i,'');
             const nameNoCz = (ch.name||'').replace(/\.cz$/i,'');
             progs = epg[idNoCz] || epg[nameNoCz] || epg[normKey(idNoCz)] || epg[normKey(nameNoCz)];
