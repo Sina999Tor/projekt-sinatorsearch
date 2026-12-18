@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17n">
+<meta name="sinator-version" content="2026-12-17o">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8419,6 +8419,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17o', date: '18. 12. 2026', items: [
+            { text: '📺 Program: české kanály se párují nejdřív podle názvu; v hlavičce kanálu je drobně vidět, ze kterého EPG klíče program je' }
+        ] },
         { version: '2026-12-17n', date: '18. 12. 2026', items: [
             { text: '📺 Program: české a slovenské kanály (např. CZ| NOVA) berou program z českého/slovenského EPG, už se nepřipletou stejnojmenné zahraniční (chorvatská Nova TV)' }
         ] },
@@ -32300,12 +32303,14 @@ function _tvEpgCzSk(epg, ch) {
             for (const k in epg) {
                 if (!/\.(cz|sk)\d*$/i.test(k)) continue;
                 const key = _tvEpgNormalizeName(k);
-                if (key && !idx[key]) idx[key] = epg[k];
+                if (key && !idx[key]) idx[key] = { p: epg[k], k: k };
             }
             _tvEpgCzSkIdx.set(epg, idx);
         }
-        const hit = idx[_tvEpgNormalizeName(ch.id || '')] || idx[_tvEpgNormalizeName(ch.name || '')];
-        return hit && hit.length ? hit : null;
+        // nejdřív podle názvu ("CZ| NOVA HD" → nova), až potom podle tvg-id
+        const hit = idx[_tvEpgNormalizeName(ch.name || '')] || idx[_tvEpgNormalizeName(ch.id || '')];
+        _tvEpgCzSk.lastKey = hit ? hit.k : '';
+        return hit && hit.p && hit.p.length ? hit.p : null;
     } catch (e) { return null; }
 }
 window._tvEpgCzSk = _tvEpgCzSk;
@@ -48692,7 +48697,9 @@ async function buildEpgView() {
         if(seenChannels.has(key)) continue;
         seenChannels.add(key);
 
-        let progs = _tvEpgCzSk(epg, ch) || epg[ch.id] || epg[ch.name] || epg[normKey(ch.id||'')] || epg[normKey(ch.name||'')];
+        _tvEpgCzSk.lastKey = '';
+        let progs = _tvEpgCzSk(epg, ch), _ek = progs ? _tvEpgCzSk.lastKey : '';
+        if(!progs) { for(const _k of [ch.id, ch.name, normKey(ch.id||''), normKey(ch.name||'')]) { if(_k && epg[_k]) { progs = epg[_k]; _ek = _k; break; } } }
         if(!progs) {
             const idNoCz = (ch.id||'').replace(/\.cz$/i,'');
             const nameNoCz = (ch.name||'').replace(/\.cz$/i,'');
@@ -48705,6 +48712,7 @@ async function buildEpgView() {
 
         channelItems[ch.name] = dayProgs.map(p => ({
             channel: ch.name,
+            epgKey: _ek,
             url: ch.url || '',
             time: fmt(p.start),
             endTime: fmt(p.end),
@@ -49043,7 +49051,7 @@ function renderTvProgram(items, now) {
             html += '<div style="margin-bottom:14px;">';
             html += '<div style="display:flex;align-items:center;gap:6px;padding:0 2px 5px;border-bottom:1px solid rgba(0,180,216,0.2);margin-bottom:6px;">'
                 + (_chLogoD ? '<img src="' + _chLogoD + '" loading="lazy" style="width:20px;height:20px;object-fit:contain;" onerror="this.style.display=\'none\'">' : '')
-                + '<span style="font-size:0.68rem;font-weight:700;color:#00b4d8;text-transform:uppercase;letter-spacing:0.06em;">' + chName + '</span></div>';
+                + '<span style="font-size:0.68rem;font-weight:700;color:#00b4d8;text-transform:uppercase;letter-spacing:0.06em;">' + chName + '</span>' + ((progs[0] && progs[0].epgKey) ? '<span style="font-size:0.6rem;opacity:.5;margin-left:8px;">EPG: ' + _epgEscapeHtml(progs[0].epgKey) + '</span>' : '') + '</div>';
 
             for(const p of progs) {
                 const isNow = p.isNow === true;
