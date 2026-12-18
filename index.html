@@ -1167,6 +1167,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
         <button class="action-btn icon" onclick="openSettingsModal()" title="Nastavení" style="position:relative;">
             <span class="btn-icon">🔧</span><span class="btn-label">Nastavení</span>
         </button>
+        <button class="action-btn icon" id="btnClockToggle" onclick="openClockStation()" title="Hodiny — dokovací stanice, budík, počasí">
+            <span class="btn-icon">🕐</span><span class="btn-label">Hodiny</span>
+        </button>
         <button class="action-btn icon" id="btnToggleToolbar" onclick="toggleToolbar()" title="Schovat tlačítka">▲</button>
     </div>
 </header>
@@ -8419,6 +8422,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-18a', date: '18. 12. 2026', items: [
+            { text: '🕐 Nové Hodiny v hlavním menu pod Nastavením: celoobrazovková dokovací stanice (barvy, sekundy, noční režim, plovoucí/kolébající/létající hodiny), budík a meteostanice s počasím pro tvoji polohu' }
+        ] },
         { version: '2026-12-17s', date: '18. 12. 2026', items: [
             { text: '📺 Program: české kanály hledají program i pod klíči bez koncovky země (open-epg); v Programu je vidět stav stahování EPG zdrojů' }
         ] },
@@ -68952,6 +68958,183 @@ vec3 scene(vec2 uv){
   reg(); window.addEventListener('load', reg); setTimeout(reg, 1500);
 })();
 
+</script>
+<script>
+/* ═══ 🕐 Hodiny — dokovací stanice (celá obrazovka, budík, noční režim, pohyb, meteostanice) ═══ */
+(function(){
+if(window.__ckInit)return;window.__ckInit=1;
+var KEY='sinator_clock_cfg',WK='sinator_clock_wx';
+function S(){try{return(typeof _store!=='undefined'&&_store)||localStorage}catch(e){return localStorage}}
+var D={bg:'#000000',ch:'#ffffff',cm:'#ffffff',cs:'#ff5252',ct:'#9aa0a6',sh:1,sm:1,ss:0,date:1,wx:1,font:'thin',size:28,bright:100,
+cc:'off',ccEvery:10,mv:'none',mvSpeed:3,nAuto:0,nFrom:'22:00',nTo:'06:00',nDim:12,nTint:1,nOn:0,
+loc:'auto',city:'',lat:null,lon:null,snooze:9,snd:'beep',vol:70,alarms:[]};
+var C=Object.assign({},D);
+try{Object.assign(C,JSON.parse(S().getItem(KEY)||'{}'))}catch(e){}
+if(!Array.isArray(C.alarms))C.alarms=[];
+function save(){try{S().setItem(KEY,JSON.stringify(C))}catch(e){}}
+var $=function(i){return document.getElementById(i)};
+function p2(n){return(n<10?'0':'')+n}
+function tm(s){var p=String(s||'0:0').split(':');return(+p[0]||0)*60+(+p[1]||0)}
+var isOpen=false,ov,box,raf=0,wl=null,wx=null,wxTry=0,lastSec=-1,ringing=0,ringT0=0,snoozeAt=0,actx=null,sndT=0,barT=0,lastCol='',st={x:0,y:0,vx:1,vy:.7,t:0};
+
+/* ── CSS ── */
+var css='#ckOv{position:fixed;inset:0;z-index:999500;display:none;overflow:hidden;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}#ckOv.on{display:block}'
++'#ckBox{position:absolute;left:50%;top:50%;white-space:nowrap;text-align:center;line-height:1;will-change:transform}'
++'#ckTime{font-size:calc(var(--cks,28)*1vmin);font-variant-numeric:tabular-nums;letter-spacing:-.02em}#ckS{font-size:.42em;margin-left:.1em}'
++'#ckOv[data-f=thin] #ckTime{font-weight:200}#ckOv[data-f=bold] #ckTime{font-weight:800}#ckOv[data-f=dig] #ckTime{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700}#ckOv[data-f=ser] #ckTime{font-family:"Playfair Display",Georgia,serif;font-weight:500}'
++'#ckDate{margin-top:.7em;font-size:max(14px,2.6vmin)}'
++'#ckWx{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));text-align:center;padding:0 12px;font-size:max(12px,2.2vmin);line-height:1.5}#ckWx .h{display:flex;justify-content:center;gap:6px 16px;flex-wrap:wrap;opacity:.8;margin-top:3px}'
++'#ckDim{position:absolute;inset:0;background:#000;pointer-events:none;z-index:6}'
++'#ckBar{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:10px;right:10px;display:flex;gap:8px;z-index:7;transition:opacity .4s}#ckBar.idle{opacity:0;pointer-events:none}'
++'.ckb{background:rgba(60,60,70,.6);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:12px;min-width:44px;height:44px;font-size:1.1rem;cursor:pointer;padding:0 12px}.ckb.act{border-color:#ffd700;color:#ffd700}'
++'#ckSet{position:absolute;top:0;right:0;bottom:0;width:min(420px,100vw);z-index:8;background:rgba(18,18,24,.97);color:#eee;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 30px;transform:translateX(105%);transition:transform .25s;font-size:15px;-webkit-user-select:auto;user-select:auto}#ckSet.on{transform:none}'
++'#ckSet .ckh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#ckSet details{border-top:1px solid #333}#ckSet summary{padding:12px 0;font-weight:700;cursor:pointer}'
++'#ckSet .r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0}#ckSet .r input[type=range]{width:48%}#ckSet input[type=color]{width:52px;height:34px;border:0;background:none;padding:0}'
++'#ckSet select,#ckSet input[type=time],#ckSet input[type=text]{background:#2a2a33;color:#fff;border:1px solid #444;border-radius:8px;padding:7px;max-width:58%}#ckSet .w{width:100%;margin:6px 0}#ckSet .mut{opacity:.6;font-size:13px;margin:4px 0}'
++'#ckSet .al{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #2a2a33}#ckSet .ds{display:flex;gap:4px;width:100%}#ckSet .dy{flex:1;padding:7px 0;border-radius:8px;border:1px solid #444;background:#2a2a33;color:#aaa}#ckSet .dy.on{background:#ffd700;color:#000;border-color:#ffd700}'
++'#ckRing{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(0,0,0,.9)}#ckRing.on{display:flex}#ckRing .rt{font-size:22vmin;font-weight:700;animation:ckp 1s infinite}#ckRing .ckb{width:min(80vw,360px);height:64px;font-size:1.3rem}#ckRing .st{background:#c0392b}@keyframes ckp{50%{transform:scale(1.06)}}';
+var se=document.createElement('style');se.textContent=css;document.head.appendChild(se);
+
+/* ── Schéma nastavení ── */
+var EV=[[2,'2 s'],[5,'5 s'],[10,'10 s'],[30,'30 s'],[60,'1 min'],[120,'2 min'],[300,'5 min'],[600,'10 min'],[1800,'30 min']];
+var SCH=[
+['d','🕐 Zobrazení',[['sh','Hodiny','b'],['sm','Minuty','b'],['ss','Sekundy','b'],['date','Datum + příští budík','b'],['wx','Počasí (meteostanice)','b'],['font','Písmo','s',[['thin','Tenké'],['bold','Tučné'],['dig','Digitální'],['ser','Patkové']]],['size','Velikost','r',10,60]]],
+['c','🎨 Barvy',[['bg','Pozadí','c'],['ch','Hodiny','c'],['cm','Minuty','c'],['cs','Sekundy','c'],['ct','Datum a počasí','c'],['cc','Automatická změna barev','s',[['off','Vypnuto'],['step','Skokově'],['smooth','Plynule (duha)']]],['ccEvery','Měnit každých (u plynule = délka cyklu)','s',EV]]],
+['n','🌙 Podsvícení a noc',[['bright','Jas (ztlumení displeje v appce)','r',5,100],['nAuto','Noční režim automaticky','b'],['nFrom','Od','t'],['nTo','Do','t'],['nDim','Jas v noci','r',2,60],['nTint','Tlumená červená v noci','b'],['nOn','Noční režim zapnout hned','b']]],
+['m','🌀 Pohyb hodin',[['mv','Režim','s',[['none','Stojí'],['sway','Kolébání'],['drift','Plovoucí (pomalu po obrazovce)'],['bounce','Létání od rohu k rohu'],['full','Střed – přes celou obrazovku']]],['mvSpeed','Rychlost','r',1,10]]],
+['al','⏰ Budík',[['snooze','Odložení','s',[[5,'5 min'],[9,'9 min'],[10,'10 min'],[15,'15 min']]],['snd','Zvuk','s',[['beep','Pípání'],['bell','Zvonek'],['soft','Jemný tón']]],['vol','Hlasitost','r',10,100]]],
+['loc','📍 Poloha a počasí',[]]];
+function ctl(c){var k=c[0],v=C[k],x='<label class="r"><span>'+c[1]+'</span>';
+if(c[2]==='b')x+='<input type="checkbox" data-k="'+k+'"'+(v?' checked':'')+'>';
+else if(c[2]==='r')x+='<input type="range" data-k="'+k+'" min="'+c[3]+'" max="'+c[4]+'" value="'+v+'">';
+else if(c[2]==='s')x+='<select data-k="'+k+'">'+c[3].map(function(o){return'<option value="'+o[0]+'"'+(String(o[0])===String(v)?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>';
+else x+='<input type="'+(c[2]==='c'?'color':'time')+'" data-k="'+k+'" value="'+v+'">';
+return x+'</label>'}
+function pre(id){
+if(id==='al')return'<div id="ckAls"></div><button class="ckb w" data-a="addal">➕ Přidat budík</button><p class="mut">Budík zvoní, dokud je appka otevřená (nechej hodiny zapnuté na nabíječce – displej se nevypne). Webová appka nemůže zvonit při zavřeném prohlížeči.</p>';
+if(id==='loc')return'<p class="mut" id="ckLocSt">'+(C.loc==='manual'&&C.city?'Ručně: '+C.city:'Automaticky podle GPS')+'</p><button class="ckb w" data-a="gps">📍 Použít polohu z GPS</button><label class="r"><input type="text" id="ckCity" placeholder="Nebo město…" style="flex:1"><button class="ckb" data-a="find">Najít</button></label><button class="ckb w" data-a="wxr">🔄 Obnovit počasí</button>';
+return''}
+function post(id){return id==='al'?'<button class="ckb w" data-a="test">🔊 Vyzkoušet zvuk</button>':''}
+function setHtml(){var h='<div class="ckh"><b>⚙️ Nastavení hodin</b><button class="ckb" data-a="x">✕</button></div>';
+SCH.forEach(function(s,i){h+='<details data-s="'+s[0]+'"'+(i===0?' open':'')+'><summary>'+s[1]+'</summary>'+pre(s[0])+s[2].map(ctl).join('')+post(s[0])+'</details>'});
+$('ckSet').innerHTML=h;alsRender()}
+function alsRender(){var e=$('ckAls');if(!e)return;var DN=['Ne','Po','Út','St','Čt','Pá','So'],ord=[1,2,3,4,5,6,0];
+e.innerHTML=C.alarms.length?C.alarms.map(function(a,i){return'<div class="al"><input type="time" data-al="t" data-i="'+i+'" value="'+a.t+'"><label><input type="checkbox" data-al="on" data-i="'+i+'"'+(a.on?' checked':'')+'> zapnuto</label><button class="ckb" style="margin-left:auto" data-a="delal" data-i="'+i+'">🗑</button><div class="ds">'+ord.map(function(d){return'<button class="dy'+(a.d.indexOf(d)>=0?' on':'')+'" data-a="day" data-i="'+i+'" data-d="'+d+'">'+DN[d]+'</button>'}).join('')+'</div></div>'}).join(''):'<p class="mut">Žádný budík. Bez vybraných dnů zazvoní jednorázově.</p>'}
+
+/* ── Stavba ── */
+function build(){ov=document.createElement('div');ov.id='ckOv';
+ov.innerHTML='<div id="ckBox"><div id="ckTime"><span id="ckH"></span><span id="ckC1">:</span><span id="ckM"></span><span id="ckC2">:</span><span id="ckS"></span></div><div id="ckDate"></div></div><div id="ckWx"></div><div id="ckDim"></div>'
++'<div id="ckBar"><button class="ckb" data-a="close">✕</button><span style="flex:1"></span><button class="ckb" id="ckNb" data-a="night">🌙</button><button class="ckb" data-a="alarm">⏰</button><button class="ckb" data-a="fs">⛶</button><button class="ckb" data-a="set">⚙️</button></div><div id="ckSet"></div><div id="ckRing"></div>';
+document.body.appendChild(ov);box=$('ckBox');setHtml();
+ov.addEventListener('click',onClick);ov.addEventListener('input',onIn);ov.addEventListener('change',onIn)}
+function onIn(e){var t=e.target,k=t.dataset&&t.dataset.k;
+if(k){var v=t.type==='checkbox'?(t.checked?1:0):t.value;if(t.type==='range'||(t.tagName==='SELECT'&&v!==''&&!isNaN(v)))v=+v;C[k]=v;save();lastSec=-1;return}
+if(t.dataset&&t.dataset.al){var a=C.alarms[+t.dataset.i];if(!a)return;if(t.dataset.al==='on')a.on=t.checked?1:0;else a.t=t.value;a.last='';save()}}
+function onClick(e){var b=e.target.closest('[data-a]'),a=b&&b.dataset.a;
+if(!b){if(!e.target.closest('#ckSet,#ckRing,#ckBar')){$('ckSet').classList.remove('on');bar()}return}
+var i=+b.dataset.i;
+if(a==='close')closeClock();
+else if(a==='set')$('ckSet').classList.toggle('on');
+else if(a==='x')$('ckSet').classList.remove('on');
+else if(a==='night'){C.nOn=C.nOn?0:1;save();lastSec=-1;var cb=ov.querySelector('[data-k=nOn]');if(cb)cb.checked=!!C.nOn}
+else if(a==='alarm'){$('ckSet').classList.add('on');var d=ov.querySelector('details[data-s=al]');if(d){d.open=true;d.scrollIntoView()}}
+else if(a==='fs')fsToggle();
+else if(a==='addal'){C.alarms.push({t:'07:00',on:1,d:[1,2,3,4,5]});save();alsRender()}
+else if(a==='delal'){C.alarms.splice(i,1);save();alsRender();lastSec=-1}
+else if(a==='day'){var al=C.alarms[i],d2=+b.dataset.d,ix=al.d.indexOf(d2);if(ix<0)al.d.push(d2);else al.d.splice(ix,1);save();alsRender()}
+else if(a==='test'){var o=ringT0;ringT0=0;sndOnce();ringT0=o}
+else if(a==='gps'){C.loc='auto';save();setLoc('Automaticky podle GPS');wxLoad(true)}
+else if(a==='find')find(($('ckCity')||{}).value);
+else if(a==='wxr')wxLoad(true);
+else if(a==='snz'){stopSound();ringing=0;$('ckRing').classList.remove('on');snoozeAt=Date.now()+C.snooze*6e4}
+else if(a==='stp')stopRing();
+if(a==='close'||a==='set'||a==='x'||a==='alarm'||a==='fs'||a==='night')bar()}
+function setLoc(t){var e=$('ckLocSt');if(e)e.textContent=t}
+function bar(){var b=$('ckBar');if(!b)return;b.classList.remove('idle');clearTimeout(barT);barT=setTimeout(function(){if(!$('ckSet').classList.contains('on'))b.classList.add('idle')},5000)}
+function fsToggle(){var d=document;try{if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{var e=d.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}}catch(x){}}
+function lock(){try{if(navigator.wakeLock&&isOpen&&!document.hidden)navigator.wakeLock.request('screen').then(function(l){wl=l;l.addEventListener('release',function(){wl=null})}).catch(function(){})}catch(e){}}
+function openClock(){if(!ov)build();if(isOpen)return;isOpen=true;ov.classList.add('on');
+try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){})}catch(e){}
+lock();ac();lastSec=-1;st.t=0;if(C.wx)wxLoad();bar();raf=requestAnimationFrame(frame)}
+function closeClock(){if(ringing)stopRing();isOpen=false;if(ov)ov.classList.remove('on');cancelAnimationFrame(raf);try{wl&&wl.release()}catch(e){}try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}var s=$('ckSet');if(s)s.classList.remove('on')}
+window.openClockStation=openClock;
+document.addEventListener('visibilitychange',function(){if(isOpen&&!document.hidden)lock()});
+document.addEventListener('keydown',function(e){if(!isOpen||e.key!=='Escape')return;var s=$('ckSet');if(s.classList.contains('on'))s.classList.remove('on');else closeClock()});
+
+/* ── Čas, barvy, pohyb ── */
+function nightOn(d){if(C.nOn)return 1;if(!C.nAuto)return 0;var m=d.getHours()*60+d.getMinutes(),a=tm(C.nFrom),b=tm(C.nTo);return a<=b?(m>=a&&m<b):(m>=a||m<b)}
+function hsl(h,s,l){return'hsl('+Math.round(((h%360)+360)%360)+','+(s||90)+'%,'+(l||60)+'%)'}
+function colors(t,night){
+if(night&&C.nTint)return['#b3261e','#b3261e','#8a1c16','#6b2a26'];
+if(C.cc==='step'){var h=Math.floor(t/C.ccEvery)*67;return[hsl(h),hsl(h+120),hsl(h+240),hsl(h+60,60,72)]}
+if(C.cc==='smooth'){var g=t/C.ccEvery*360;return[hsl(g),hsl(g+90),hsl(g+180),hsl(g+270,60,72)]}
+return[C.ch,C.cm,C.cs,C.ct]}
+function nextAl(now){var best=null;C.alarms.forEach(function(a){if(!a.on)return;var p=tm(a.t);for(var i=0;i<8;i++){var d=new Date(now);d.setDate(d.getDate()+i);d.setHours(0,p,0,0);if(d<=now)continue;if(a.d.length&&a.d.indexOf(d.getDay())<0)continue;if(!best||d<best)best=d;break}});return best}
+function tickUI(n){var night=nightOn(n),s=n.getSeconds();
+$('ckH').textContent=p2(n.getHours());$('ckM').textContent=p2(n.getMinutes());$('ckS').textContent=p2(s);
+var sm=C.sh||C.sm;$('ckH').style.display=C.sh?'':'none';$('ckM').style.display=C.sm?'':'none';$('ckS').style.display=C.ss?'':'none';
+$('ckC1').style.display=(C.sh&&C.sm)?'':'none';$('ckC2').style.display=(C.ss&&sm)?'':'none';$('ckS').style.fontSize=sm?'':'1em';
+var co=C.ss?1:(s%2?.25:1);$('ckC1').style.opacity=co;$('ckC2').style.opacity=co;
+var dt='',na=nextAl(n);if(C.date){dt=n.toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+if(na){var m=Math.round((na-n)/6e4);dt+=' · ⏰ '+p2(na.getHours())+':'+p2(na.getMinutes())+' (za '+(m>=60?Math.floor(m/60)+' h ':'')+m%60+' min)'}}
+$('ckDate').textContent=dt;$('ckDate').style.display=C.date?'':'none';$('ckWx').style.display=C.wx?'':'none';
+ov.dataset.f=C.font;ov.style.setProperty('--cks',C.size);ov.style.background=(night&&C.nTint)?'#000':C.bg;
+$('ckDim').style.opacity=Math.min(.97,(100-(night?C.nDim:C.bright))/100);$('ckNb').classList.toggle('act',!!night);
+if(C.wx&&Date.now()-wxTry>6e4&&(!wx||Date.now()-wx.t>9e5))wxLoad();lastCol=''}
+function frame(ts){if(!isOpen)return;raf=requestAnimationFrame(frame);
+var n=new Date();if(n.getSeconds()!==lastSec){lastSec=n.getSeconds();tickUI(n)}
+var t=ts/1000,w=innerWidth,h=innerHeight,bw=box.offsetWidth,bh=box.offsetHeight,sc=1,x=0,y=0,r=0,sp=C.mvSpeed,dt=Math.min(.05,(ts-st.t)/1000||0),mv=C.mv;st.t=ts;
+var ax=Math.max(0,(w-bw)/2*.92),ay=Math.max(0,(h-bh)/2*.92);
+if(mv==='full')sc=Math.min(w*.96/bw,h*.8/bh);
+else if(mv==='sway'){x=Math.sin(t*.17*sp)*w*.05;y=Math.cos(t*.12*sp)*h*.03;r=Math.sin(t*.23*sp)*3}
+else if(mv==='drift'){x=Math.sin(t*.02*sp)*ax;y=Math.sin(t*.015*sp+1)*ay}
+else if(mv==='bounce'){st.x+=st.vx*sp*45*dt;st.y+=st.vy*sp*32*dt;if(st.x>ax){st.x=ax;st.vx=-Math.abs(st.vx)}if(st.x<-ax){st.x=-ax;st.vx=Math.abs(st.vx)}if(st.y>ay){st.y=ay;st.vy=-Math.abs(st.vy)}if(st.y<-ay){st.y=-ay;st.vy=Math.abs(st.vy)}x=st.x;y=st.y}
+box.style.transform='translate(-50%,-50%) translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) rotate('+r.toFixed(2)+'deg) scale('+sc.toFixed(3)+')';
+var c=colors(Date.now()/1000,nightOn(n)),k=c.join();
+if(k!==lastCol){lastCol=k;$('ckH').style.color=c[0];$('ckM').style.color=c[1];$('ckC1').style.color=c[1];$('ckC2').style.color=c[2];$('ckS').style.color=c[2];$('ckDate').style.color=c[3];$('ckWx').style.color=c[3]}}
+
+/* ── Počasí (Open-Meteo, bez klíče) ── */
+function wmo(c){if(c===0)return['☀️','Jasno'];if(c<=1)return['🌤️','Skoro jasno'];if(c===2)return['⛅','Polojasno'];if(c===3)return['☁️','Zataženo'];if(c<=48)return['🌫️','Mlha'];if(c<=57)return['🌦️','Mrholení'];if(c<=65)return['🌧️','Déšť'];if(c<=67)return['🧊','Ledovka'];if(c<=77)return['🌨️','Sníh'];if(c<=82)return['🌦️','Přeháňky'];if(c<=86)return['🌨️','Sněhové přeháňky'];return['⛈️','Bouřka']}
+function wxMsg(t){var e=$('ckWx');if(e)e.textContent=t}
+function locate(){return new Promise(function(res,rej){var man=function(){return{lat:C.lat,lon:C.lon,name:C.city}};
+if(C.loc==='manual'&&C.lat!=null)return res(man());
+if(!navigator.geolocation){if(C.lat!=null)return res(man());return rej(new Error('Poloha není dostupná – nastav město v ⚙️'))}
+navigator.geolocation.getCurrentPosition(function(p){res({lat:p.coords.latitude,lon:p.coords.longitude,gps:1})},function(){if(C.lat!=null)res(man());else rej(new Error('Poloha nepovolena – nastav město v ⚙️'))},{timeout:12000,maximumAge:18e5})})}
+function wxLoad(force){wxTry=Date.now();var c=null;try{c=JSON.parse(S().getItem(WK)||'null')}catch(e){}
+if(c&&!force&&Date.now()-c.t<9e5&&c.loc===C.loc){wx=c;paintWx();return}
+if(c&&!wx){wx=c;paintWx()}else if(!wx)wxMsg('Načítám počasí…');
+locate().then(function(p){var u='https://api.open-meteo.com/v1/forecast?latitude='+p.lat.toFixed(3)+'&longitude='+p.lon.toFixed(3)+'&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,surface_pressure&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=2';
+return fetch(u).then(function(r){return r.json()}).then(function(j){if(!j||!j.current)throw new Error('Počasí se nepodařilo načíst');var name=p.name||'';
+var done=function(){wx={t:Date.now(),loc:C.loc,name:name,j:j};try{S().setItem(WK,JSON.stringify(wx))}catch(e){}paintWx()};
+if(!name&&p.gps)fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+p.lat+'&longitude='+p.lon+'&localityLanguage=cs').then(function(r){return r.json()}).then(function(g){name=g.city||g.locality||'';done()}).catch(done);else done()})})
+.catch(function(e){if(!wx)wxMsg('⚠️ '+((e&&e.message)||'Počasí nedostupné'))})}
+function paintWx(){var e=$('ckWx');if(!e||!wx||!wx.j||!wx.j.current)return;var j=wx.j,c=j.current,w=wmo(c.weather_code),d=j.daily||{},H=j.hourly||{time:[]};
+var i0=H.time.findIndex(function(t){return t>c.time}),hr='';
+if(i0>=0)[2,5,8,11].forEach(function(o){var i=i0+o;if(H.time[i]){var q=wmo(H.weather_code[i]);hr+='<span>'+H.time[i].slice(11,16)+' '+q[0]+' '+Math.round(H.temperature_2m[i])+'°</span>'}});
+e.innerHTML='<div>'+(wx.name?'📍 '+wx.name+' · ':'')+w[0]+' <b>'+Math.round(c.temperature_2m)+'°C</b> · '+w[1]+' · pocitově '+Math.round(c.apparent_temperature)+'°</div>'
++'<div class="h"><span>💧 '+Math.round(c.relative_humidity_2m)+' %</span><span>💨 '+Math.round(c.wind_speed_10m)+' km/h</span><span>🧭 '+Math.round(c.surface_pressure)+' hPa</span>'+(d.temperature_2m_max?'<span>⬇ '+Math.round(d.temperature_2m_min[0])+'° ⬆ '+Math.round(d.temperature_2m_max[0])+'°</span><span>🌅 '+d.sunrise[0].slice(11,16)+' 🌇 '+d.sunset[0].slice(11,16)+'</span>':'')+'</div>'+(hr?'<div class="h">'+hr+'</div>':'')}
+function find(q){q=(q||'').trim();if(!q)return;setLoc('Hledám…');
+fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=1&language=cs').then(function(r){return r.json()}).then(function(j){var r=j.results&&j.results[0];if(!r){setLoc('Město nenalezeno');return}
+C.loc='manual';C.lat=r.latitude;C.lon=r.longitude;C.city=r.name+(r.country_code?', '+r.country_code:'');save();setLoc('Ručně: '+C.city);wxLoad(true)}).catch(function(){setLoc('Hledání se nepodařilo')})}
+
+/* ── Budík ── */
+function ac(){if(!actx){try{actx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(actx&&actx.state==='suspended')actx.resume().catch(function(){});return actx}
+function beep(f,d,g,ty){var x=ac();if(!x)return;var o=x.createOscillator(),v=x.createGain(),t=x.currentTime;o.type=ty||'sine';o.frequency.value=f;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.02);v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(x.destination);o.start(t);o.stop(t+d+.05)}
+function sndOnce(){var g=(C.vol/100)*.4*Math.min(1,.15+(Date.now()-ringT0)/25000);
+if(C.snd==='beep'){for(var i=0;i<4;i++)setTimeout(function(){beep(988,.14,g,'square')},i*200)}
+else if(C.snd==='bell'){beep(523,1.6,g);beep(784,1.6,g*.7)}
+else{beep(440,.9,g);setTimeout(function(){beep(554,.9,g)},450)}
+try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
+function stopSound(){clearInterval(sndT);sndT=0}
+function startRing(a){if(!isOpen)openClock();ringing=1;ringT0=Date.now();snoozeAt=0;
+$('ckRing').innerHTML='<div class="rt">⏰ '+a.t+'</div><button class="ckb" data-a="snz">😴 Odložit o '+C.snooze+' min</button><button class="ckb st" data-a="stp">⏹ Vypnout</button>';
+$('ckRing').classList.add('on');stopSound();sndOnce();sndT=setInterval(sndOnce,1500)}
+function stopRing(){stopSound();ringing=0;snoozeAt=0;var r=$('ckRing');if(r)r.classList.remove('on')}
+setInterval(function(){var n=new Date(),hm=p2(n.getHours())+':'+p2(n.getMinutes()),k=n.getFullYear()+'-'+n.getMonth()+'-'+n.getDate()+' '+hm;
+C.alarms.forEach(function(a){if(a.on&&a.t===hm&&a.last!==k&&(!a.d.length||a.d.indexOf(n.getDay())>=0)){a.last=k;if(!a.d.length)a.on=0;save();startRing(a)}});
+if(snoozeAt&&Date.now()>=snoozeAt)startRing({t:hm});
+if(ringing&&Date.now()-ringT0>18e4)stopRing()},1000);
+})();
 </script>
 </body>
 </html>
