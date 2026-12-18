@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-18a">
+<meta name="sinator-version" content="2026-12-18c">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8422,6 +8422,12 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-18c', date: '18. 12. 2026', items: [
+            { text: '🕐 Hodiny: počasí je zmenšené v pravém dolním rohu; klepnutím se rozbalí do plného přehledu a po 5 s se samo zase zmenší' }
+        ] },
+        { version: '2026-12-18b', date: '18. 12. 2026', items: [
+            { text: '📻 Hodiny: tlačítko pro zapnutí rádia, mini přehrávač vpravo nahoře (název stanice, ⏮ ⏯ ⏹ ⏭, časovač vypnutí) a budík, který může budit rádiem' }
+        ] },
         { version: '2026-12-18a', date: '18. 12. 2026', items: [
             { text: '🕐 Nové Hodiny v hlavním menu pod Nastavením: celoobrazovková dokovací stanice (barvy, sekundy, noční režim, plovoucí/kolébající/létající hodiny), budík a meteostanice s počasím pro tvoji polohu' }
         ] },
@@ -68967,7 +68973,7 @@ var KEY='sinator_clock_cfg',WK='sinator_clock_wx';
 function S(){try{return(typeof _store!=='undefined'&&_store)||localStorage}catch(e){return localStorage}}
 var D={bg:'#000000',ch:'#ffffff',cm:'#ffffff',cs:'#ff5252',ct:'#9aa0a6',sh:1,sm:1,ss:0,date:1,wx:1,font:'thin',size:28,bright:100,
 cc:'off',ccEvery:10,mv:'none',mvSpeed:3,nAuto:0,nFrom:'22:00',nTo:'06:00',nDim:12,nTint:1,nOn:0,
-loc:'auto',city:'',lat:null,lon:null,snooze:9,snd:'beep',vol:70,alarms:[]};
+loc:'auto',city:'',lat:null,lon:null,rs:'',snooze:9,snd:'beep',vol:70,alarms:[]};
 var C=Object.assign({},D);
 try{Object.assign(C,JSON.parse(S().getItem(KEY)||'{}'))}catch(e){}
 if(!Array.isArray(C.alarms))C.alarms=[];
@@ -68975,7 +68981,7 @@ function save(){try{S().setItem(KEY,JSON.stringify(C))}catch(e){}}
 var $=function(i){return document.getElementById(i)};
 function p2(n){return(n<10?'0':'')+n}
 function tm(s){var p=String(s||'0:0').split(':');return(+p[0]||0)*60+(+p[1]||0)}
-var isOpen=false,ov,box,raf=0,wl=null,wx=null,wxTry=0,lastSec=-1,ringing=0,ringT0=0,snoozeAt=0,actx=null,sndT=0,barT=0,lastCol='',st={x:0,y:0,vx:1,vy:.7,t:0};
+var ringA=null,fadeT=0,fbT=0,pickOpen=0,radKey='',isOpen=false,ov,box,raf=0,wl=null,wx=null,wxTry=0,lastSec=-1,ringing=0,ringT0=0,snoozeAt=0,actx=null,sndT=0,barT=0,lastCol='',st={x:0,y:0,vx:1,vy:.7,t:0};
 
 /* ── CSS ── */
 var css='#ckOv{position:fixed;inset:0;z-index:999500;display:none;overflow:hidden;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}#ckOv.on{display:block}'
@@ -68983,7 +68989,7 @@ var css='#ckOv{position:fixed;inset:0;z-index:999500;display:none;overflow:hidde
 +'#ckTime{font-size:calc(var(--cks,28)*1vmin);font-variant-numeric:tabular-nums;letter-spacing:-.02em}#ckS{font-size:.42em;margin-left:.1em}'
 +'#ckOv[data-f=thin] #ckTime{font-weight:200}#ckOv[data-f=bold] #ckTime{font-weight:800}#ckOv[data-f=dig] #ckTime{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700}#ckOv[data-f=ser] #ckTime{font-family:"Playfair Display",Georgia,serif;font-weight:500}'
 +'#ckDate{margin-top:.7em;font-size:max(14px,2.6vmin)}'
-+'#ckWx{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));text-align:center;padding:0 12px;font-size:max(12px,2.2vmin);line-height:1.5}#ckWx .h{display:flex;justify-content:center;gap:6px 16px;flex-wrap:wrap;opacity:.8;margin-top:3px}'
++'#ckWx{position:absolute;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));left:auto;text-align:right;padding:6px 10px;font-size:max(12px,2.2vmin);line-height:1.5;cursor:pointer;-webkit-tap-highlight-color:transparent}#ckWx.ex{left:0;right:0;text-align:center;padding:0 12px 4px}#ckWx .wf{display:none}#ckWx.ex .wf{display:block}#ckWx.ex .wc{display:none}#ckWx .wc b{font-size:1.5em;font-weight:600}#ckWx .wc small{display:block;opacity:.7;font-size:.8em}#ckWx .h{display:flex;justify-content:center;gap:6px 16px;flex-wrap:wrap;opacity:.8;margin-top:3px}'
 +'#ckDim{position:absolute;inset:0;background:#000;pointer-events:none;z-index:6}'
 +'#ckBar{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:10px;right:10px;display:flex;gap:8px;z-index:7;transition:opacity .4s}#ckBar.idle{opacity:0;pointer-events:none}'
 +'.ckb{background:rgba(60,60,70,.6);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:12px;min-width:44px;height:44px;font-size:1.1rem;cursor:pointer;padding:0 12px}.ckb.act{border-color:#ffd700;color:#ffd700}'
@@ -68992,7 +68998,7 @@ var css='#ckOv{position:fixed;inset:0;z-index:999500;display:none;overflow:hidde
 +'#ckSet .r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0}#ckSet .r input[type=range]{width:48%}#ckSet input[type=color]{width:52px;height:34px;border:0;background:none;padding:0}'
 +'#ckSet select,#ckSet input[type=time],#ckSet input[type=text]{background:#2a2a33;color:#fff;border:1px solid #444;border-radius:8px;padding:7px;max-width:58%}#ckSet .w{width:100%;margin:6px 0}#ckSet .mut{opacity:.6;font-size:13px;margin:4px 0}'
 +'#ckSet .al{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #2a2a33}#ckSet .ds{display:flex;gap:4px;width:100%}#ckSet .dy{flex:1;padding:7px 0;border-radius:8px;border:1px solid #444;background:#2a2a33;color:#aaa}#ckSet .dy.on{background:#ffd700;color:#000;border-color:#ffd700}'
-+'#ckRing{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(0,0,0,.9)}#ckRing.on{display:flex}#ckRing .rt{font-size:22vmin;font-weight:700;animation:ckp 1s infinite}#ckRing .ckb{width:min(80vw,360px);height:64px;font-size:1.3rem}#ckRing .st{background:#c0392b}@keyframes ckp{50%{transform:scale(1.06)}}';
++'#ckRad{position:absolute;top:calc(64px + env(safe-area-inset-top,0px));right:10px;z-index:5;display:none;max-width:min(80vw,340px);padding:8px 10px;border-radius:14px;background:rgba(30,30,40,.78);border:1px solid rgba(255,255,255,.15);color:#fff;font-size:14px;text-align:right}#ckRad .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ckRad .sm{opacity:.7;font-size:12px;margin:2px 0}#ckRad .rw{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}#ckRad .ckb{min-width:40px;height:40px;padding:0 8px;font-size:1rem}#ckSet .al select{width:100%;max-width:100%}#ckRing .rl{font-size:1.2rem;opacity:.85}#ckRing{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(0,0,0,.9)}#ckRing.on{display:flex}#ckRing .rt{font-size:22vmin;font-weight:700;animation:ckp 1s infinite}#ckRing .ckb{width:min(80vw,360px);height:64px;font-size:1.3rem}#ckRing .st{background:#c0392b}@keyframes ckp{50%{transform:scale(1.06)}}';
 var se=document.createElement('style');se.textContent=css;document.head.appendChild(se);
 
 /* ── Schéma nastavení ── */
@@ -69003,6 +69009,7 @@ var SCH=[
 ['n','🌙 Podsvícení a noc',[['bright','Jas (ztlumení displeje v appce)','r',5,100],['nAuto','Noční režim automaticky','b'],['nFrom','Od','t'],['nTo','Do','t'],['nDim','Jas v noci','r',2,60],['nTint','Tlumená červená v noci','b'],['nOn','Noční režim zapnout hned','b']]],
 ['m','🌀 Pohyb hodin',[['mv','Režim','s',[['none','Stojí'],['sway','Kolébání'],['drift','Plovoucí (pomalu po obrazovce)'],['bounce','Létání od rohu k rohu'],['full','Střed – přes celou obrazovku']]],['mvSpeed','Rychlost','r',1,10]]],
 ['al','⏰ Budík',[['snooze','Odložení','s',[[5,'5 min'],[9,'9 min'],[10,'10 min'],[15,'15 min']]],['snd','Zvuk','s',[['beep','Pípání'],['bell','Zvonek'],['soft','Jemný tón']]],['vol','Hlasitost','r',10,100]]],
+['rad','📻 Rádio',[]],
 ['loc','📍 Poloha a počasí',[]]];
 function ctl(c){var k=c[0],v=C[k],x='<label class="r"><span>'+c[1]+'</span>';
 if(c[2]==='b')x+='<input type="checkbox" data-k="'+k+'"'+(v?' checked':'')+'>';
@@ -69010,8 +69017,14 @@ else if(c[2]==='r')x+='<input type="range" data-k="'+k+'" min="'+c[3]+'" max="'+
 else if(c[2]==='s')x+='<select data-k="'+k+'">'+c[3].map(function(o){return'<option value="'+o[0]+'"'+(String(o[0])===String(v)?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>';
 else x+='<input type="'+(c[2]==='c'?'color':'time')+'" data-k="'+k+'" value="'+v+'">';
 return x+'</label>'}
+function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function hasRadio(){try{return typeof radioStart==='function'&&typeof RADIO_LISTS!=='undefined'&&typeof _alFind==='function'}catch(e){return false}}
+function stKey(k){k=String(k||'');var i=k.indexOf('|');return i<0?null:{list:k.slice(0,i),name:k.slice(i+1)}}
+function stOpts(sel,first){var o='<option value="">'+first+'</option>';try{if(hasRadio())o+=_alStationOpts(stKey(sel))}catch(e){}return o}
+function fm(ms){var s=Math.max(0,Math.round(ms/1000));return Math.floor(s/60)+':'+p2(s%60)}
 function pre(id){
-if(id==='al')return'<div id="ckAls"></div><button class="ckb w" data-a="addal">➕ Přidat budík</button><p class="mut">Budík zvoní, dokud je appka otevřená (nechej hodiny zapnuté na nabíječce – displej se nevypne). Webová appka nemůže zvonit při zavřeném prohlížeči.</p>';
+if(id==='rad')return'<label class="r"><span>Stanice pro tlačítko 📻</span><select data-k="rs">'+stOpts(C.rs,'Poslední / výchozí')+'</select></label><p class="mut">Tlačítko 📻 v horní liště zapne rádio v mini přehrávači vpravo nahoře (⏮ ⏯ ⏹ ⏭ a časovač vypnutí 😴).</p>';
+if(id==='al')return'<div id="ckAls"></div><button class="ckb w" data-a="addal">➕ Přidat budík</button><p class="mut">Pro každý budík lze vybrat zvuk nebo rádio. Budík zvoní, dokud je appka otevřená (nechej hodiny zapnuté na nabíječce – displej se nevypne). Webová appka nemůže zvonit při zavřeném prohlížeči.</p>';
 if(id==='loc')return'<p class="mut" id="ckLocSt">'+(C.loc==='manual'&&C.city?'Ručně: '+C.city:'Automaticky podle GPS')+'</p><button class="ckb w" data-a="gps">📍 Použít polohu z GPS</button><label class="r"><input type="text" id="ckCity" placeholder="Nebo město…" style="flex:1"><button class="ckb" data-a="find">Najít</button></label><button class="ckb w" data-a="wxr">🔄 Obnovit počasí</button>';
 return''}
 function post(id){return id==='al'?'<button class="ckb w" data-a="test">🔊 Vyzkoušet zvuk</button>':''}
@@ -69019,19 +69032,21 @@ function setHtml(){var h='<div class="ckh"><b>⚙️ Nastavení hodin</b><button
 SCH.forEach(function(s,i){h+='<details data-s="'+s[0]+'"'+(i===0?' open':'')+'><summary>'+s[1]+'</summary>'+pre(s[0])+s[2].map(ctl).join('')+post(s[0])+'</details>'});
 $('ckSet').innerHTML=h;alsRender()}
 function alsRender(){var e=$('ckAls');if(!e)return;var DN=['Ne','Po','Út','St','Čt','Pá','So'],ord=[1,2,3,4,5,6,0];
-e.innerHTML=C.alarms.length?C.alarms.map(function(a,i){return'<div class="al"><input type="time" data-al="t" data-i="'+i+'" value="'+a.t+'"><label><input type="checkbox" data-al="on" data-i="'+i+'"'+(a.on?' checked':'')+'> zapnuto</label><button class="ckb" style="margin-left:auto" data-a="delal" data-i="'+i+'">🗑</button><div class="ds">'+ord.map(function(d){return'<button class="dy'+(a.d.indexOf(d)>=0?' on':'')+'" data-a="day" data-i="'+i+'" data-d="'+d+'">'+DN[d]+'</button>'}).join('')+'</div></div>'}).join(''):'<p class="mut">Žádný budík. Bez vybraných dnů zazvoní jednorázově.</p>'}
+e.innerHTML=C.alarms.length?C.alarms.map(function(a,i){return'<div class="al"><input type="time" data-al="t" data-i="'+i+'" value="'+a.t+'"><label><input type="checkbox" data-al="on" data-i="'+i+'"'+(a.on?' checked':'')+'> zapnuto</label><button class="ckb" style="margin-left:auto" data-a="delal" data-i="'+i+'">🗑</button><select data-al="r" data-i="'+i+'">'+stOpts(a.r,'🔔 Zvuk (podle nastavení)')+'</select><div class="ds">'+ord.map(function(d){return'<button class="dy'+(a.d.indexOf(d)>=0?' on':'')+'" data-a="day" data-i="'+i+'" data-d="'+d+'">'+DN[d]+'</button>'}).join('')+'</div></div>'}).join(''):'<p class="mut">Žádný budík. Bez vybraných dnů zazvoní jednorázově.</p>'}
 
 /* ── Stavba ── */
 function build(){ov=document.createElement('div');ov.id='ckOv';
-ov.innerHTML='<div id="ckBox"><div id="ckTime"><span id="ckH"></span><span id="ckC1">:</span><span id="ckM"></span><span id="ckC2">:</span><span id="ckS"></span></div><div id="ckDate"></div></div><div id="ckWx"></div><div id="ckDim"></div>'
-+'<div id="ckBar"><button class="ckb" data-a="close">✕</button><span style="flex:1"></span><button class="ckb" id="ckNb" data-a="night">🌙</button><button class="ckb" data-a="alarm">⏰</button><button class="ckb" data-a="fs">⛶</button><button class="ckb" data-a="set">⚙️</button></div><div id="ckSet"></div><div id="ckRing"></div>';
+ov.innerHTML='<div id="ckBox"><div id="ckTime"><span id="ckH"></span><span id="ckC1">:</span><span id="ckM"></span><span id="ckC2">:</span><span id="ckS"></span></div><div id="ckDate"></div></div><div id="ckWx"></div><div id="ckRad"></div><div id="ckDim"></div>'
++'<div id="ckBar"><button class="ckb" data-a="close">✕</button><span style="flex:1"></span><button class="ckb" id="ckRb" data-a="radio" title="Zapnout / vypnout rádio">📻</button><button class="ckb" id="ckNb" data-a="night">🌙</button><button class="ckb" data-a="alarm">⏰</button><button class="ckb" data-a="fs">⛶</button><button class="ckb" data-a="set">⚙️</button></div><div id="ckSet"></div><div id="ckRing"></div>';
 document.body.appendChild(ov);box=$('ckBox');setHtml();
 ov.addEventListener('click',onClick);ov.addEventListener('input',onIn);ov.addEventListener('change',onIn)}
 function onIn(e){var t=e.target,k=t.dataset&&t.dataset.k;
 if(k){var v=t.type==='checkbox'?(t.checked?1:0):t.value;if(t.type==='range'||(t.tagName==='SELECT'&&v!==''&&!isNaN(v)))v=+v;C[k]=v;save();lastSec=-1;return}
-if(t.dataset&&t.dataset.al){var a=C.alarms[+t.dataset.i];if(!a)return;if(t.dataset.al==='on')a.on=t.checked?1:0;else a.t=t.value;a.last='';save()}}
-function onClick(e){var b=e.target.closest('[data-a]'),a=b&&b.dataset.a;
-if(!b){if(!e.target.closest('#ckSet,#ckRing,#ckBar')){$('ckSet').classList.remove('on');bar()}return}
+if(t.dataset&&t.dataset.al){var a=C.alarms[+t.dataset.i];if(!a)return;if(t.dataset.al==='on')a.on=t.checked?1:0;else if(t.dataset.al==='r')a.r=t.value;else a.t=t.value;a.last='';save()}}
+var wxT=0;
+function wxToggle(){var w=$('ckWx'),on=!w.classList.contains('ex');w.classList.toggle('ex',on);clearTimeout(wxT);if(on)wxT=setTimeout(function(){w.classList.remove('ex')},5000)}
+function onClick(e){if(e.target.closest('#ckWx')){wxToggle();return}var b=e.target.closest('[data-a]'),a=b&&b.dataset.a;
+if(!b){if(!e.target.closest('#ckSet,#ckRing,#ckBar,#ckRad')){$('ckSet').classList.remove('on');bar()}return}
 var i=+b.dataset.i;
 if(a==='close')closeClock();
 else if(a==='set')$('ckSet').classList.toggle('on');
@@ -69039,14 +69054,22 @@ else if(a==='x')$('ckSet').classList.remove('on');
 else if(a==='night'){C.nOn=C.nOn?0:1;save();lastSec=-1;var cb=ov.querySelector('[data-k=nOn]');if(cb)cb.checked=!!C.nOn}
 else if(a==='alarm'){$('ckSet').classList.add('on');var d=ov.querySelector('details[data-s=al]');if(d){d.open=true;d.scrollIntoView()}}
 else if(a==='fs')fsToggle();
-else if(a==='addal'){C.alarms.push({t:'07:00',on:1,d:[1,2,3,4,5]});save();alsRender()}
+else if(a==='addal'){C.alarms.push({t:'07:00',on:1,d:[1,2,3,4,5],r:''});save();alsRender()}
 else if(a==='delal'){C.alarms.splice(i,1);save();alsRender();lastSec=-1}
 else if(a==='day'){var al=C.alarms[i],d2=+b.dataset.d,ix=al.d.indexOf(d2);if(ix<0)al.d.push(d2);else al.d.splice(ix,1);save();alsRender()}
 else if(a==='test'){var o=ringT0;ringT0=0;sndOnce();ringT0=o}
 else if(a==='gps'){C.loc='auto';save();setLoc('Automaticky podle GPS');wxLoad(true)}
 else if(a==='find')find(($('ckCity')||{}).value);
 else if(a==='wxr')wxLoad(true);
-else if(a==='snz'){stopSound();ringing=0;$('ckRing').classList.remove('on');snoozeAt=Date.now()+C.snooze*6e4}
+else if(a==='snz'){stopSound();clearInterval(fadeT);clearTimeout(fbT);if(ringA&&ringA.r&&hasRadio()){try{stopRadio()}catch(x){}}ringing=0;$('ckRing').classList.remove('on');snoozeAt=Date.now()+C.snooze*6e4}
+else if(a==='radio'){try{if(hasRadio()&&radioState.status!=='idle')stopRadio();else radioOn()}catch(x){}}
+else if(a==='rpv'){try{radioPrev()}catch(x){}}
+else if(a==='rpn'){try{radioNext()}catch(x){}}
+else if(a==='rpt'){try{radioToggle()}catch(x){}}
+else if(a==='rps'){try{stopRadio()}catch(x){}}
+else if(a==='rsl'){pickOpen=pickOpen?0:1;radKey=''}
+else if(a==='rsm'){try{_radioSleepSetEnd(Date.now()+(+b.dataset.m)*6e4)}catch(x){}pickOpen=0;radKey=''}
+else if(a==='rsx'){try{radioSleepCancel()}catch(x){}pickOpen=0;radKey=''}
 else if(a==='stp')stopRing();
 if(a==='close'||a==='set'||a==='x'||a==='alarm'||a==='fs'||a==='night')bar()}
 function setLoc(t){var e=$('ckLocSt');if(e)e.textContent=t}
@@ -69056,7 +69079,7 @@ function lock(){try{if(navigator.wakeLock&&isOpen&&!document.hidden)navigator.wa
 function openClock(){if(!ov)build();if(isOpen)return;isOpen=true;ov.classList.add('on');
 try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){})}catch(e){}
 lock();ac();lastSec=-1;st.t=0;if(C.wx)wxLoad();bar();raf=requestAnimationFrame(frame)}
-function closeClock(){if(ringing)stopRing();isOpen=false;if(ov)ov.classList.remove('on');cancelAnimationFrame(raf);try{wl&&wl.release()}catch(e){}try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}var s=$('ckSet');if(s)s.classList.remove('on')}
+function closeClock(){clearTimeout(wxT);var w0=$('ckWx');if(w0)w0.classList.remove('ex');if(ringing)stopRing();isOpen=false;if(ov)ov.classList.remove('on');cancelAnimationFrame(raf);try{wl&&wl.release()}catch(e){}try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}var s=$('ckSet');if(s)s.classList.remove('on')}
 window.openClockStation=openClock;
 document.addEventListener('visibilitychange',function(){if(isOpen&&!document.hidden)lock()});
 document.addEventListener('keydown',function(e){if(!isOpen||e.key!=='Escape')return;var s=$('ckSet');if(s.classList.contains('on'))s.classList.remove('on');else closeClock()});
@@ -69090,7 +69113,7 @@ else if(mv==='sway'){x=Math.sin(t*.17*sp)*w*.05;y=Math.cos(t*.12*sp)*h*.03;r=Mat
 else if(mv==='drift'){x=Math.sin(t*.02*sp)*ax;y=Math.sin(t*.015*sp+1)*ay}
 else if(mv==='bounce'){st.x+=st.vx*sp*45*dt;st.y+=st.vy*sp*32*dt;if(st.x>ax){st.x=ax;st.vx=-Math.abs(st.vx)}if(st.x<-ax){st.x=-ax;st.vx=Math.abs(st.vx)}if(st.y>ay){st.y=ay;st.vy=-Math.abs(st.vy)}if(st.y<-ay){st.y=-ay;st.vy=Math.abs(st.vy)}x=st.x;y=st.y}
 box.style.transform='translate(-50%,-50%) translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) rotate('+r.toFixed(2)+'deg) scale('+sc.toFixed(3)+')';
-var c=colors(Date.now()/1000,nightOn(n)),k=c.join();
+radPaint();var c=colors(Date.now()/1000,nightOn(n)),k=c.join();
 if(k!==lastCol){lastCol=k;$('ckH').style.color=c[0];$('ckM').style.color=c[1];$('ckC1').style.color=c[1];$('ckC2').style.color=c[2];$('ckS').style.color=c[2];$('ckDate').style.color=c[3];$('ckWx').style.color=c[3]}}
 
 /* ── Počasí (Open-Meteo, bez klíče) ── */
@@ -69111,11 +69134,30 @@ if(!name&&p.gps)fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?
 function paintWx(){var e=$('ckWx');if(!e||!wx||!wx.j||!wx.j.current)return;var j=wx.j,c=j.current,w=wmo(c.weather_code),d=j.daily||{},H=j.hourly||{time:[]};
 var i0=H.time.findIndex(function(t){return t>c.time}),hr='';
 if(i0>=0)[2,5,8,11].forEach(function(o){var i=i0+o;if(H.time[i]){var q=wmo(H.weather_code[i]);hr+='<span>'+H.time[i].slice(11,16)+' '+q[0]+' '+Math.round(H.temperature_2m[i])+'°</span>'}});
-e.innerHTML='<div>'+(wx.name?'📍 '+wx.name+' · ':'')+w[0]+' <b>'+Math.round(c.temperature_2m)+'°C</b> · '+w[1]+' · pocitově '+Math.round(c.apparent_temperature)+'°</div>'
-+'<div class="h"><span>💧 '+Math.round(c.relative_humidity_2m)+' %</span><span>💨 '+Math.round(c.wind_speed_10m)+' km/h</span><span>🧭 '+Math.round(c.surface_pressure)+' hPa</span>'+(d.temperature_2m_max?'<span>⬇ '+Math.round(d.temperature_2m_min[0])+'° ⬆ '+Math.round(d.temperature_2m_max[0])+'°</span><span>🌅 '+d.sunrise[0].slice(11,16)+' 🌇 '+d.sunset[0].slice(11,16)+'</span>':'')+'</div>'+(hr?'<div class="h">'+hr+'</div>':'')}
+e.innerHTML='<div class="wc">'+w[0]+' <b>'+Math.round(c.temperature_2m)+'°</b>'+(wx.name?'<small>'+esc(wx.name.split(',')[0])+'</small>':'')+'</div><div class="wf"><div>'+(wx.name?'📍 '+wx.name+' · ':'')+w[0]+' <b>'+Math.round(c.temperature_2m)+'°C</b> · '+w[1]+' · pocitově '+Math.round(c.apparent_temperature)+'°</div>'
++'<div class="h"><span>💧 '+Math.round(c.relative_humidity_2m)+' %</span><span>💨 '+Math.round(c.wind_speed_10m)+' km/h</span><span>🧭 '+Math.round(c.surface_pressure)+' hPa</span>'+(d.temperature_2m_max?'<span>⬇ '+Math.round(d.temperature_2m_min[0])+'° ⬆ '+Math.round(d.temperature_2m_max[0])+'°</span><span>🌅 '+d.sunrise[0].slice(11,16)+' 🌇 '+d.sunset[0].slice(11,16)+'</span>':'')+'</div>'+(hr?'<div class="h">'+hr+'</div>':'')+'</div>'}
 function find(q){q=(q||'').trim();if(!q)return;setLoc('Hledám…');
 fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=1&language=cs').then(function(r){return r.json()}).then(function(j){var r=j.results&&j.results[0];if(!r){setLoc('Město nenalezeno');return}
 C.loc='manual';C.lat=r.latitude;C.lon=r.longitude;C.city=r.name+(r.country_code?', '+r.country_code:'');save();setLoc('Ručně: '+C.city);wxLoad(true)}).catch(function(){setLoc('Hledání se nepodařilo')})}
+
+/* ── Rádio (mini přehrávač) ── */
+function radioOn(key){if(!hasRadio())return;try{
+if(!key&&radioState.status==='paused'){radioToggle();return}
+var s=stKey(key||C.rs),f;
+if(s)f=_alFind({list:s.list,name:s.name});else if(radioState.playR&&radioState.playCountry)f={k:radioState.playCountry,idx:radioState.playIdx};else f={k:'cz',idx:0};
+if(radioState.country!==f.k)switchRadioCountry(f.k);
+radioState.skipCount=0;radioState.dir=1;radioStart(f.idx,false)}catch(e){}}
+function radPaint(){var e=$('ckRad');if(!e)return;var on=hasRadio()&&radioState.status!=='idle',st=on?radioState.status:'',r=on?radioState.playR:null,left=0;
+try{left=(typeof radioSleep!=='undefined'&&radioSleep.end)?radioSleep.end-Date.now():0}catch(x){}
+var k=[on,st,r&&r.name,left>0,pickOpen].join('|');
+if(k!==radKey){radKey=k;$('ckRb').classList.toggle('act',on);
+if(!on){e.style.display='none';pickOpen=0}else{
+var tx={connecting:'⏳ Připojuji…',playing:'● Hraje',paused:'⏸ Pozastaveno',buffering:'⏳ Načítám…',error:'❌ Nefunguje'}[st]||'',pl=(st==='playing'||st==='connecting'||st==='buffering');
+e.style.display='block';
+e.innerHTML='<div class="nm">📻 '+esc(r?r.name:'Rádio')+'</div><div class="sm">'+tx+'</div><div class="rw"><button class="ckb" data-a="rpv">⏮</button><button class="ckb" data-a="rpt">'+(pl?'⏸':'▶')+'</button><button class="ckb" data-a="rps">⏹</button><button class="ckb" data-a="rpn">⏭</button><button class="ckb'+(left>0?' act':'')+'" data-a="rsl">😴</button></div>'
++(left>0?'<div class="sm">😴 vypne se za <span id="ckRt"></span></div>':'')
++(pickOpen?'<div class="rw">'+[15,30,45,60,90].map(function(m){return'<button class="ckb" data-a="rsm" data-m="'+m+'">'+m+'</button>'}).join('')+(left>0?'<button class="ckb" data-a="rsx">✕</button>':'')+'</div><div class="sm">minut do vypnutí rádia</div>':'')}}
+var t=$('ckRt');if(t&&left>0){var v=fm(left);if(t.textContent!==v)t.textContent=v}}
 
 /* ── Budík ── */
 function ac(){if(!actx){try{actx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(actx&&actx.state==='suspended')actx.resume().catch(function(){});return actx}
@@ -69126,14 +69168,17 @@ else if(C.snd==='bell'){beep(523,1.6,g);beep(784,1.6,g*.7)}
 else{beep(440,.9,g);setTimeout(function(){beep(554,.9,g)},450)}
 try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
 function stopSound(){clearInterval(sndT);sndT=0}
-function startRing(a){if(!isOpen)openClock();ringing=1;ringT0=Date.now();snoozeAt=0;
-$('ckRing').innerHTML='<div class="rt">⏰ '+a.t+'</div><button class="ckb" data-a="snz">😴 Odložit o '+C.snooze+' min</button><button class="ckb st" data-a="stp">⏹ Vypnout</button>';
-$('ckRing').classList.add('on');stopSound();sndOnce();sndT=setInterval(sndOnce,1500)}
-function stopRing(){stopSound();ringing=0;snoozeAt=0;var r=$('ckRing');if(r)r.classList.remove('on')}
+function startRing(a){if(!isOpen)openClock();ringing=1;ringA=a;ringT0=Date.now();snoozeAt=0;var rad=!!(a.r&&hasRadio()),s=stKey(a.r);
+$('ckRing').innerHTML='<div class="rt">⏰ '+a.t+'</div>'+(rad?'<div class="rl">📻 '+esc(s?s.name:'Rádio')+'</div>':'')+'<button class="ckb" data-a="snz">😴 Odložit o '+C.snooze+' min</button><button class="ckb st" data-a="stp">⏹ Vypnout</button>';
+$('ckRing').classList.add('on');stopSound();clearInterval(fadeT);clearTimeout(fbT);
+if(rad){radioOn(a.r);try{var au=document.getElementById('radioAudio'),t0=Date.now();if(au){au.volume=.05;fadeT=setInterval(function(){try{au.volume=Math.min(1,.05+(Date.now()-t0)/6e4);if(au.volume>=1)clearInterval(fadeT)}catch(e){clearInterval(fadeT)}},2000)}}catch(e){}
+fbT=setTimeout(function(){if(ringing&&radioState.status!=='playing'&&!sndT){sndOnce();sndT=setInterval(sndOnce,1500)}},15000)}
+else{sndOnce();sndT=setInterval(sndOnce,1500)}}
+function stopRing(){stopSound();clearInterval(fadeT);clearTimeout(fbT);if(ringing&&ringA&&ringA.r&&hasRadio()){try{stopRadio()}catch(e){}}ringing=0;snoozeAt=0;ringA=null;var r=$('ckRing');if(r)r.classList.remove('on')}
 setInterval(function(){var n=new Date(),hm=p2(n.getHours())+':'+p2(n.getMinutes()),k=n.getFullYear()+'-'+n.getMonth()+'-'+n.getDate()+' '+hm;
 C.alarms.forEach(function(a){if(a.on&&a.t===hm&&a.last!==k&&(!a.d.length||a.d.indexOf(n.getDay())>=0)){a.last=k;if(!a.d.length)a.on=0;save();startRing(a)}});
-if(snoozeAt&&Date.now()>=snoozeAt)startRing({t:hm});
-if(ringing&&Date.now()-ringT0>18e4)stopRing()},1000);
+if(snoozeAt&&Date.now()>=snoozeAt)startRing(ringA||{t:hm});
+if(ringing&&!(ringA&&ringA.r)&&Date.now()-ringT0>18e4)stopRing()},1000);
 })();
 </script>
 </body>
