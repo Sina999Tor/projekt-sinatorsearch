@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-17r">
+<meta name="sinator-version" content="2026-12-17s">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8419,6 +8419,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-17s', date: '18. 12. 2026', items: [
+            { text: '📺 Program: české kanály hledají program i pod klíči bez koncovky země (open-epg); v Programu je vidět stav stahování EPG zdrojů' }
+        ] },
         { version: '2026-12-17r', date: '18. 12. 2026', items: [
             { text: '📺 Program: přidán doplňkový zdroj EPG open-epg.com (česká Nova a další), duplicitní pořady se slučují' }
         ] },
@@ -32299,6 +32302,7 @@ function _tvEpgCountry(ch) {
     return id ? id[1].toLowerCase() : '';
 }
 const _tvEpgCzSkIdx = new WeakMap();
+const _tvEpgAnyIdx = new WeakMap();
 // Zdrojové XML občas pod .cz klíčem drží zahraniční program (např. NovaTV.cz = chorvatská Nova TV).
 // Chorvatské/srbské tituly poznáme podle znaků ć/đ a typických slov, které česky nejsou.
 const _tvEpgForeignCache = new WeakMap();
@@ -32332,9 +32336,29 @@ function _tvEpgCzSk(epg, ch) {
             _tvEpgCzSkIdx.set(epg, idx);
         }
         // nejdřív podle názvu ("CZ| NOVA HD" → nova), až potom podle tvg-id
-        const hit = idx[_tvEpgNormalizeName(ch.name || '')] || idx[_tvEpgNormalizeName(ch.id || '')];
+        const nN = _tvEpgNormalizeName(ch.name || ''), nI = _tvEpgNormalizeName(ch.id || '');
+        const cands = [nN, nI, 'tv' + nN, nN.replace(/^tv/, '')].filter(Boolean);
+        // 1) klíče s .cz/.sk, 2) klíče bez koncovky země (např. open-epg "Nova", "TV Nova")
+        let any = _tvEpgAnyIdx.get(epg);
+        if (!any) {
+            any = {};
+            for (const k in epg) {
+                if (/\.[a-z]{2}\d*$/i.test(k) && !/\.(cz|sk)\d*$/i.test(k)) continue;   // cizí země
+                if (/\.(cz|sk)\d*$/i.test(k)) continue;
+                const key = _tvEpgNormalizeName(k);
+                if (key && !any[key]) any[key] = { p: epg[k], k: k };
+            }
+            _tvEpgAnyIdx.set(epg, any);
+        }
+        let hit = null;
+        for (const src of [idx, any]) {
+            for (const c of cands) {
+                const h = src[c];
+                if (h && h.p && h.p.length && !_tvEpgLooksForeign(h.p)) { hit = h; break; }
+            }
+            if (hit) break;
+        }
         _tvEpgCzSk.lastKey = hit ? hit.k : '';
-        if (hit && _tvEpgLooksForeign(hit.p)) { _tvEpgCzSk.lastKey = ''; return null; }
         return hit && hit.p && hit.p.length ? hit.p : null;
     } catch (e) { return null; }
 }
@@ -48985,13 +49009,18 @@ function renderEpgFiltered(now) {
     } else {
         const listEl = document.getElementById('tvProgramList');
         if(listEl) listEl.innerHTML = '<div style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:20px;">'
-            + (_q ? '🔎 Žádný kanál neodpovídá hledání „' + _epgEscapeHtml(_qInp.value) + '“.' : '⚠️ Žádný program nenalezen v lokálních XML datech.<br><br>')
+            + (_q ? '🔎 Žádný kanál neodpovídá hledání „' + _epgEscapeHtml(_qInp.value) + '“.' + _epgDiagHtml() : '⚠️ Žádný program nenalezen v lokálních XML datech.<br><br>')
             + '<a href="https://tv.seznam.cz" target="_blank" style="color:#00b4d8;">📋 tv.seznam.cz</a> &nbsp;'
             + '<a href="https://mujtvprogram.cz" target="_blank" style="color:#00b4d8;">📋 mujtvprogram.cz</a>'
             + '</div>';
     }
 }
 
+function _epgDiagHtml() {
+    const d = tvState && tvState._epgXmlDiag;
+    if (!d || !d.length) return '';
+    return '<div style="font-size:0.58rem;opacity:.5;line-height:1.5;padding:6px 10px;">🛠 EPG zdroje:<br>' + d.map(x => _epgEscapeHtml(x)).join('<br>') + '</div>';
+}
 function renderTvProgram(items, now) {
     const listEl = document.getElementById('tvProgramList');
     if(!listEl || !items.length) return;
@@ -49011,7 +49040,7 @@ function renderTvProgram(items, now) {
     // Vyprázdni pole s daty pro klik — plní se znovu níže při stavbě HTML.
     window._epgClickData = [];
 
-    let html = '';
+    let html = tvState._epgActiveChannel ? _epgDiagHtml() : '';
     for(const [chName, progs] of Object.entries(byChannel)) {
 
         if(isAllMode) {
