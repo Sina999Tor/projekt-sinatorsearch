@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-19n">
+<meta name="sinator-version" content="2026-12-19o">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -2778,6 +2778,14 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                     2. Spusť <b>Sinator</b>. Profily a nastavení přeneseš přes <b>Záloha dat</b> (Export / Import) nebo <b>Spárovat</b> (kód).<br>
                     3. Aby se pozvánky otevíraly rovnou v aplikaci: Nastavení telefonu → Aplikace → Sinator → Otevírat ve výchozím nastavení → povol <b>sinator.vercel.app</b>.
                 </div>
+            </div>
+            <div class="settings-divider"></div>
+            <div class="settings-section" id="pairDevSection" style="background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:14px 16px;">
+                <span class="settings-label" style="color:#38bdf8;">🔗 Správa spárovaných zařízení</span>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin:6px 0 10px;line-height:1.5;">Appku můžeš mít spárovanou s víc zařízeními naráz (ložnice, obývák, mobil…). Tlačítko <b>Sync se všemi</b> synchronizuje oblíbené, složky, podcasty a YouTube kanály napříč všemi najednou. Další zařízení spáruješ kódem v Nápovědě.</div>
+                <div data-pair="link"></div>
+                <div data-pair="msg" style="font-size:0.8rem;margin-top:10px;line-height:1.45;color:var(--text-muted);"></div>
+                <button class="settings-btn-small" onclick="openTvHelp()" style="width:100%;margin-top:12px;">➕ Spárovat další zařízení (kód)</button>
             </div>
             <div class="settings-divider"></div>
             <div class="settings-section">
@@ -8424,6 +8432,10 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-19o', date: '19. 12. 2026', items: [
+            { text: '🔗 Správa spárovaných zařízení: appku teď můžeš mít spárovanou s víc zařízeními naráz (ložnice, obývák, mobil…). Nastavení → Aplikace → „Správa spárovaných zařízení“ (a v Nápovědě u Spárovat): u každého zařízení jde přejmenovat, odeslat / načíst data a odpárovat. Nové spárování už to staré nezruší' },
+            { text: '🔄 Sync (mobil i TV) teď synchronizuje oblíbené, složky, podcasty a YouTube kanály napříč všemi spárovanými zařízeními najednou; změny se přes zařízení šíří dál, takže se časem srovnají všechna' }
+        ] },
         { version: '2026-12-19n', date: '19. 12. 2026', items: [
             { admin: true, text: '📨 Admin → Aktualizace → Odeslat jednomu: teď jde odeslat verzi i jinému Adminu level 2 (např. když má rozbitou aktualizaci). Admin 2 přijme jen odeslání určené jemu; odeslání „všem“ dál ignoruje. Když běžná aktualizace selže, provede se čistá' }
         ] },
@@ -24656,7 +24668,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
     }
     // Balíček pro přenos = stejná struktura jako „Plná záloha“, ale bez cache a bez nastavení TV režimu / profilů daného zařízení
     // Identita zařízení se při párování NIKDY nepřenáší: každé zařízení si drží vlastní název, ID, přístup a admin režim
-    const _PAIR_SKIP = /^(sinator_(user_nick|d_nick|nick_locked|nick_rename|access_granted|access_revoked|iptv_allowed|access_nick|app_unlocked|auth_token|device_id|pair_link|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
+    const _PAIR_SKIP = /^(sinator_(user_nick|d_nick|nick_locked|nick_rename|access_granted|access_revoked|iptv_allowed|access_nick|app_unlocked|auth_token|device_id|pair_links?|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
     function _pairSanitize(d) {
         if (d && d.raw && typeof d.raw === 'object') Object.keys(d.raw).forEach(k => { if (_PAIR_SKIP.test(k)) delete d.raw[k]; });
         if (d && d.settings) d.settings.nick = '';
@@ -24693,8 +24705,8 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         if (/permission/i.test(m)) return 'Firebase nepovolil zápis do cesty „pair“. V konzoli Firebase (Realtime Database → Rules) přidej: "pair": { "$id": { ".read": true, ".write": true } }';
         return 'Chyba sdíleného úložiště: ' + m;
     }
-    // ── Trvalé spárování: po úspěšném přenosu kódem si obě zařízení pamatují, s kým jsou spárovaná (zařízení + uživatel) ──
-    const _LINK_KEY = 'sinator_pair_link';
+    // ── Trvalé spárování: po přenosu kódem si zařízení pamatují, s kým jsou spárovaná. Zařízení může být spárováno s VÍCE zařízeními (ložnice, obývák, mobil…) ──
+    const _LINK_KEY = 'sinator_pair_links', _LINK_OLD = 'sinator_pair_link';
     function _myNick() { try { return (_store.getItem('sinator_user_nick') || _store.getItem('sinator_d_nick') || '').trim(); } catch (e) { return ''; } }
     function _devLabel() {
         const ua = navigator.userAgent || '';
@@ -24703,13 +24715,26 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         try { if ((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone) return 'PWA (nainstalovaná appka)'; } catch (e) {}
         return 'Web (prohlížeč)';
     }
-    function _linkGet() { try { const v = JSON.parse(localStorage.getItem(_LINK_KEY) || 'null'); return v && v.id ? v : null; } catch (e) { return null; } }
-    function _linkSet(l) { try { if (l) localStorage.setItem(_LINK_KEY, JSON.stringify(l)); else localStorage.removeItem(_LINK_KEY); } catch (e) {} }
+    function _linksGet() {
+        try {
+            let v = JSON.parse(localStorage.getItem(_LINK_KEY) || 'null');
+            if (!Array.isArray(v)) {   // přechod ze starého jediného spárování
+                v = [];
+                try { const o = JSON.parse(localStorage.getItem(_LINK_OLD) || 'null'); if (o && o.id) v.push(o); } catch (e) {}
+                localStorage.setItem(_LINK_KEY, JSON.stringify(v)); localStorage.removeItem(_LINK_OLD);
+            }
+            return v.filter(x => x && x.id);
+        } catch (e) { return []; }
+    }
+    function _linksSet(a) { try { localStorage.setItem(_LINK_KEY, JSON.stringify(a || [])); } catch (e) {} }
+    function _linkGet(id) { const a = _linksGet(); return id ? (a.find(x => x.id === id) || null) : (a[0] || null); }
+    function _linkPatch(id, fn) { const a = _linksGet(), l = a.find(x => x.id === id); if (!l) return null; fn(l); _linksSet(a); return l; }
+    function _linkName(l) { return l.label || (l.peerDev || 'Neznámé zařízení'); }
     function _rid(n) { return Array.from(crypto.getRandomValues(new Uint8Array(n))).map(b => b.toString(16).padStart(2, '0')).join(''); }
     function _pairLinkSave(o) {
-        const old = _linkGet();
-        if (old && old.id !== o.id && window._pairNet) { try { window._pairNet.put('L' + old.id, { off: 1, t: Date.now() }); } catch (e) {} }
-        _linkSet({ id: o.id, key: o.key || '', role: o.role, peerNick: o.peerNick || '', peerDev: o.peerDev || '', since: Date.now(), last: 0 });
+        const a = _linksGet().filter(x => x.id !== o.id);
+        a.push({ id: o.id, key: o.key || '', role: o.role, peerNick: o.peerNick || '', peerDev: o.peerDev || '', label: '', since: Date.now(), last: 0 });
+        _linksSet(a);
     }
     window.sinPair = {
         // Přijímač: vytvoří kód a čeká, až ho druhé zařízení zadá a pošle data
@@ -24766,66 +24791,99 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             ui.status('✅ Odesláno. Na druhém zařízení potvrď načtení.', 'ok');
             return true;
         },
-        getLink: _linkGet,
+        getLink: id => _linkGet(id),
+        getLinks: _linksGet,
+        linkName: _linkName,
         myDevice: _devLabel,
-        // Druhé zařízení mohlo spárování zrušit → zjistit a zapomenout
-        async checkOff() {
-            const l = _linkGet(); if (!l || !window._pairNet) return false;
-            try { const r = await window._pairNet.get('L' + l.id); if (r && r.off) { _linkSet(null); return true; } } catch (e) {}
-            return false;
+        rename(id, label) { _linkPatch(id, l => { l.label = String(label || '').trim().slice(0, 40); }); },
+        // Druhé zařízení mohlo spárování zrušit → zjistit a zapomenout (bez id zkontroluje všechna, vrátí počet odebraných)
+        async checkOff(id) {
+            const ls = id ? [_linkGet(id)].filter(Boolean) : _linksGet();
+            if (!ls.length || !window._pairNet) return id ? false : 0;
+            let n = 0;
+            for (const l of ls) { try { const r = await window._pairNet.get('L' + l.id); if (r && r.off) { _linksSet(_linksGet().filter(x => x.id !== l.id)); n++; } } catch (e) {} }
+            return id ? n > 0 : n;
         },
-        async unlink() {
-            const l = _linkGet(); if (!l) return;
-            _linkSet(null);
+        async unlink(id) {
+            const l = _linkGet(id); if (!l) return;
+            _linksSet(_linksGet().filter(x => x.id !== l.id));
             try { if (window._pairNet) { await window._pairNet.put('L' + l.id, { off: 1, t: Date.now() }); await window._pairNet.remove('Q' + await _pairId('lnk:' + l.id + ':' + l.role)); } } catch (e) {}
         },
         // Odeslání dat spárovanému zařízení bez kódu (šifrováno klíčem ze spárování)
-        async push(ui) {
-            const l = _linkGet(); if (!l || !l.key) { ui.status('Spárování nemá uložený klíč – spáruj zařízení znovu kódem.', 'err'); return false; }
+        async push(ui, id) {
+            const l = _linkGet(id); if (!l || !l.key) { ui.status('Spárování nemá uložený klíč – spáruj zařízení znovu kódem.', 'err'); return false; }
             if (!window._pairNet) { ui.status('Sdílené úložiště se nenačetlo. Zkontroluj internet.', 'err'); return false; }
             try {
-                ui.status('Připravuji a šifruji data…', 'wait');
+                ui.status('Připravuji a šifruji data pro „' + _linkName(l) + '“…', 'wait');
                 const env = await _pairEncrypt(l.key, _pairBuildBackup());
                 await window._pairNet.put('Q' + await _pairId('lnk:' + l.id + ':' + l.role), Object.assign({ t: Date.now(), fn: _myNick(), fd: _devLabel() }, env));
-                l.last = Date.now(); _linkSet(l);
-                ui.status('✅ Odesláno spárovanému zařízení. Tam klepni na „Načíst data“.', 'ok'); return true;
+                _linkPatch(l.id, x => { x.last = Date.now(); });
+                ui.status('✅ Odesláno zařízení „' + _linkName(l) + '“. Tam klepni na „Načíst data“.', 'ok'); return true;
             } catch (e) { ui.status(_pairFbErr(e), 'err'); return false; }
         },
-        async pull(ui) {
-            const l = _linkGet(); if (!l || !l.key) { ui.status('Spárování nemá uložený klíč – spáruj zařízení znovu kódem.', 'err'); return false; }
+        async pushAll(ui) {
+            const ls = _linksGet().filter(l => l.key);
+            if (!ls.length) { ui.status('Zatím není spárováno žádné zařízení.', 'err'); return false; }
+            let ok = 0;
+            for (const l of ls) { if (await this.push({ status() {} }, l.id)) ok++; }
+            ui.status(ok === ls.length ? '✅ Odesláno všem spárovaným zařízením (' + ok + '). Na nich klepni na „Načíst data“.' : 'Odesláno ' + ok + ' z ' + ls.length + ' zařízení.', ok === ls.length ? 'ok' : 'err');
+            return ok > 0;
+        },
+        async pull(ui, id) {
+            const l = _linkGet(id); if (!l || !l.key) { ui.status('Spárování nemá uložený klíč – spáruj zařízení znovu kódem.', 'err'); return false; }
             if (!window._pairNet) { ui.status('Sdílené úložiště se nenačetlo. Zkontroluj internet.', 'err'); return false; }
             let rec, d;
             try {
-                if (await this.checkOff()) { ui.status('Druhé zařízení spárování zrušilo.', 'err'); return false; }
+                if (await this.checkOff(l.id)) { ui.status('Druhé zařízení spárování zrušilo.', 'err'); return false; }
                 rec = await window._pairNet.get('Q' + await _pairId('lnk:' + l.id + ':' + (l.role === 's' ? 'r' : 's')));
             } catch (e) { ui.status(_pairFbErr(e), 'err'); return false; }
             if (!rec || !rec.c) { ui.status('Spárované zařízení zatím nic neodeslalo. Tam klepni na „Odeslat data“.', 'err'); return false; }
             try { d = _pairSanitize(await _pairDecrypt(l.key, rec)); } catch (e) { ui.status('Data se nepodařilo dešifrovat: ' + (e.message || e), 'err'); return false; }
-            if (rec.fn || rec.fd) { l.peerNick = rec.fn || l.peerNick; l.peerDev = rec.fd || l.peerDev; }
-            l.last = Date.now(); _linkSet(l);
-            if (!confirm('Načíst data ze spárovaného zařízení (' + (l.peerDev || '?') + ' · ' + (l.peerNick || '?') + ', odesláno ' + new Date(rec.t || Date.now()).toLocaleString('cs-CZ') + ')?\n\nPřepíše se současné nastavení a historie.')) { ui.status('Zrušeno.', 'err'); return false; }
+            _linkPatch(l.id, x => { if (rec.fn || rec.fd) { x.peerNick = rec.fn || x.peerNick; x.peerDev = rec.fd || x.peerDev; } x.last = Date.now(); });
+            if (!confirm('Načíst data ze zařízení „' + _linkName(l) + '“ (' + (rec.fd || l.peerDev || '?') + ' · ' + (rec.fn || l.peerNick || '?') + ', odesláno ' + new Date(rec.t || Date.now()).toLocaleString('cs-CZ') + ')?\n\nPřepíše se současné nastavení a historie.')) { ui.status('Zrušeno.', 'err'); return false; }
             delete d.pairLink;
             ui.status('Nahrávám…', 'wait');
             importBackup({ files: [new File([JSON.stringify(d)], 'pair.json', { type: 'application/json' })] });
             return true;
         }
     };
+    function _pe(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     function _linkHtml() {
-        const l = _linkGet();
-        if (!l) return '<div style="font-size:.85rem;opacity:.8;line-height:1.5;">🔓 Zatím není spárováno žádné zařízení. Po zadání kódu se spárování zapamatuje.</div>';
+        const ls = _linksGet();
+        if (!ls.length) return '<div style="font-size:.85rem;opacity:.8;line-height:1.5;">🔓 Zatím není spárováno žádné zařízení. Po zadání kódu se spárování zapamatuje. Spárovat jde víc zařízení naráz (ložnice, obývák, mobil…).</div>';
         const fm = t => t ? new Date(t).toLocaleString('cs-CZ') : '—';
-        return '<div style="font-size:.9rem;line-height:1.6;">🔗 <b>Spárováno</b> s: <b>' + (l.peerDev || 'neznámé zařízení') + '</b><br>👤 Uživatel: <b>' + (l.peerNick || '(bez jména)') + '</b><br><span style="opacity:.7;font-size:.8rem;">Od: ' + fm(l.since) + ' · poslední výměna dat: ' + fm(l.last) + '</span></div>' +
-            '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><button type="button" class="settings-btn-small" onclick="pairLinkPush()">⬆ Odeslat data</button><button type="button" class="settings-btn-small" onclick="pairLinkPull()">⬇ Načíst data</button><button type="button" class="settings-btn-small" style="border-color:#f87171;color:#fca5a5;" onclick="pairUnlink()">❌ Odpárovat</button></div>';
+        const B = 'class="settings-btn-small"';
+        let h = '<div style="font-size:.85rem;opacity:.85;margin-bottom:8px;">🔗 Spárovaná zařízení: <b>' + ls.length + '</b></div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;"><button type="button" ' + B + ' style="flex:1;min-width:140px;" onclick="sinSyncAllUi(this)">🔄 Sync se všemi</button><button type="button" ' + B + ' style="flex:1;min-width:140px;" onclick="pairLinkPushAll()">⬆ Odeslat data všem</button></div>';
+        ls.forEach(l => {
+            const id = _pe(l.id), sub = (l.label ? (l.peerDev || 'neznámé zařízení') + ' · ' : '') + (l.peerNick || '(bez jména)');
+            h += '<div style="padding:10px 12px;margin-bottom:8px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);">' +
+                '<div style="font-size:.95rem;font-weight:700;">📱 ' + _pe(_linkName(l)) + '</div>' +
+                '<div style="font-size:.8rem;opacity:.85;">👤 ' + _pe(sub) + '</div>' +
+                '<div style="opacity:.65;font-size:.72rem;margin-top:2px;">Od: ' + fm(l.since) + ' · poslední výměna: ' + fm(l.last) + '</div>' +
+                '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' +
+                '<button type="button" ' + B + ' onclick="pairLinkPush(\'' + id + '\')">⬆ Odeslat</button>' +
+                '<button type="button" ' + B + ' onclick="pairLinkPull(\'' + id + '\')">⬇ Načíst</button>' +
+                '<button type="button" ' + B + ' onclick="pairLinkRename(\'' + id + '\')">✏️ Přejmenovat</button>' +
+                '<button type="button" ' + B + ' style="border-color:#f87171;color:#fca5a5;" onclick="pairUnlink(\'' + id + '\')">❌ Odpárovat</button></div></div>';
+        });
+        return h;
     }
     let _linkShown = null;
     window.pairRenderLink = function () { const h = _linkHtml(); if (h === _linkShown && _pq('link').every(el => el.innerHTML)) return; _linkShown = h; _pq('link').forEach(el => { el.innerHTML = h; }); };
-    window.pairLinkCheck = async function () { try { if (await window.sinPair.checkOff()) _pairStatus('Druhé zařízení spárování zrušilo.', 'err'); } catch (e) {} window.pairRenderLink(); };
-    window.pairLinkPush = async function () { await window.sinPair.push({ status: _pairStatus }); window.pairRenderLink(); };
-    window.pairLinkPull = async function () { await window.sinPair.pull({ status: _pairStatus }); window.pairRenderLink(); };
-    window.pairUnlink = async function () {
-        const l = _linkGet(); if (!l) return;
-        if (!confirm('Odpárovat od zařízení „' + (l.peerDev || '?') + ' · ' + (l.peerNick || '?') + '“?\nData v obou zařízeních zůstanou, jen se přestanou vyměňovat.')) return;
-        await window.sinPair.unlink(); _pairStatus('Odpárováno.', 'ok'); window.pairRenderLink();
+    window.pairLinkCheck = async function () { try { const n = await window.sinPair.checkOff(); if (n) _pairStatus(n === 1 ? 'Jedno zařízení spárování zrušilo – odebráno ze seznamu.' : n + ' zařízení spárování zrušila – odebrána ze seznamu.', 'err'); } catch (e) {} window.pairRenderLink(); };
+    window.pairLinkPush = async function (id) { await window.sinPair.push({ status: _pairStatus }, id); window.pairRenderLink(); };
+    window.pairLinkPushAll = async function () { await window.sinPair.pushAll({ status: _pairStatus }); window.pairRenderLink(); };
+    window.pairLinkPull = async function (id) { await window.sinPair.pull({ status: _pairStatus }, id); window.pairRenderLink(); };
+    window.pairLinkRename = function (id) {
+        const l = _linkGet(id); if (!l) return;
+        const v = prompt('Název zařízení (např. Ložnice, Obývák, Honzův mobil).\nPrázdné = původní název.', l.label || ''); if (v === null) return;
+        window.sinPair.rename(id, v); window.pairRenderLink();
+    };
+    window.pairUnlink = async function (id) {
+        const l = _linkGet(id); if (!l) return;
+        if (!confirm('Odpárovat od zařízení „' + _linkName(l) + ' · ' + (l.peerNick || '?') + '“?\nData v obou zařízeních zůstanou, jen se přestanou vyměňovat.')) return;
+        await window.sinPair.unlink(id); _pairStatus('Odpárováno.', 'ok'); window.pairRenderLink();
     };
     setInterval(() => { try { if (_pq('link').length) window.pairRenderLink(); } catch (e) {} }, 3000);
     setTimeout(() => { try { window.pairLinkCheck(); } catch (e) {} }, 4000);
@@ -24944,38 +25002,45 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
     // Oblíbené (filmy/seriály, herci, kolekce) a složky jsou jen lokální → slučují se přes šifrovaný záznam,
     // jehož adresa i klíč se odvozují z klíče Sinator backendu (znají ho jen zařízení se stejným backendem).
     // Slučování je jen přidávací: co jedno zařízení má a druhé ne, se doplní (smazání se nepřenáší).
+    // Sync probíhá přes každý „kanál“: sdílený záznam Sinator backendu (stejný klíč = stejné zařízení uživatele) a navíc
+    // záznam každého spárovaného zařízení (šifrovaný klíčem ze spárování). Nejdřív se ze všech kanálů vezme to, co chybí, a pak se
+    // sloučený stav zapíše zpět do všech → změna dojde přes zařízení dál ke všem.
     window.sinSyncExtras = async function () {
-        const out = { ok: false, added: 0, ratings: 0, lists: 0, why: '' };
+        const out = { ok: false, added: 0, ratings: 0, lists: 0, devices: 0, failed: 0, backend: false, why: '' };
         try {
-            if (typeof myBackendReady !== 'function' || !myBackendReady()) { out.why = 'backend'; return out; }
+            const backend = typeof myBackendReady === 'function' && myBackendReady();
+            try { await window.sinPair.checkOff(); } catch (e) {}
+            const links = _linksGet().filter(l => l.key);
+            if (!backend && !links.length) { out.why = 'backend'; return out; }
+            out.backend = !!backend;
             // 1) backend: vyčistit cache a znovu načíst hodnocení, seznamy a watchlist
-            try { if (typeof myApiCacheClear === 'function') myApiCacheClear(); } catch (e) {}
-            try { window._sinListCache = {}; } catch (e) {}
-            try {
-                const rs = await Promise.all([
-                    typeof myRatingsGet === 'function' ? myRatingsGet('movies').catch(() => []) : [],
-                    typeof myRatingsGet === 'function' ? myRatingsGet('shows').catch(() => []) : [],
-                    typeof myListsGet === 'function' ? myListsGet().catch(() => []) : [],
-                    typeof myWatchlistGet === 'function' ? myWatchlistGet().catch(() => []) : []
-                ]);
-                const len = v => Array.isArray(v) ? v.length : ((v && v.lists && v.lists.length) || 0);
-                out.ratings = len(rs[0]) + len(rs[1]); out.lists = len(rs[2]);
-            } catch (e) {}
-            // 2) lokální oblíbené a složky přes sdílený šifrovaný záznam
+            if (backend) {
+                try { if (typeof myApiCacheClear === 'function') myApiCacheClear(); } catch (e) {}
+                try { window._sinListCache = {}; } catch (e) {}
+                try {
+                    const rs = await Promise.all([
+                        typeof myRatingsGet === 'function' ? myRatingsGet('movies').catch(() => []) : [],
+                        typeof myRatingsGet === 'function' ? myRatingsGet('shows').catch(() => []) : [],
+                        typeof myListsGet === 'function' ? myListsGet().catch(() => []) : [],
+                        typeof myWatchlistGet === 'function' ? myWatchlistGet().catch(() => []) : []
+                    ]);
+                    const len = v => Array.isArray(v) ? v.length : ((v && v.lists && v.lists.length) || 0);
+                    out.ratings = len(rs[0]) + len(rs[1]); out.lists = len(rs[2]);
+                } catch (e) {}
+            }
+            // 2) lokální oblíbené a složky přes sdílené šifrované záznamy
             if (!window.crypto || !crypto.subtle || !window._pairNet) { out.why = 'net'; out.ok = true; return out; }
-            const secret = myBackendKey();
-            const id = 'sy' + await _pairId('sync:' + secret);
+            const chans = [];
+            if (backend) { const sec = myBackendKey(); chans.push({ id: 'sy' + await _pairId('sync:' + sec), secret: sec, link: '' }); }
+            for (const l of links) chans.push({ id: 'sl' + await _pairId('slink:' + l.id), secret: l.key, link: l.id });
             const keyOf = (o, t) => (t ? (o.type || 'movie') + ':' : '') + (o.id != null ? o.id : (o.name || o.title || ''));
             const merge = (loc, rem, t) => { const have = new Set(loc.map(x => keyOf(x, t))); let n = 0; (Array.isArray(rem) ? rem : []).forEach(x => { if (x && typeof x === 'object' && !have.has(keyOf(x, t))) { loc.push(x); have.add(keyOf(x, t)); n++; } }); return n; };
-            let rem = null;
-            try { const rec = await window._pairNet.get(id); if (rec && rec.c) rem = await _pairDecrypt(secret, rec); } catch (e) { rem = null; }
-            let sl = []; try { sl = JSON.parse(localStorage.getItem('sinator_slozky') || '[]'); } catch (e) {}
-            if (!Array.isArray(sl)) sl = [];
-            if (!Array.isArray(state.favs)) state.favs = [];
-            if (!Array.isArray(state.actorFavs)) state.actorFavs = [];
-            if (!Array.isArray(state.collFavs)) state.collFavs = [];
-            let added = 0;
-            if (rem) {
+            const lsArr = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+            const mergeIn = rem => {
+                let sl = lsArr('sinator_slozky'), added = 0;
+                if (!Array.isArray(state.favs)) state.favs = [];
+                if (!Array.isArray(state.actorFavs)) state.actorFavs = [];
+                if (!Array.isArray(state.collFavs)) state.collFavs = [];
                 added += merge(state.favs, rem.favs, true);
                 added += merge(state.actorFavs, rem.actors, false);
                 added += merge(state.collFavs, rem.coll, false);
@@ -24985,8 +25050,8 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                     if (!lf) { sl.push(rf); added++; }
                     else { if (!Array.isArray(lf.items)) lf.items = []; added += merge(lf.items, rf.items, true); }
                 });
-                [['sinator_podcasts', rem.pod], ['sinator_ytchannels', rem.yt], ['sinator_jukebox', rem.jb]].forEach(function (p) {   // podcasty a YouTube kanály (jen doplnění chybějících)
-                    let loc = []; try { loc = JSON.parse(localStorage.getItem(p[0]) || '[]'); } catch (e) {} if (!Array.isArray(loc)) loc = [];
+                [['sinator_podcasts', rem.pod], ['sinator_ytchannels', rem.yt], ['sinator_jukebox', rem.jb]].forEach(function (p) {   // podcasty, YouTube kanály, jukebox (jen doplnění chybějících)
+                    const loc = lsArr(p[0]);
                     const kf = x => x.id || ('n:' + String(x.name || '').toLowerCase()); const have = new Set(loc.map(kf)); let n = 0;
                     (Array.isArray(p[1]) ? p[1] : []).forEach(x => { if (x && x.name && !have.has(kf(x))) { loc.push(x); have.add(kf(x)); n++; } });
                     if (n) { localStorage.setItem(p[0], JSON.stringify(loc)); added += n; }
@@ -24998,11 +25063,26 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                     localStorage.setItem('sinator_slozky', JSON.stringify(sl));
                     try { updateFavBadge(); } catch (e) {}
                 }
+                return added;
+            };
+            // a) vzít ze všech kanálů
+            for (const c of chans) {
+                try {
+                    const rec = await window._pairNet.get(c.id);
+                    if (rec && rec.c) out.added += mergeIn(await _pairDecrypt(c.secret, rec));
+                    c.ok = true;
+                } catch (e) { c.ok = false; if (c.link) out.failed++; }
             }
-            const lsArr = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
-            const env = await _pairEncrypt(secret, { favs: state.favs, actors: state.actorFavs, coll: state.collFavs, slozky: sl, pod: lsArr('sinator_podcasts'), yt: lsArr('sinator_ytchannels'), jb: lsArr('sinator_jukebox'), ts: Date.now() });
-            await window._pairNet.put(id, Object.assign({ t: Date.now() }, env));
-            out.added = added; out.ok = true;
+            // b) zapsat sloučený stav do všech kanálů
+            for (const c of chans) {
+                if (!c.ok) continue;
+                try {
+                    const env = await _pairEncrypt(c.secret, { favs: state.favs, actors: state.actorFavs, coll: state.collFavs, slozky: lsArr('sinator_slozky'), pod: lsArr('sinator_podcasts'), yt: lsArr('sinator_ytchannels'), jb: lsArr('sinator_jukebox'), ts: Date.now() });
+                    await window._pairNet.put(c.id, Object.assign({ t: Date.now() }, env));
+                    if (c.link) { out.devices++; _linkPatch(c.link, l => { l.last = Date.now(); }); }
+                } catch (e) { if (c.link) out.failed++; }
+            }
+            out.ok = true;
             return out;
         } catch (e) { out.why = String((e && e.message) || e); return out; }
     };
@@ -25011,8 +25091,9 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         if (btn) { btn.disabled = true; btn.textContent = '⏳ Synchronizuji…'; }
         const r = await window.sinSyncExtras();
         if (btn) { btn.disabled = false; btn.textContent = orig; }
+        try { window.pairRenderLink(); } catch (e) {}
         if (!r.ok) _pairStatus(r.why === 'backend' ? 'Nejdřív nastav Sinator backend (Nastavení → Klíče) nebo spáruj zařízení.' : 'Synchronizace se nepovedla: ' + (r.why || ''), 'err');
-        else _pairStatus('✅ Synchronizováno. Z druhého zařízení doplněno: ' + r.added + ' položek (oblíbené, složky). Hodnocení: ' + r.ratings + ', seznamy: ' + r.lists + ' (načteno z backendu).', 'ok');
+        else _pairStatus('✅ Synchronizováno' + (r.devices ? ' se spárovanými zařízeními: ' + r.devices : '') + '. Doplněno: ' + r.added + ' položek (oblíbené, složky, podcasty).' + (r.backend ? ' Hodnocení: ' + r.ratings + ', seznamy: ' + r.lists + ' (načteno z backendu).' : '') + (r.failed ? ' ⚠️ Nepovedlo se u ' + r.failed + ' zařízení.' : '') + (r.devices ? ' Ostatní zařízení si změny převezmou při svém Sync.' : ''), r.failed ? 'err' : 'ok');
     };
 
     // ══ WATCHED ══════════════════════════════════════════════════════════════
@@ -60290,7 +60371,7 @@ window.addEventListener('load', function() {
       {key:'apInstall', icon:'📲', name:'Instalace aplikace',            c:'#818cf8', sub:'Na plochu jako samostatná appka', els:[{id:'installAppSection'}]},
       {key:'apPlay',    icon:'▶️', name:'Přehrávání v externí aplikaci', c:'#60a5fa', sub:'Přehrát přes jinou appku',        els:[{label:'Přehrávání v externí aplikaci'}]}].concat(/SinatorTV/i.test(navigator.userAgent) ? [] : [
 {key:'apTv',     icon:'📺', name:'Aplikace pro TV',                c:'#38bdf8', sub:'Stáhnout aplikaci pro Android TV / Google TV', els:[{id:'tvAppSection'}]},
-{key:'apMobile', icon:'📱', name:'Aplikace pro mobil',            c:'#22c55e', sub:'Stáhnout aplikaci pro Android telefon', els:[{id:'mobileAppSection'}]}])},
+{key:'apMobile', icon:'📱', name:'Aplikace pro mobil',            c:'#22c55e', sub:'Stáhnout aplikaci pro Android telefon', els:[{id:'mobileAppSection'}]}]).concat([{key:'apPair', icon:'🔗', name:'Správa spárovaných zařízení', c:'#38bdf8', sub:function(){ var n=0; try{ n=window.sinPair.getLinks().length; }catch(e){} return n ? 'Spárováno: '+n+' · Sync se všemi' : 'Více zařízení, Sync se všemi'; }, els:[{id:'pairDevSection'}]}])},
     security:{container:'swPageSecurity', kids:[
       {key:'secPwd',      icon:'🔐', name:'Přístupové heslo', c:'#ff6b6b', sub:'Heslo k zamčení appky',        els:[{label:'Přístupové heslo'}]},
       {key:'secExplicit', icon:'🔞', name:'Explicitní obsah', c:'#f87171', sub:'Obsah pro dospělé',            els:[{label:'Explicitní obsah'}]}]},
@@ -65508,11 +65589,11 @@ window.sfFrAuto=async function(id,t){
   function plMsg(m, k) { var el = ov.querySelector('#sinTvPmsg'); if (el) { el.textContent = m; el.style.color = k === 'err' ? '#ff8a8a' : k === 'ok' ? '#7be0a0' : ''; } }
   function plRefresh() {
     var t = ov.querySelector('#sinTvPL'), b = ov.querySelector('#sinTvPLb'); if (!t || !b) return;
-    var l = window.sinPair && window.sinPair.getLink ? window.sinPair.getLink() : null;
+    var ls = window.sinPair && window.sinPair.getLinks ? window.sinPair.getLinks() : [];
     function fm(x) { return x ? new Date(x).toLocaleString('cs-CZ') : '—'; }
-    if (!l) { t.innerHTML = '🔓 Zatím není spárováno žádné zařízení. Po zadání kódu se spárování zapamatuje.'; b.innerHTML = ''; return; }
-    t.innerHTML = '🔗 <b>Spárováno</b> s: <b>' + esc(l.peerDev || 'neznámé zařízení') + '</b><br>👤 Uživatel: <b>' + esc(l.peerNick || '(bez jména)') + '</b><br><span style="opacity:.7;font-size:.9em">Od: ' + esc(fm(l.since)) + ' · poslední výměna dat: ' + esc(fm(l.last)) + '</span>';
-    b.innerHTML = '<button class="tvf pl" data-act="plsend">⬆ Odeslat data</button><button class="tvf pl" data-act="plpull">⬇ Načíst data</button><button class="tvf pl" data-act="plunlink">❌ Odpárovat</button>';
+    if (!ls.length) { t.innerHTML = '🔓 Zatím není spárováno žádné zařízení. Po zadání kódu se spárování zapamatuje. Spárovat jde víc zařízení naráz.'; b.innerHTML = ''; return; }
+    t.innerHTML = '🔗 <b>Spárovaná zařízení: ' + ls.length + '</b><br>' + ls.map(function (l) { return '• <b>' + esc(window.sinPair.linkName(l)) + '</b> · ' + esc(l.peerNick || '(bez jména)') + ' <span style="opacity:.7;font-size:.9em">(poslední výměna: ' + esc(fm(l.last)) + ')</span>'; }).join('<br>');
+    b.innerHTML = ls.map(function (l) { var nm = esc(window.sinPair.linkName(l)), id = esc(l.id); return '<button class="tvf pl" data-act="plsend" data-lid="' + id + '">⬆ ' + nm + '</button><button class="tvf pl" data-act="plpull" data-lid="' + id + '">⬇ ' + nm + '</button><button class="tvf pl" data-act="plname" data-lid="' + id + '">✏️ ' + nm + '</button><button class="tvf pl" data-act="plunlink" data-lid="' + id + '">❌ ' + nm + '</button>'; }).join('');
   }
   function renderPair() {
     frame('<div class="bt">Spárovat s mobilem</div>' +
@@ -66110,9 +66191,10 @@ window.sfFrAuto=async function(id,t){
     else if (a === 'apkcheck') { if (window.sinApk) window.sinApk.check(false); }
     else if (a === 'apkinst') { if (window.sinApk) window.sinApk.install(); }
     else if (a === 'pairnew') startPair();
-    else if (a === 'plsend') { window.sinPair.push({ status: plMsg }).then(plRefresh); }
-    else if (a === 'plpull') { window.sinPair.pull({ status: plMsg }).then(plRefresh); }
-    else if (a === 'plunlink') { var pl = window.sinPair.getLink(); if (pl && confirm('Odpárovat od zařízení „' + (pl.peerDev || '?') + ' · ' + (pl.peerNick || '?') + '“?\nData v obou zařízeních zůstanou, jen se přestanou vyměňovat.')) { window.sinPair.unlink().then(function () { plMsg('Odpárováno.', 'ok'); plRefresh(); focusFirst('.tvf[data-act="pairnew"]'); }); } }
+    else if (a === 'plsend') { window.sinPair.push({ status: plMsg }, b.getAttribute('data-lid')).then(plRefresh); }
+    else if (a === 'plpull') { window.sinPair.pull({ status: plMsg }, b.getAttribute('data-lid')).then(plRefresh); }
+    else if (a === 'plname') { var pn = window.sinPair.getLink(b.getAttribute('data-lid')); if (pn) { var nv = null; try { nv = prompt('Název zařízení (např. Ložnice, Obývák):', pn.label || ''); } catch (er) {} if (nv !== null) { window.sinPair.rename(pn.id, nv); plRefresh(); } } }
+    else if (a === 'plunlink') { var pl = window.sinPair.getLink(b.getAttribute('data-lid')); if (pl && confirm('Odpárovat od zařízení „' + window.sinPair.linkName(pl) + ' · ' + (pl.peerNick || '?') + '“?\nData v obou zařízeních zůstanou, jen se přestanou vyměňovat.')) { window.sinPair.unlink(pl.id).then(function () { plMsg('Odpárováno.', 'ok'); plRefresh(); focusFirst('.tvf[data-act="pairnew"]'); }); } }
     else if (a === 'devname') {
       if (typeof window.changeUserNickname !== 'function') { tvToast('Změna názvu teď není dostupná'); return; }
       window.changeUserNickname();
@@ -66524,14 +66606,15 @@ window.sfFrAuto=async function(id,t){
     try { hr = !!(window.histraReadyPublic && window.histraReadyPublic()); } catch (er) {}
     try { br = !!(window.myBackendReady && window.myBackendReady()); } catch (er) {}
     try { tr = !!(state && state.trakt && state.trakt.accessToken); } catch (er) {}
-    if (!hr && !br && !tr) { tvToast('Nejdřív TV spáruj s mobilem (Spárovat) – přenese se i přihlášení k Histře, Traktu a Sinator backendu'); return; }
+    var hasLk = false; try { hasLk = !!(window.sinPair && window.sinPair.getLinks && window.sinPair.getLinks().length); } catch (er) {}
+    if (!hr && !br && !tr && !hasLk) { tvToast('Nejdřív TV spáruj s mobilem (Spárovat) – přenese se i přihlášení k Histře, Traktu a Sinator backendu'); return; }
     syncBusy = true; tvToast('🔄 Synchronizuji shlédnuté a rozkoukané…');
     var failed = false;
     var p = Promise.resolve();
     if (hr && br && has('syncFromHistra')) p = p.then(function () { return window.syncFromHistra(null, true, { force: true }); }).catch(function () { failed = true; });
     if (tr && has('fullResyncWatched')) p = p.then(function () { return window.fullResyncWatched(null); }).catch(function () { failed = true; });
     var extra = null;
-    if (br && has('sinSyncExtras')) p = p.then(function () { return window.sinSyncExtras(); }).then(function (r) { extra = r; }).catch(function () { failed = true; });
+    if ((br || hasLk) && has('sinSyncExtras')) p = p.then(function () { return window.sinSyncExtras(); }).then(function (r) { extra = r; }).catch(function () { failed = true; });
     p.then(function () {
       syncBusy = false;
       if (extra && extra.ok && (view === 'lists' || view === 'list')) { try { render(); } catch (er) {} }
