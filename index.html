@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-19m">
+<meta name="sinator-version" content="2026-12-19n">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8424,6 +8424,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-19n', date: '19. 12. 2026', items: [
+            { admin: true, text: '📨 Admin → Aktualizace → Odeslat jednomu: teď jde odeslat verzi i jinému Adminu level 2 (např. když má rozbitou aktualizaci). Admin 2 přijme jen odeslání určené jemu; odeslání „všem“ dál ignoruje. Když běžná aktualizace selže, provede se čistá' }
+        ] },
         { version: '2026-12-19m', date: '19. 12. 2026', items: [
             { admin: true, text: '🔄 Admin level 2: appka se při vypnutí a novém zapnutí sama čistě aktualizuje (smaže service worker i paměť zařízení a načte nejnovější verzi ze serveru) — obchází nefungující ruční aktualizaci v Nastavení → Data. Jednorázová pojistka, později jde vypnout' }
         ] },
@@ -10430,6 +10433,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                 nb.disabled = true; lb.disabled = true; nb.textContent = 'Stahuji…';
                 var r = await window._sinApplyUpdate(ver);
                 if (r && r.ok) { _sinSetPending(''); try { sessionStorage.setItem('sin_upd_reloaded', '1'); } catch (e) {} location.reload(); return; }
+                if (_sinIsAdmin2() && !isRollback) { msg.textContent = 'Běžná aktualizace selhala, provádím čistou…'; window._forceUpdateNow(); return; }
                 nb.disabled = false; lb.disabled = false; nb.textContent = isRollback ? 'Vrátit' : 'Aktualizovat';
                 if (r && r.reason === 'version-mismatch') msg.textContent = isRollback ? 'Tato starší verze už v zařízení není k dispozici.' : 'Na serveru je teď jiná verze (' + (r.version || '?') + '). Zkus to později.';
                 else msg.textContent = 'Nepovedlo se, zkus to znovu nebo to odlož.';
@@ -10464,7 +10468,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
             var rel = window._sinRelEff !== undefined ? window._sinRelEff : window._sinRelease; if (!rel || !rel.version) return;
             var v = String(rel.version);
             if (v === window.SIN_VERSION) { if (_sinPending()) { _sinSetPending(''); window._sinRenderVersion(); } return; }
-            if (_sinIsAdmin2()) return;                 // Admin level 2 si aktualizuje sám v Admin → Aktualizace
+            if (_sinIsAdmin2() && !rel.to) return;      // Admin level 2 si aktualizuje sám v Admin → Aktualizace; přijme jen odeslání určené přímo jemu
             var _fv = ''; try { _fv = localStorage.getItem('sinator_fresh_version') || ''; } catch (e) {}
             if (_fv && v <= _fv) return;                // nový uživatel už má nejnovější, nabídka až při další aktualizaci
             if (_sinHandled[v]) return;
@@ -10606,7 +10610,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
             try { if (window._sinWatchUserVersions) window._sinWatchUserVersions(); } catch (e) {}
             var P = window._sinPresence; if (!P) { _sinToast('Načítám uživatele… zkus to za chvíli'); return; }
             var stale = window._sinUserStaleMs || 120000, now = Date.now(), rows = [];
-            Object.keys(P).forEach(function (k) { var u = P[k]; if (u && k.charAt(0) !== '_' && u.nick && Number(u.adminLevel) !== 2) rows.push({ k: k, u: u, on: (now - (u.t || 0)) < stale }); });
+            Object.keys(P).forEach(function (k) { var u = P[k]; if (u && k.charAt(0) !== '_' && u.nick && k !== window._sinMyKey) rows.push({ k: k, u: u, on: (now - (u.t || 0)) < stale }); });
             rows.sort(function (a, b) { return (b.on - a.on) || String(a.u.nick).localeCompare(String(b.u.nick), 'cs'); });
             var old = document.getElementById('sinUpdPickOv'); if (old) old.remove();
             var ov = document.createElement('div'); ov.id = 'sinUpdPickOv';
