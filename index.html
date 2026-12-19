@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-19h">
+<meta name="sinator-version" content="2026-12-19j">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -2499,6 +2499,8 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                     <div style="font-size:0.68rem;color:var(--text-muted);margin-top:10px;line-height:1.5;">„Stáhnout databázi“ stáhne vše znovu a přepíše současnou (doporučeno na Wi-Fi, trvá několik minut). „Jen novinky“ doplní tituly z posledních dvou let a příštího roku a obnoví jejich hodnocení — rychlé, nic nemaže. Pozastavené stahování se příště obnoví tam, kde skončilo.</div>
                 </div>
             </div>
+            <div class="settings-divider"></div>
+            <div class="settings-section" id="actDbBox"></div>
             <script>
             (function () {
                 var $ = function (id) { return document.getElementById(id); };
@@ -8422,6 +8424,13 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-19j', date: '19. 12. 2026', items: [
+            { text: '🎭 Herci: seznam se řadí podle příjmení (ne podle křestního jména) a lišta písmen odpovídá příjmení' }
+        ] },
+        { version: '2026-12-19i', date: '19. 12. 2026', items: [
+            { text: '🎭 Seznamy → nové „Herci“: vybereš žánr (Komedie, Drama, Horor, Sci-Fi…), pak se ukáže seznam herců s fotkou podle příjmení A–Z s lištou písmen. Po klepnutí na herce uvidíš tlačítka Filmy a Seriály — po rozkliknutí seznam titulů, kde hraje (klepnutím se otevře detail; „Zpět“ vrací do seznamu herců)' },
+            { text: '🗄️ Nastavení → Experimentální funkce → Vlastní databáze TMDB: nová „Databáze herců (offline)“ — stáhne obsazení nejznámějších filmů a seriálů, takže Herci se procházejí okamžitě z paměti telefonu. Bez ní se herci žánru dotahují online' }
+        ] },
         { version: '2026-12-19h', date: '19. 12. 2026', items: [
             { text: '👥 Detail filmu → Herci: po otevření detailu herce a stisknutí „Zpět“ se vrátíš zpátky na seznam herců (dřív se seznam zavřel)' }
         ] },
@@ -9968,7 +9977,8 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
         
         document.addEventListener('keydown', e => {
             if(e.key === 'Escape') {
-                if($('listsModal')?.style.display === 'flex') closeListsModal();
+                if($('actHub')?.classList.contains('open')) window.sinAct.back();
+                else if($('listsModal')?.style.display === 'flex') closeListsModal();
                 else if($('filmotekaModal')?.style.display === 'flex') closeFilmotekaModal();
                 else if($('themesModal')?.style.display === 'flex') closeThemesModal();
                 else if($('tvRadioModal')?.style.display === 'flex') closeTvRadioModal();
@@ -13387,6 +13397,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
         $('sourcesModal')?.classList.remove('open');
         $('websitesModal')?.classList.remove('open');
         const lm = $('listsModal'); if(lm) lm.style.display = 'none';
+        { const _ah = $('actHub'); if (_ah) _ah.remove(); }
         const fm = $('filmotekaModal'); if(fm) fm.style.display = 'none';
         const thm = $('themesModal'); if(thm) thm.style.display = 'none';
         const tm = $('tvRadioModal'); if(tm && !(window.modalStack||[]).some(function(m){return m.id==='tvRadioModal';})) tm.style.display = 'none';
@@ -17523,6 +17534,504 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
     }
 
     // ══ Procházení z offline databáze ═══════════════════════════════════
+    // ══════════════════════════════════════════════════════════════════════
+    // 🎭 HERCI (Seznamy → Herci): žánr → herci A–Z (foto, lišta písmen) → detail herce (Filmy / Seriály)
+    //  • Offline databáze herců (IndexedDB, Nastavení → Experimentální funkce): top tituly podle hlasů
+    //    + jejich obsazení → rychlé procházení bez dotazů na TMDB.
+    //  • Bez databáze: herci z nejpopulárnějších titulů žánru se dotáhnou online (a uloží do paměti).
+    // ══════════════════════════════════════════════════════════════════════
+    (function () {
+        var GROUPS = [
+            { n: 'Akční', e: '💥', m: [28], t: [10759] }, { n: 'Dobrodružný', e: '🧭', m: [12], t: [10759] },
+            { n: 'Animovaný', e: '🎨', m: [16], t: [16] }, { n: 'Komedie', e: '😂', m: [35], t: [35] },
+            { n: 'Krimi', e: '🕵️', m: [80], t: [80] }, { n: 'Dokumentární', e: '🎥', m: [99], t: [99] },
+            { n: 'Drama', e: '🎭', m: [18], t: [18] }, { n: 'Rodinný', e: '👨‍👩‍👧', m: [10751], t: [10751] },
+            { n: 'Fantasy', e: '🧙', m: [14], t: [10765] }, { n: 'Historický', e: '🏛️', m: [36], t: [] },
+            { n: 'Horor', e: '👻', m: [27], t: [] }, { n: 'Hudební', e: '🎵', m: [10402], t: [] },
+            { n: 'Mysteriózní', e: '🔍', m: [9648], t: [9648] }, { n: 'Romantický', e: '💕', m: [10749], t: [] },
+            { n: 'Sci-Fi', e: '🚀', m: [878], t: [10765] }, { n: 'Thriller', e: '😱', m: [53], t: [] },
+            { n: 'Válečný', e: '🪖', m: [10752], t: [10768] }, { n: 'Western', e: '🤠', m: [37], t: [37] },
+            { n: 'Dětský', e: '🧸', m: [], t: [10762] }, { n: 'TV film', e: '📺', m: [10770], t: [] }
+        ];
+        var DBN = 'sinator_actors_v1';
+        var st = { db: null, running: false, cancel: false, prog: null, idx: null, idxP: null, onl: {}, view: [], cur: [], sec: {} };
+        var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+        var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+        var fmt = function (n) { return String(n || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); };
+        var $a = function (id) { return document.getElementById(id); };
+
+        // ── nastavení + metadata ──
+        function meta() { try { var m = JSON.parse(_store.getItem('sinator_actdb_meta') || 'null'); if (m && m.ready) return m; } catch (e) {} return { ready: false, actors: 0, titles: 0, updated: 0, top: 0 }; }
+        function setMeta(m) { try { _store.setItem('sinator_actdb_meta', JSON.stringify(m)); } catch (e) {} }
+        function settings() {
+            var top = parseInt(_store.getItem('sinator_actdb_top'), 10);
+            return { use: _store.getItem('sinator_actdb_use') !== '0', top: top > 0 ? top : 5000 };
+        }
+        function setSetting(k, v) { try { _store.setItem('sinator_actdb_' + k, String(v)); } catch (e) {} }
+        function emit() { try { window.dispatchEvent(new Event('sinActDb')); } catch (e) {} }
+
+        // ── IndexedDB ──
+        function open() {
+            if (st.db) return Promise.resolve(st.db);
+            return new Promise(function (res, rej) {
+                var rq = indexedDB.open(DBN, 1);
+                rq.onupgradeneeded = function () { var d = rq.result; d.createObjectStore('actor', { keyPath: 'i' }); d.createObjectStore('title', { keyPath: 'k' }); };
+                rq.onsuccess = function () { var d = rq.result; d.onversionchange = function () { try { d.close(); } catch (e) {} st.db = null; }; st.db = d; res(d); };
+                rq.onerror = function () { rej(rq.error); };
+            });
+        }
+        function rq2p(rq) { return new Promise(function (res, rej) { rq.onsuccess = function () { res(rq.result); }; rq.onerror = function () { rej(rq.error); }; }); }
+        async function getAll(store) { var d = await open(); return rq2p(d.transaction(store, 'readonly').objectStore(store).getAll()); }
+        async function putMany(store, arr) {
+            var d = await open();
+            return new Promise(function (res, rej) {
+                var tx = d.transaction(store, 'readwrite'), os = tx.objectStore(store);
+                arr.forEach(function (o) { os.put(o); });
+                tx.oncomplete = function () { res(); }; tx.onerror = tx.onabort = function () { rej(tx.error); };
+            });
+        }
+        async function clearDb() {
+            try { if (st.db) { st.db.close(); st.db = null; } } catch (e) {}
+            await new Promise(function (res) { try { var rq = indexedDB.deleteDatabase(DBN); rq.onsuccess = rq.onerror = rq.onblocked = function () { res(); }; } catch (e) { res(); } });
+            st.idx = null; st.idxP = null;
+        }
+        async function applyBatch(deltas, titles) {
+            var d = await open();
+            return new Promise(function (res, rej) {
+                var tx = d.transaction(['actor', 'title'], 'readwrite'), A = tx.objectStore('actor'), T = tx.objectStore('title');
+                tx.oncomplete = function () { res(); }; tx.onerror = tx.onabort = function () { rej(tx.error); };
+                deltas.forEach(function (dl) {
+                    var g = A.get(dl.i);
+                    g.onsuccess = function () {
+                        var o = g.result;
+                        if (o) { var s = new Set(o.c); dl.c.forEach(function (k) { s.add(k); }); o.c = Array.from(s); if (dl.p && !o.p) o.p = dl.p; o.pop = Math.max(o.pop || 0, dl.pop || 0); A.put(o); }
+                        else A.put({ i: dl.i, n: dl.n, p: dl.p, pop: dl.pop, c: dl.c });
+                    };
+                });
+                titles.forEach(function (t) { t.d = 1; T.put(t); });
+            });
+        }
+
+        // ── síť ──
+        var sem = { a: 0, q: [] };
+        function acq() { return new Promise(function (r) { if (sem.a < 6) { sem.a++; r(); } else sem.q.push(r); }); }
+        function rel() { var n = sem.q.shift(); if (n) n(); else sem.a--; }
+        async function get(url, ctl) {
+            ctl = ctl || {};
+            await acq();
+            try {
+                for (var a = 0; a < 4; a++) {
+                    if (ctl.cancel) throw new Error('cancel');
+                    try {
+                        var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 20000), r;
+                        try { r = await fetch(url, { signal: ac.signal }); } finally { clearTimeout(tm); }
+                        if (r.status === 404) { var e1 = new Error('404'); e1.nf = 1; throw e1; }
+                        if (r.status === 401) { var e2 = new Error('Neplatný TMDB API klíč'); e2.fatal = 1; throw e2; }
+                        if (r.status === 429 || r.status >= 500) { await sleep(800 * (a + 1)); continue; }
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        return await r.json();
+                    } catch (e) { if (e.nf || e.fatal || e.message === 'cancel' || a === 3) throw e; await sleep(500 * (a + 1)); }
+                }
+                throw new Error('TMDB neodpovídá');
+            } finally { rel(); }
+        }
+        var normKey = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[^a-z0-9\u0080-\uffff]+/, '').trim(); };
+        // řazení podle příjmení (poslední slovo jména, bez Jr./Sr./II/III), pak podle křestního
+        var surKey = function (n) {
+            var w = String(n || '').trim().split(/\s+/);
+            while (w.length > 1 && /^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w[w.length - 1])) w.pop();
+            var last = w.length > 1 ? w.pop() : '';
+            return normKey(last || w.join(' ')) + ' ' + normKey(last ? w.join(' ') : '');
+        };
+        var letterOf = function (k) { var c = k.charAt(0); return (c >= 'a' && c <= 'z') ? c.toUpperCase() : '#'; };
+        function credUrl(kind, id) { return BASE + '/' + (kind === 'm' ? 'movie/' + id + '/credits' : 'tv/' + id + '/aggregate_credits') + '?api_key=' + tmdbApiKey + '&language=cs-CZ'; }
+        function castOf(j) {
+            return ((j && j.cast) || []).filter(function (c) { return c && c.id && c.name && (c.order == null || c.order < 15) && (!c.known_for_department || c.known_for_department === 'Acting'); });
+        }
+        function yearOf(d) { return d ? String(d).slice(0, 4) : ''; }
+
+        // ── stažení databáze herců ──
+        async function build(resume) {
+            if (st.running) return { ok: false, msg: 'Stahování už běží.' };
+            if (!tmdbApiKey) return { ok: false, msg: 'Nejdřív zadej TMDB API klíč (Nastavení → TMDB a OMDb).' };
+            if (navigator.onLine === false) return { ok: false, msg: 'Jsi offline.' };
+            st.running = true; st.cancel = false; st.prog = { phase: 'Příprava…', pct: 0 };
+            var ctl = { get cancel() { return st.cancel; } };
+            emit();
+            var top = settings().top, failed = 0;
+            try {
+                var m0 = meta();
+                var haveStubs = false;
+                if (resume) { try { haveStubs = (await getAll('title')).length > 0; } catch (e) {} }
+                if (!haveStubs) {
+                    await clearDb();
+                    var all = [], pages = Math.min(500, Math.ceil(top / 20));
+                    var kinds = [['m', 'movie', '🎬 Filmy'], ['t', 'tv', '📺 Seriály']];
+                    for (var ki = 0; ki < kinds.length; ki++) {
+                        var kd = kinds[ki], got = 0;
+                        for (var p0 = 1; p0 <= pages; p0 += 10) {
+                            if (st.cancel) throw new Error('cancel');
+                            var batch = [];
+                            for (var p = p0; p < p0 + 10 && p <= pages; p++) batch.push(p);
+                            var rs = await Promise.all(batch.map(function (pg) {
+                                return get(BASE + '/discover/' + kd[1] + '?api_key=' + tmdbApiKey + '&language=cs-CZ&sort_by=vote_count.desc&vote_count.gte=20&page=' + pg + tmdbAdult(), ctl).catch(function (e) { if (e.message === 'cancel' || e.fatal) throw e; return null; });
+                            }));
+                            var stubs = [];
+                            rs.forEach(function (j) {
+                                if (!j || !j.results) return;
+                                j.results.forEach(function (r) {
+                                    var tv = kd[0] === 't';
+                                    stubs.push({ k: kd[0] + r.id, kd: kd[0], i: r.id, t: (tv ? r.name : r.title) || '', y: yearOf(tv ? r.first_air_date : r.release_date), r: r.poster_path || '', g: r.genre_ids || [], c: r.vote_count | 0, d: 0 });
+                                });
+                            });
+                            got += stubs.length;
+                            if (stubs.length) await putMany('title', stubs);
+                            st.prog = { phase: kd[2] + ' — seznam titulů', pct: Math.round((ki * pages + Math.min(p0 + 9, pages)) / (pages * 2) * 20), items: all.length + got };
+                            emit();
+                            if (rs[0] && rs[0].total_pages && p0 + 9 >= rs[0].total_pages) break;
+                        }
+                    }
+                }
+                var titles = (await getAll('title')).filter(function (t) { return !t.d; });
+                var total = titles.length, done = 0, CH = 48;
+                for (var i = 0; i < titles.length; i += CH) {
+                    if (st.cancel) throw new Error('cancel');
+                    var chunk = titles.slice(i, i + CH), deltas = new Map(), okTitles = [];
+                    await Promise.all(chunk.map(async function (t) {
+                        try {
+                            var j = await get(credUrl(t.kd, t.i), ctl);
+                            castOf(j).forEach(function (c) {
+                                var d = deltas.get(c.id);
+                                if (!d) { d = { i: c.id, n: c.name, p: c.profile_path || '', pop: c.popularity || 0, c: [] }; deltas.set(c.id, d); }
+                                d.c.push(t.k); if (!d.p && c.profile_path) d.p = c.profile_path; d.pop = Math.max(d.pop, c.popularity || 0);
+                            });
+                            okTitles.push(t);
+                        } catch (e) {
+                            if (e.nf) okTitles.push(t);
+                            else if (e.message === 'cancel' || e.fatal) throw e;
+                            else failed++;
+                        }
+                    }));
+                    await applyBatch(Array.from(deltas.values()), okTitles);
+                    done += chunk.length;
+                    st.prog = { phase: '🎭 Obsazení titulů (' + fmt(done) + ' / ' + fmt(total) + ')', pct: 20 + Math.round(done / Math.max(1, total) * 80), items: done };
+                    emit();
+                }
+                var na = (await getAll('actor')).length, nt = (await getAll('title')).length;
+                if (failed > 0) { setMeta({ ready: false, actors: na, titles: nt, updated: Date.now(), top: top, partial: 1 }); return { ok: false, msg: 'Nepodařilo se načíst ' + failed + ' titulů — spusť stahování znovu, naváže tam, kde skončilo.' }; }
+                setMeta({ ready: true, actors: na, titles: nt, updated: Date.now(), top: top });
+                st.idx = null; st.idxP = null;
+                return { ok: true, actors: na, titles: nt };
+            } catch (e) {
+                if (e && e.message === 'cancel') { var mm = meta(); setMeta({ ready: false, partial: 1, actors: mm.actors, titles: mm.titles, updated: Date.now(), top: top }); return { ok: false, paused: true, msg: 'Pozastaveno. Další spuštění naváže.' }; }
+                return { ok: false, msg: (e && e.message) || 'Chyba stahování' };
+            } finally { st.running = false; st.prog = null; emit(); }
+        }
+
+        // ── index z databáze (žánr → herci) ──
+        function groupsOf(gids) {
+            var out = [];
+            GROUPS.forEach(function (g, gi) { if (gids.some(function (x) { return g.m.indexOf(x) >= 0 || g.t.indexOf(x) >= 0; })) out.push(gi); });
+            return out;
+        }
+        function loadIdx() {
+            if (st.idx) return Promise.resolve(st.idx);
+            if (st.idxP) return st.idxP;
+            st.idxP = (async function () {
+                var r = await Promise.all([getAll('actor'), getAll('title')]);
+                var tm = new Map();
+                r[1].forEach(function (t) { t._gs = groupsOf(t.g || []); tm.set(t.k, t); });
+                var byG = GROUPS.map(function () { return []; }), all = [];
+                r[0].forEach(function (a) {
+                    var cnt = {}, tot = 0;
+                    (a.c || []).forEach(function (k) { var t = tm.get(k); if (!t) return; tot++; t._gs.forEach(function (gi) { cnt[gi] = (cnt[gi] || 0) + 1; }); });
+                    if (!tot) return;
+                    var base = { i: a.i, n: a.n, p: a.p, k: surKey(a.n), raw: a };
+                    all.push(Object.assign({ cnt: tot }, base));
+                    for (var gi in cnt) byG[gi].push(Object.assign({ cnt: cnt[gi] }, base));
+                });
+                var cmp = function (x, y) { return x.k < y.k ? -1 : x.k > y.k ? 1 : 0; };
+                all.sort(cmp); byG.forEach(function (a) { a.sort(cmp); });
+                st.idx = { tm: tm, byG: byG, all: all };
+                return st.idx;
+            })().catch(function (e) { st.idxP = null; throw e; });
+            return st.idxP;
+        }
+        function dbOn() { var m = meta(); return m.ready && settings().use; }
+
+        // ── online režim (bez databáze) ──
+        async function onlineGroup(gi, progress) {
+            var key = gi < 0 ? 'all' : String(gi);
+            if (st.onl[key]) return st.onl[key];
+            var ctl = {}, map = new Map(), res;
+            if (gi < 0) {
+                var rs = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (p) { return get(BASE + '/person/popular?api_key=' + tmdbApiKey + '&language=cs-CZ&page=' + p, ctl).catch(function () { return null; }); }));
+                rs.forEach(function (j) { ((j && j.results) || []).forEach(function (c) { if (c.known_for_department && c.known_for_department !== 'Acting') return; if (!map.has(c.id)) map.set(c.id, { i: c.id, n: c.name, p: c.profile_path || '', cnt: 0, k: surKey(c.name) }); }); });
+            } else {
+                var g = GROUPS[gi], tit = [];
+                var jobs = [];
+                if (g.m.length) for (var p = 1; p <= 3; p++) jobs.push(['m', 'movie', g.m.join('|'), p]);
+                if (g.t.length) for (var q = 1; q <= 3; q++) jobs.push(['t', 'tv', g.t.join('|'), q]);
+                var lists = await Promise.all(jobs.map(function (jb) {
+                    return get(BASE + '/discover/' + jb[1] + '?api_key=' + tmdbApiKey + '&language=cs-CZ&sort_by=vote_count.desc&with_genres=' + encodeURIComponent(jb[2]) + '&page=' + jb[3] + tmdbAdult(), ctl).then(function (j) { return { kd: jb[0], j: j }; }).catch(function () { return null; });
+                }));
+                lists.forEach(function (l) { if (l && l.j && l.j.results) l.j.results.forEach(function (r) { tit.push({ kd: l.kd, i: r.id }); }); });
+                var done = 0;
+                await Promise.all(tit.map(async function (t) {
+                    try {
+                        var j = await get(credUrl(t.kd, t.i), ctl);
+                        castOf(j).forEach(function (c) {
+                            var o = map.get(c.id);
+                            if (!o) { o = { i: c.id, n: c.name, p: c.profile_path || '', cnt: 0, k: surKey(c.name) }; map.set(c.id, o); }
+                            o.cnt++; if (!o.p && c.profile_path) o.p = c.profile_path;
+                        });
+                    } catch (e) {}
+                    done++; if (progress && done % 6 === 0) progress(done, tit.length);
+                }));
+            }
+            res = Array.from(map.values()).sort(function (x, y) { return x.k < y.k ? -1 : x.k > y.k ? 1 : 0; });
+            st.onl[key] = res;
+            return res;
+        }
+
+        // ── UI: okno Herci ──
+        var CSS = '#actHub{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.96);z-index:4250;flex-direction:column;overflow:hidden}' +
+            '#actHub .ah-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border);flex-shrink:0}' +
+            '#actHub .ah-t{flex:1;min-width:0;font-weight:800;font-size:1.05rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+            '#actHub .ah-b{background:none;border:1px solid var(--border);color:#fff;height:34px;border-radius:17px;cursor:pointer;font-size:0.85rem;padding:0 12px;white-space:nowrap}' +
+            '#actHub .ah-x{width:34px;padding:0;border-radius:50%;font-size:1rem}' +
+            '#actHub .ah-body{flex:1;overflow-y:auto;padding:12px 14px 40px;-webkit-overflow-scrolling:touch}' +
+            '#actHub .ah-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}' +
+            '#actHub .ah-gb{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--bg-elevated,#15151c);color:#fff;cursor:pointer;text-align:left;font-size:1rem}' +
+            '#actHub .ah-gb small{color:var(--text-muted);font-size:0.72rem}' +
+            '#actHub .ah-az{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}' +
+            '#actHub .ah-az button{min-width:32px;height:32px;padding:0 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-elevated,#15151c);color:#fff;cursor:pointer;font-size:0.82rem;font-weight:700}' +
+            '#actHub .ah-az button.on{background:#a78bfa;border-color:#a78bfa;color:#000}' +
+            '#actHub .ah-az button[disabled]{opacity:.28;cursor:default}' +
+            '#actHub .ah-ag{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:12px 10px}' +
+            '#actHub .ah-ac{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:2px solid transparent;border-radius:12px;color:#fff;cursor:pointer;padding:4px;font-size:0.76rem;line-height:1.25;text-align:center}' +
+            '#actHub .ah-ph{width:100%;aspect-ratio:2/3;border-radius:10px;background:#222 center/cover no-repeat;display:grid;place-items:center;font-size:2rem;color:#666}' +
+            '#actHub .ah-ac small{color:var(--text-muted);font-size:0.68rem}' +
+            '#actHub button:focus-visible,#actHub .ah-ac:focus{outline:3px solid #a78bfa;outline-offset:2px}' +
+            '#actHub .ah-sec{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:12px;padding:14px;border-radius:12px;border:1px solid var(--border);background:var(--bg-elevated,#15151c);color:#fff;font-size:1rem;font-weight:700;cursor:pointer}' +
+            '#actHub .ah-row{display:flex;gap:12px;width:100%;align-items:center;padding:8px;margin-top:6px;border-radius:10px;border:1px solid transparent;background:rgba(255,255,255,0.04);color:#fff;cursor:pointer;text-align:left;font-size:0.9rem}' +
+            '#actHub .ah-row .ah-th{width:46px;aspect-ratio:2/3;border-radius:6px;background:#222 center/cover no-repeat;flex-shrink:0}' +
+            '#actHub .ah-row small{display:block;color:var(--text-muted);font-size:0.74rem;margin-top:2px}' +
+            '#actHub .ah-note{font-size:0.72rem;color:var(--text-muted);line-height:1.5;margin:0 0 12px;padding:8px 10px;border-radius:10px;background:rgba(167,139,250,0.08);border:1px solid rgba(167,139,250,0.25)}' +
+            '#actHub .ah-load{padding:40px 10px;text-align:center;color:var(--text-muted);font-size:0.9rem}';
+
+        function hub() {
+            var h = $a('actHub');
+            if (!h) {
+                h = document.createElement('div'); h.id = 'actHub';
+                h.innerHTML = '<style>' + CSS + '</style><div class="ah-bar"><button class="ah-b" id="ahBack" onclick="sinAct.back()">← Zpět</button><div class="ah-t" id="ahTitle">🎭 Herci</div><button class="ah-b ah-x" onclick="sinAct.close()" title="Zavřít">✕</button></div><div class="ah-body" id="ahBody"></div>';
+                document.body.appendChild(h);
+            }
+            return h;
+        }
+        function show() { var h = hub(); h.style.display = 'flex'; h.classList.add('open'); }
+        function setTitle(t, back) { var e = $a('ahTitle'); if (e) e.textContent = t; var b = $a('ahBack'); if (b) b.textContent = back || '← Zpět'; }
+        function body() { return $a('ahBody'); }
+        function top() { return st.view[st.view.length - 1]; }
+
+        function openHub() {
+            if (typeof closeHelperModals === 'function') closeHelperModals();
+            st.view = [{ t: 'genres' }]; show(); render();
+        }
+        function closeHub() { var h = $a('actHub'); if (h) h.remove(); st.view = []; if (typeof $ === 'function') $('btnListsToggle')?.classList.remove('active'); }
+        function back() {
+            if (st.view.length > 1) { st.view.pop(); render(); }
+            else { closeHub(); if (typeof openListsModal === 'function') { window._listsReturn = null; openListsModal(); } }
+        }
+        // otevření detailu filmu / herce: okno Herci se schová a po „Zpět“ se vrátí
+        function leave(fn) {
+            var h = $a('actHub'); if (h) { h.style.display = 'none'; h.classList.remove('open'); }
+            var n0 = (window.navigationStack || navigationStack).length;
+            try { fn(); } catch (e) { console.error(e); }
+            var ns = window.navigationStack || navigationStack;
+            if (ns.length > n0) ns[ns.length - 1]._act = 1;
+            else if (h) { h.style.display = 'flex'; h.classList.add('open'); }
+        }
+
+        function render() {
+            var v = top(); if (!v || !body()) return;
+            body().scrollTop = 0;
+            if (v.t === 'genres') return renderGenres(v);
+            if (v.t === 'list') return renderList(v);
+            if (v.t === 'actor') return renderActor(v);
+        }
+        async function renderGenres(v) {
+            setTitle('🎭 Herci', '← Seznamy');
+            var b = body(), local = dbOn(), idx = null;
+            b.innerHTML = '<div class="ah-load">Načítám…</div>';
+            if (local) { try { idx = await loadIdx(); } catch (e) { idx = null; } }
+            if (top() !== v) return;
+            var m = meta(), note = idx
+                ? '<div class="ah-note">📦 Offline databáze herců: ' + fmt(idx.all.length) + ' herců z ' + fmt(m.titles) + ' titulů — načítání je okamžité.</div>'
+                : '<div class="ah-note">🌐 Online režim: herci se dotáhnou z nejpopulárnějších titulů žánru (chvíli to trvá). Pro rychlé a kompletní procházení stáhni databázi herců: Nastavení → Experimentální funkce → Vlastní databáze TMDB.</div>';
+            var h = note + '<div class="ah-g">';
+            h += '<button class="ah-gb" onclick="sinAct.genre(-1)"><span style="font-size:1.5rem">🌟</span><b>Všichni herci</b><small>' + (idx ? fmt(idx.all.length) + ' herců' : 'Nejpopulárnější') + '</small></button>';
+            GROUPS.forEach(function (g, gi) {
+                var c = idx ? idx.byG[gi].length : 0;
+                if (idx && !c) return;
+                h += '<button class="ah-gb" onclick="sinAct.genre(' + gi + ')"><span style="font-size:1.5rem">' + g.e + '</span><b>' + esc(g.n) + '</b><small>' + (idx ? fmt(c) + ' herců' : 'Herci A–Z') + '</small></button>';
+            });
+            b.innerHTML = h + '</div>';
+        }
+        async function genre(gi) {
+            var v = { t: 'list', g: gi, letter: '', shown: 60, list: null, name: gi < 0 ? 'Všichni herci' : GROUPS[gi].e + ' ' + GROUPS[gi].n };
+            st.view.push(v); setTitle(v.name); body().innerHTML = '<div class="ah-load" id="ahLoad">Načítám herce…</div>';
+            try {
+                if (dbOn()) { var idx = await loadIdx(); v.list = gi < 0 ? idx.all : idx.byG[gi]; v.local = true; }
+                else v.list = await onlineGroup(gi, function (d, t) { var e = $a('ahLoad'); if (e && top() === v) e.textContent = 'Načítám herce… ' + d + ' / ' + t + ' titulů'; });
+            } catch (e) { if (top() === v) body().innerHTML = '<div class="ah-load">⚠️ Nepodařilo se načíst herce (' + esc(e.message || e) + ').</div>'; return; }
+            if (top() === v) render();
+        }
+        function renderList(v) {
+            if (!v.list) return;
+            setTitle(v.name, '← Žánry');
+            var b = body(), list = v.list;
+            var avail = {};
+            list.forEach(function (a) { avail[letterOf(a.k)] = 1; });
+            var cur = v.letter ? list.filter(function (a) { return letterOf(a.k) === v.letter; }) : list;
+            st.cur = cur;
+            var letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
+            var h = (v.local || v.g < 0 ? '' : '<div class="ah-note">🌐 Online režim: jen herci z nejpopulárnějších titulů žánru. Kompletní seznam dá databáze herců (Nastavení → Experimentální funkce).</div>');
+            h += '<div class="ah-az"><button class="' + (v.letter ? '' : 'on') + '" onclick="sinAct.letter(\'\')">Vše</button>';
+            letters.forEach(function (l) { h += '<button class="' + (v.letter === l ? 'on' : '') + '"' + (avail[l] ? '' : ' disabled') + ' onclick="sinAct.letter(\'' + l + '\')">' + l + '</button>'; });
+            h += '</div><div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:10px;">' + fmt(cur.length) + ' herců' + (v.letter ? ' na „' + v.letter + '“' : '') + '</div><div class="ah-ag" id="ahAg"></div><div id="ahMore"></div>';
+            b.innerHTML = h;
+            v.shown = 0; more(v);
+        }
+        function cardHtml(a, i) {
+            var ph = a.p ? '<div class="ah-ph" style="background-image:url(' + IMG + 'w185' + a.p + ')"></div>' : '<div class="ah-ph">👤</div>';
+            return '<button class="ah-ac" onclick="sinAct.pick(' + i + ')">' + ph + '<span>' + esc(a.n) + '</span>' + (a.cnt ? '<small>' + a.cnt + ' ' + (a.cnt === 1 ? 'titul' : a.cnt < 5 ? 'tituly' : 'titulů') + '</small>' : '') + '</button>';
+        }
+        function more(v) {
+            var g = $a('ahAg'); if (!g) return;
+            var from = v.shown, to = Math.min(st.cur.length, from + 60), h = '';
+            for (var i = from; i < to; i++) h += cardHtml(st.cur[i], i);
+            g.insertAdjacentHTML('beforeend', h); v.shown = to;
+            var m = $a('ahMore');
+            if (m) m.innerHTML = to < st.cur.length ? '<button class="ah-sec" style="justify-content:center" onclick="sinAct.more()">Zobrazit další (' + fmt(st.cur.length - to) + ')</button>' : '';
+        }
+        function onScroll() {
+            var v = top(), b = body(); if (!v || v.t !== 'list' || !b) return;
+            if (v.shown < st.cur.length && b.scrollTop + b.clientHeight > b.scrollHeight - 600) more(v);
+        }
+        function pick(i) {
+            var a = st.cur[i]; if (!a) return;
+            var v = top(); if (v) v.scroll = body().scrollTop;
+            st.view.push({ t: 'actor', a: a, data: null }); render();
+        }
+        async function renderActor(v) {
+            var a = v.a; setTitle(a.n, '← Herci');
+            var b = body();
+            var head = '<div style="display:flex;gap:14px;align-items:center;margin-bottom:6px;">' +
+                (a.p ? '<div class="ah-ph" style="width:96px;flex-shrink:0;background-image:url(' + IMG + 'w185' + a.p + ')"></div>' : '<div class="ah-ph" style="width:96px;flex-shrink:0">👤</div>') +
+                '<div style="min-width:0"><div style="font-size:1.2rem;font-weight:800;">' + esc(a.n) + '</div><div id="ahCnt" style="font-size:0.78rem;color:var(--text-muted);margin:4px 0 10px;">Načítám filmografii…</div>' +
+                '<button class="ah-b" onclick="sinAct.person(' + a.i + ')">👤 Detail herce</button></div></div><div id="ahSecs"></div>';
+            b.innerHTML = head;
+            if (!v.data) {
+                var data = null;
+                try { data = await get(BASE + '/person/' + a.i + '/combined_credits?api_key=' + tmdbApiKey + '&language=cs-CZ', {}); } catch (e) {}
+                var movies = [], tvs = [];
+                if (data && data.cast) {
+                    var seen = new Set();
+                    data.cast.forEach(function (c) {
+                        var g = c.genre_ids || []; if (g.indexOf(10767) >= 0 || g.indexOf(10763) >= 0 || g.indexOf(10764) >= 0) return;
+                        var mt = c.media_type; if (mt !== 'movie' && mt !== 'tv') return;
+                        var key = mt + c.id; if (seen.has(key)) return; seen.add(key);
+                        var o = { id: c.id, t: (mt === 'movie' ? c.title : c.name) || c.original_title || c.original_name || '?', d: (mt === 'movie' ? c.release_date : c.first_air_date) || '', r: c.poster_path || '', ch: c.character || '', v: c.vote_average || 0, n: c.episode_count || 0 };
+                        (mt === 'movie' ? movies : tvs).push(o);
+                    });
+                } else if (a.raw && st.idx) {
+                    (a.raw.c || []).forEach(function (k) {
+                        var t = st.idx.tm.get(k); if (!t) return;
+                        (t.kd === 'm' ? movies : tvs).push({ id: t.i, t: t.t, d: t.y ? t.y + '-01-01' : '', r: t.r, ch: '', v: 0, n: 0 });
+                    });
+                    v.offline = true;
+                } else { v.fail = true; }
+                var srt = function (x, y) { return (!x.d - !y.d) || (x.d < y.d ? 1 : x.d > y.d ? -1 : 0); };
+                movies.sort(srt); tvs.sort(srt);
+                v.data = { movies: movies, tvs: tvs };
+            }
+            if (top() !== v) return;
+            var d = v.data;
+            var cnt = $a('ahCnt'); if (cnt) cnt.textContent = v.fail ? '⚠️ Filmografii se nepodařilo načíst (jsi online?)' : d.movies.length + ' filmů · ' + d.tvs.length + ' seriálů' + (v.offline ? ' (z offline databáze)' : '');
+            var secs = $a('ahSecs'); if (!secs) return;
+            secs.innerHTML = sec('m', '🎬 Filmy', d.movies, 'movie') + sec('t', '📺 Seriály', d.tvs, 'tv');
+        }
+        function sec(id, title, arr, type) {
+            var open = !!st.sec[id];
+            var h = '<button class="ah-sec" onclick="sinAct.tog(\'' + id + '\')"><span>' + title + ' (' + arr.length + ')</span><span id="ahArr' + id + '">' + (open ? '▴' : '▾') + '</span></button><div id="ahSec' + id + '" style="display:' + (open ? 'block' : 'none') + '">';
+            arr.forEach(function (o) {
+                h += '<button class="ah-row" onclick="sinAct.film(\'' + type + '\',' + o.id + ')">' +
+                    (o.r ? '<div class="ah-th" style="background-image:url(' + IMG + 'w92' + o.r + ')"></div>' : '<div class="ah-th"></div>') +
+                    '<div style="min-width:0;flex:1"><b>' + esc(o.t) + '</b>' + (o.d ? ' <span style="color:var(--text-muted)">(' + yearOf(o.d) + ')</span>' : '') +
+                    (o.ch ? '<small>jako ' + esc(o.ch) + '</small>' : '') + '</div>' + (o.v > 0 ? '<span style="color:#fbbf24;font-size:0.78rem;white-space:nowrap">⭐ ' + o.v.toFixed(1) + '</span>' : '') + '</button>';
+            });
+            if (!arr.length) h += '<div style="padding:12px;color:var(--text-muted);font-size:0.85rem">Nic nenalezeno.</div>';
+            return h + '</div>';
+        }
+        function tog(id) {
+            st.sec[id] = !st.sec[id];
+            var e = $a('ahSec' + id), a = $a('ahArr' + id);
+            if (e) e.style.display = st.sec[id] ? 'block' : 'none';
+            if (a) a.textContent = st.sec[id] ? '▴' : '▾';
+        }
+
+        window.sinAct = {
+            open: openHub, close: closeHub, back: back, genre: genre, pick: pick, tog: tog,
+            letter: function (l) { var v = top(); if (!v || v.t !== 'list') return; v.letter = l; render(); },
+            more: function () { var v = top(); if (v && v.t === 'list') more(v); },
+            film: function (type, id) { leave(function () { openDetail(id, type); }); },
+            person: function (id) { leave(function () { openPersonDetail(id); }); },
+            // ── databáze (nastavení) ──
+            meta: meta, settings: settings, setSetting: setSetting, isRunning: function () { return st.running; }, progress: function () { return st.prog; },
+            build: build, cancel: function () { st.cancel = true; },
+            clear: async function () { await clearDb(); setMeta({ ready: false, actors: 0, titles: 0, updated: 0, top: 0 }); emit(); }
+        };
+        window.openActorsHub = openHub;
+        document.addEventListener('scroll', function (e) { if (e.target && e.target.id === 'ahBody') onScroll(); }, true);
+
+        // ── nastavení: Experimentální funkce → Vlastní databáze TMDB → Databáze herců ──
+        function uiRender() {
+            var box = $a('actDbBox'); if (!box) return;
+            var m = meta(), s = settings(), run = st.running, p = st.prog;
+            var h = '<span class="settings-label">🎭 Databáze herců (offline)</span>' +
+                '<div style="font-size:0.72rem;color:var(--text-muted);margin-top:6px;line-height:1.5;">Stáhne obsazení nejznámějších filmů a seriálů, takže <b>Seznamy → Herci</b> (žánr → herci A–Z s fotkou → filmy a seriály) jde z paměti telefonu — rychle a bez čekání na TMDB. Bez databáze se herci dotahují online.</div>';
+            if (m.ready) h += '<div style="font-size:0.8rem;color:#ddd;margin-top:10px;line-height:1.6;padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">✅ <b>Databáze herců je připravená</b><br>🎭 ' + fmt(m.actors) + ' herců · 🎬 ' + fmt(m.titles) + ' titulů<br>🕐 aktualizováno ' + new Date(m.updated).toLocaleDateString('cs-CZ') + '</div>';
+            else if (m.partial) h += '<div style="font-size:0.8rem;color:#f5a623;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">⏸ Stahování nedokončeno — „Pokračovat“ naváže, kde skončilo.</div>';
+            else h += '<div style="font-size:0.8rem;color:#ddd;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border);">📭 <b>Databáze herců zatím není stažená.</b></div>';
+            h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;margin-top:10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;"><span style="flex:1;font-size:0.85rem;color:var(--text);">📦 Používat offline databázi herců</span>' +
+                '<div onclick="sinAct.uiUse()" style="width:44px;height:24px;border-radius:12px;position:relative;flex-shrink:0;background:' + (s.use ? '#1db954' : '#333') + ';cursor:pointer;"><div style="width:20px;height:20px;border-radius:50%;background:#fff;position:absolute;top:2px;left:' + (s.use ? '22px' : '2px') + ';pointer-events:none;"></div></div></div>' +
+                '<div style="padding:10px;margin-top:8px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;"><div style="font-size:0.85rem;color:var(--text);">🎬 Kolik titulů zahrnout</div><div style="font-size:0.7rem;color:var(--text-muted);margin:2px 0 8px;line-height:1.45;">Nejhlasovanější filmy a seriály (zvlášť). Víc titulů = víc herců, ale delší stahování (5 000 ≈ 10 000 dotazů, pár minut na Wi-Fi).</div><div style="display:flex;gap:8px;flex-wrap:wrap;">';
+            [2000, 5000, 10000].forEach(function (n) { h += '<button class="settings-btn-small" onclick="sinAct.uiTop(' + n + ')" style="padding:6px 10px;' + (n === s.top ? 'border-color:#a78bfa;color:#a78bfa;' : '') + '">' + fmt(n) + '</button>'; });
+            h += '</div></div>';
+            if (run) h += '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(167,139,250,0.07);border:1px solid rgba(167,139,250,0.3);"><div style="font-size:0.8rem;color:#ddd;line-height:1.5;">' + esc((p && p.phase) || 'Stahuji…') + ' · ' + ((p && p.pct) || 0) + ' %</div><div style="height:8px;border-radius:4px;background:#2a2f3d;margin-top:8px;overflow:hidden;"><div style="height:100%;width:' + ((p && p.pct) || 0) + '%;background:#a78bfa;"></div></div><button class="settings-btn-small" style="width:100%;margin-top:10px;border-color:#f87171;color:#f87171;" onclick="sinAct.cancel()">⏹ Pozastavit</button></div>';
+            h += '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;"><button class="settings-btn-small" style="flex:1 1 100%;border-color:#a78bfa;color:#a78bfa;' + (run ? 'opacity:.5;' : '') + '"' + (run ? ' disabled' : '') + ' onclick="sinAct.uiRun(0)">' + (m.ready ? '⬇️ Stáhnout databázi herců znovu (přepíše)' : '⬇️ Stáhnout databázi herců') + '</button>' +
+                (m.partial && !m.ready ? '<button class="settings-btn-small" style="flex:1;' + (run ? 'opacity:.5;' : '') + '"' + (run ? ' disabled' : '') + ' onclick="sinAct.uiRun(1)">▶️ Pokračovat</button>' : '') +
+                (m.ready || m.partial ? '<button class="settings-btn-small" style="flex:1;border-color:#f87171;color:#f87171;' + (run ? 'opacity:.5;' : '') + '"' + (run ? ' disabled' : '') + ' onclick="sinAct.uiDel()">🗑️ Smazat</button>' : '') + '</div><div id="actDbMsg" style="font-size:0.78rem;margin-top:8px;line-height:1.5;"></div>';
+            box.innerHTML = h;
+        }
+        function uiMsg(t, ok) { var e = $a('actDbMsg'); if (e) { e.textContent = t || ''; e.style.color = ok ? '#4caf50' : '#f5a623'; } }
+        window.sinAct.uiUse = function () { setSetting('use', settings().use ? '0' : '1'); st.idx = null; st.idxP = null; uiRender(); };
+        window.sinAct.uiTop = function (n) { setSetting('top', n); uiRender(); };
+        window.sinAct.uiRun = async function (resume) {
+            if (!resume && !confirm(meta().ready ? 'Stáhnout databázi herců znovu? Současná se smaže a nahradí novou.' : 'Stáhnout databázi herců? Doporučeno na Wi-Fi, trvá několik minut.')) return;
+            var pr = build(!!resume); uiRender();
+            var r = await pr; uiRender();
+            if (r.ok) uiMsg('✅ Hotovo: ' + fmt(r.actors) + ' herců z ' + fmt(r.titles) + ' titulů uloženo v zařízení.', true);
+            else if (r.msg) uiMsg((r.paused ? '⏸ ' : '⚠️ ') + r.msg, false);
+        };
+        window.sinAct.uiDel = async function () { if (!confirm('Smazat databázi herců z tohoto zařízení? Herci se vrátí k online načítání.')) return; await window.sinAct.clear(); uiMsg('🗑️ Databáze herců smazána.', true); uiRender(); };
+        window.addEventListener('sinActDb', uiRender);
+        var oldR = window.tmdbDbUiRender;
+        window.tmdbDbUiRender = function () { if (oldR) oldR(); uiRender(); };
+        setTimeout(uiRender, 0);
+    })();
+
     var _lcNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[^a-z0-9\u0080-\uffff]+/, '').trim();
     function _lcEligible() {
         try {
@@ -20763,7 +21272,8 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
     function pushNavigation(type, id, title) { navigationStack.push({ type, id, title }); }
 
     function navigateBack() {
-        { const _t = navigationStack[navigationStack.length - 1]; if (_t && _t._cast) { const _co = document.getElementById('castOverlay'); if (_co) { _co.style.display = 'flex'; document.body.style.overflow = 'hidden'; } } }
+        { const _t = navigationStack[navigationStack.length - 1]; if (_t && _t._act) { const _ah = document.getElementById('actHub'); if (_ah) { _ah.style.display = 'flex'; _ah.classList.add('open'); } }
+        if (_t && _t._cast) { const _co = document.getElementById('castOverlay'); if (_co) { _co.style.display = 'flex'; document.body.style.overflow = 'hidden'; } } }
         if (navigationStack.length > 1) {
             navigationStack.pop();
             const prev = navigationStack[navigationStack.length - 1];
@@ -20832,6 +21342,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
 
     function handleModalOverlayClick(event) { if (event.target === $('modal')) closeModal(); }
     function closeModal() { 
+        { const _ah = document.getElementById('actHub'); if (_ah && _ah.style.display === 'none') _ah.remove(); }
         { const _co = document.getElementById('castOverlay'); if (_co && _co.style.display === 'none') { _co.remove(); document.body.style.overflow = ''; } }
         if (window._traktDevicePoll) { clearInterval(window._traktDevicePoll); window._traktDevicePoll = null; }
         if (window._traktDeviceVisHandler) { document.removeEventListener('visibilitychange', window._traktDeviceVisHandler); window._traktDeviceVisHandler = null; }
@@ -28294,6 +28805,10 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         <button onclick="window._listsReturn=null;closeListsModal();sfFrOpen()" class="menu-row-btn" onmouseover="this.style.borderColor='rgba(255,255,255,0.25)'" onmouseout="this.style.borderColor='var(--border)'">
             <span style="font-size:1.6rem;">🧭</span>
             <div><div style="color:#38bdf8;font-weight:700;">Franchise</div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Chronologický průvodce sériemi</div></div>
+        </button>
+        <button onclick="window._listsReturn=null;closeListsModal();openActorsHub()" class="menu-row-btn" onmouseover="this.style.borderColor='rgba(255,255,255,0.25)'" onmouseout="this.style.borderColor='var(--border)'">
+            <span style="font-size:1.6rem;">🎭</span>
+            <div><div style="color:#a78bfa;font-weight:700;">Herci</div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Podle žánrů, A–Z, filmy a seriály</div></div>
         </button>
         <button onclick="window._listsReturn=null;closeListsModal();openRozkoukaneModal()" class="menu-row-btn" id="listsMenuRozkoukaneBtn" style="display:none;" onmouseover="this.style.borderColor='rgba(255,255,255,0.25)'" onmouseout="this.style.borderColor='var(--border)'">
             <span style="font-size:1.6rem;">🎭</span>
@@ -53721,6 +54236,7 @@ document.addEventListener('DOMContentLoaded', function() {
         'zabavaHodnoceniListModal': function() { if(typeof closeZabavaHodnoceniListModal==='function') closeZabavaHodnoceniListModal(); },
         'zabavaAiModal':      function() { if(typeof closeZabavaAiModal==='function') closeZabavaAiModal(); },
         'zabavaPrehledyModal':function() { if(typeof closeZabavaPrehledyModal==='function') closeZabavaPrehledyModal(); },
+        'actHub':         function() { if(window.sinAct) window.sinAct.back(); },
         'listsModal':     function() { if(typeof closeListsModal==='function') closeListsModal(); },
         'filmotekaModal': function() { if(typeof closeFilmotekaModal==='function') closeFilmotekaModal(); },
         'themesModal':    function() { if(typeof closeThemesModal==='function') closeThemesModal(); },
@@ -53840,7 +54356,7 @@ document.addEventListener('DOMContentLoaded', function() {
         var fullscreenModalIds = [
             'nahodnyTipModal','kvizModal','zebrickyModal','upcomingModal',
             'porovnaniModal','moodModal','myStatsModal','tentodenModal','koukatSModal','uzByloVKineModal','hrajeVKineModal','trailersModal',
-            'tvRadioModal','zabavaModal','zabavaAiModal','zabavaHodnoceniModal','zabavaHodnoceniListModal','listsModal','filmotekaModal','themesModal','histraListsModal','musicModal',
+            'tvRadioModal','zabavaModal','zabavaAiModal','zabavaHodnoceniModal','zabavaHodnoceniListModal','actHub','listsModal','filmotekaModal','themesModal','histraListsModal','musicModal',
             'slozkyModal','slozkyPickerModal','doporucujiOverlay','addDoporuceniOverlay',
             'settingsModal','askSinatorModal'
         ];
