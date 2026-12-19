@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-19o">
+<meta name="sinator-version" content="2026-12-19q">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -2943,6 +2943,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                 <button class="settings-btn-small" id="sinUpdCheckBtn" style="width:100%;border-color:#888;color:#ccc;" onclick="sinUpdAdminRefresh(true)">🔍 Zkontrolovat server</button>
                 <button class="settings-btn-small" id="sinUpdApplyBtn" style="width:100%;margin-top:8px;border-color:#22c55e;color:#22c55e;font-weight:600;" onclick="sinUpdAdminApply()">⬇️ Aktualizovat tuto appku</button>
                 <button class="settings-btn-small" id="sinUpdRollbackBtn" style="width:100%;margin-top:8px;border-color:#a78bfa;color:#c4b5fd;" onclick="sinUpdAdminRollback()">↩️ Vrátit předchozí verzi (jen u mě)</button>
+                <label style="display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid rgba(34,197,94,0.35);border-radius:10px;cursor:pointer;font-size:0.85rem;line-height:1.4;"><input type="checkbox" id="sinUpdAutoClean" onchange="sinUpdSetAutoClean(this.checked)" style="width:20px;height:20px;flex:0 0 auto;"><span><b>🧹 Automatická čistá aktualizace při startu</b><br><span style="font-size:0.75rem;color:var(--text-muted);">Zapnuto: po vypnutí a novém zapnutí appky se u Admina 2 sama smaže paměť zařízení a načte nejnovější verze. Vypnuto: aktualizuje se jen ručně tlačítkem výš.</span></span></label>
                 <div class="settings-divider"></div>
                 <span class="settings-label" style="color:#f59e0b;">📣 Odeslat aktualizaci uživatelům</span>
                 <div style="font-size:0.75rem;color:var(--text-muted);margin:4px 0 10px;line-height:1.4;">Všem ostatním (uživatelé i Admin level 1) naskočí „Aktualizovat / Odložit“. Do odeslání mají pořád svou dosavadní verzi uloženou v zařízení. Odeslat jde jen verzi, kterou právě používáš a která je na serveru.</div>
@@ -8432,6 +8433,12 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-19q', date: '19. 12. 2026', items: [
+            { admin: true, text: '🧹 Přepínač automatické čisté aktualizace se pamatuje zvlášť v každém zařízení (PWA, APK, TV…) — záloha, obnovení ani párování ho už nepřenáší z jednoho zařízení na druhé' }
+        ] },
+        { version: '2026-12-19p', date: '19. 12. 2026', items: [
+            { admin: true, text: '🔄 Admin → Aktualizace: přepínač „Automatická čistá aktualizace při startu“ (Admin level 2). Zapnuto = appka se po vypnutí a zapnutí sama čistě aktualizuje; vypnuto = aktualizace jen ručně tlačítkem' }
+        ] },
         { version: '2026-12-19o', date: '19. 12. 2026', items: [
             { text: '🔗 Správa spárovaných zařízení: appku teď můžeš mít spárovanou s víc zařízeními naráz (ložnice, obývák, mobil…). Nastavení → Aplikace → „Správa spárovaných zařízení“ (a v Nápovědě u Spárovat): u každého zařízení jde přejmenovat, odeslat / načíst data a odpárovat. Nové spárování už to staré nezruší' },
             { text: '🔄 Sync (mobil i TV) teď synchronizuje oblíbené, složky, podcasty a YouTube kanály napříč všemi spárovanými zařízeními najednou; změny se přes zařízení šíří dál, takže se časem srovnají všechna' }
@@ -10555,6 +10562,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
         };
         window.sinUpdAdminRefresh = async function (manual) {
             if (!_sinIsAdmin2()) return;
+            try { window._sinSyncAutoCleanUi(); } catch (e) {}
             try { if (window._sinWatchUserVersions) window._sinWatchUserVersions(); window._sinUpdRenderUsers(); } catch (e) {}
             window._sinRenderVersion(); window._sinUpdRenderSent();
             var srvEl = document.getElementById('sinUpdServer'), btn = document.getElementById('sinUpdCheckBtn');
@@ -10676,14 +10684,17 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
         // ── Admin level 2: vynucená čistá aktualizace při startu appky (dočasná záchrana rozbité aktualizace) ──
         // Po vypnutí a novém zapnutí appky: 1) jednou pro každou běžící verzi proběhne čistá aktualizace (smaže se
         // service worker + paměť zařízení, appka se načte ze serveru), 2) kdykoli je na serveru jiná verze, než která běží.
-        // Ochrana proti smyčce: každý důvod se provede max. 1× (značky v localStorage). Vypnutí: SIN_ADMIN2_FORCE_UPDATE = false.
-        var SIN_ADMIN2_FORCE_UPDATE = true;
+        // Ochrana proti smyčce: každý důvod se provede max. 1× (značky v localStorage). Vypnutí: přepínač v Admin → Aktualizace.
+        var _SIN_AUTOCLEAN_KEY = 'sinator_a2_autoclean';   // '0' = vypnuto, jinak zapnuto (výchozí zapnuto)
+        function _sinAutoCleanOn() { try { return localStorage.getItem(_SIN_AUTOCLEAN_KEY) !== '0'; } catch (e) { return true; } }
+        window.sinUpdSetAutoClean = function (on) { try { localStorage.setItem(_SIN_AUTOCLEAN_KEY, on ? '1' : '0'); } catch (e) {} _sinToast(on ? '🧹 Automatická čistá aktualizace zapnuta' : 'Automatická čistá aktualizace vypnuta — jen ručně'); };
+        window._sinSyncAutoCleanUi = function () { var c = document.getElementById('sinUpdAutoClean'); if (c) c.checked = _sinAutoCleanOn(); };
         (function () {
             var K_CLEAN = 'sinator_a2_clean_ver', K_SRV = 'sinator_a2_srv_ver';
             function lsg(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
             function lss(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
             async function run() {
-                if (!SIN_ADMIN2_FORCE_UPDATE || !_sinIsAdmin2()) return;
+                if (!_sinAutoCleanOn() || !_sinIsAdmin2()) return;
                 if (/[?&]sinexit=1/.test(location.search)) return;
                 var mine = window.SIN_VERSION || '', srv = null, why = '';
                 try { srv = await window._sinFetchDeployedVersion(); } catch (e) { srv = null; }
@@ -24546,6 +24557,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 if(d.raw && typeof d.raw === 'object') {
                     Object.entries(d.raw).forEach(([k, v]) => {
                         if(_hasOwnNick && _IDENT.test(k)) return;
+                        if(/^sinator_a2_(autoclean|clean_ver|srv_ver)$/.test(k)) return;   // nastavení jen pro dané zařízení
                         if(v !== null && v !== undefined) _store.setItem(k, v);
                     });
                 }
@@ -24668,7 +24680,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
     }
     // Balíček pro přenos = stejná struktura jako „Plná záloha“, ale bez cache a bez nastavení TV režimu / profilů daného zařízení
     // Identita zařízení se při párování NIKDY nepřenáší: každé zařízení si drží vlastní název, ID, přístup a admin režim
-    const _PAIR_SKIP = /^(sinator_(user_nick|d_nick|nick_locked|nick_rename|access_granted|access_revoked|iptv_allowed|access_nick|app_unlocked|auth_token|device_id|pair_links?|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
+    const _PAIR_SKIP = /^(sinator_(user_nick|d_nick|nick_locked|nick_rename|access_granted|access_revoked|iptv_allowed|access_nick|app_unlocked|auth_token|device_id|pair_links?|a2_autoclean|a2_clean_ver|a2_srv_ver|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
     function _pairSanitize(d) {
         if (d && d.raw && typeof d.raw === 'object') Object.keys(d.raw).forEach(k => { if (_PAIR_SKIP.test(k)) delete d.raw[k]; });
         if (d && d.settings) d.settings.nick = '';
