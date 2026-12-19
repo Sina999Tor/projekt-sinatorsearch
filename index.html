@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-19c">
+<meta name="sinator-version" content="2026-12-19d">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8422,6 +8422,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-19d', date: '19. 12. 2026', items: [
+            { text: '🕐 Hodiny: zabírají celou obrazovku i na šířku — zasahují i pod výřez / lišty (bez černých pruhů); pokud se celá obrazovka nezapne hned, zapne se prvním klepnutím' }
+        ] },
         { version: '2026-12-19c', date: '19. 12. 2026', items: [
             { text: '🎨 Paleta barev v Hodinách: přibyla vlastní barva — tři posuvníky R / G / B s náhledem a tlačítko „Použít vlastní“ (ovladatelné šipkami)' }
         ] },
@@ -69039,7 +69042,7 @@ function tm(s){var p=String(s||'0:0').split(':');return(+p[0]||0)*60+(+p[1]||0)}
 var ringA=null,fadeT=0,fbT=0,pickOpen=0,radKey='',isOpen=false,ov,box,raf=0,wl=null,wx=null,wxTry=0,lastSec=-1,ringing=0,ringT0=0,snoozeAt=0,actx=null,sndT=0,barT=0,lastCol='',st={x:0,y:0,vx:1,vy:.7,t:0};
 
 /* ── CSS ── */
-var css='#ckOv{position:fixed;inset:0;z-index:999500;display:none;overflow:hidden;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}#ckOv.on{display:block}'
+var css='#ckOv{position:fixed;left:0;top:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;z-index:999500;display:none;overflow:hidden;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}#ckOv.on{display:block}'
 +'#ckBox{position:absolute;left:50%;top:50%;white-space:nowrap;text-align:center;line-height:1;will-change:transform}'
 +'#ckTime{font-size:calc(var(--cks,28)*1vmin);font-variant-numeric:tabular-nums;letter-spacing:-.02em}#ckS{font-size:.42em;margin-left:.1em}'
 +'#ckOv[data-f=thin] #ckTime{font-weight:200}#ckOv[data-f=bold] #ckTime{font-weight:800}#ckOv[data-f=dig] #ckTime{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700}#ckOv[data-f=ser] #ckTime{font-family:"Playfair Display",Georgia,serif;font-weight:500}'
@@ -69139,7 +69142,8 @@ for(var i=i0;i<Math.min(H.time.length,i0+48);i++){var t=H.time[i],dd=t.slice(0,1
 if(dd!==ld){ld=dd;h+='<div class="wd">'+dayN(dd,1)+'</div>'}
 h+='<div class="wr"><b>'+t.slice(11,16)+'</b><span title="'+q[1]+'">'+q[0]+'</span><b>'+Math.round(H.temperature_2m[i])+'°</b><span>'+(pp!=null?'💧'+pp+'%':'')+(pr>0?' · '+pr.toFixed(1)+' mm':'')+'</span><span>💨 '+(H.wind_speed_10m?Math.round(H.wind_speed_10m[i]):'–')+'</span><span>☁️ '+(H.cloud_cover?Math.round(H.cloud_cover[i]):'–')+'%</span></div>'}
 B.innerHTML=h;B.scrollTop=sc}
-function onClick(e){if(e.target.closest('#ckWx')){wxToggle();return}var b=e.target.closest('[data-a]'),a=b&&b.dataset.a;
+function onClick(e){if(!fsTried&&isOpen&&!document.fullscreenElement&&!document.webkitFullscreenElement){fsTried=1;try{var de=document.documentElement;(de.requestFullscreen||de.webkitRequestFullscreen).call(de)}catch(x){}}
+if(e.target.closest('#ckWx')){wxToggle();return}var b=e.target.closest('[data-a]'),a=b&&b.dataset.a;
 if(!b){if(!e.target.closest('#ckSet,#ckRing,#ckBar,#ckRad,#ckWf')){$('ckSet').classList.remove('on');bar()}return}
 var i=+b.dataset.i;
 if(a==='close')closeClock();
@@ -69185,10 +69189,12 @@ function setLoc(t){var e=$('ckLocSt');if(e)e.textContent=t}
 function bar(){var b=$('ckBar');if(!b)return;b.classList.remove('idle');clearTimeout(barT);barT=setTimeout(function(){if(!$('ckSet').classList.contains('on'))b.classList.add('idle')},5000)}
 function fsToggle(){var d=document;try{if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{var e=d.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}}catch(x){}}
 function lock(){try{if(navigator.wakeLock&&isOpen&&!document.hidden)navigator.wakeLock.request('screen').then(function(l){wl=l;l.addEventListener('release',function(){wl=null})}).catch(function(){})}catch(e){}}
-function openClock(){if(!ov)build();if(isOpen)return;isOpen=true;ov.classList.add('on');
+var vpM=null,vpOld='',fsTried=0;
+function vpCover(on){try{if(!vpM)vpM=document.querySelector('meta[name=viewport]');if(!vpM)return;if(on){if(!vpOld)vpOld=vpM.getAttribute('content')||'';if(vpOld.indexOf('viewport-fit')<0)vpM.setAttribute('content',vpOld+',viewport-fit=cover')}else if(vpOld){vpM.setAttribute('content',vpOld);vpOld=''}}catch(e){}}
+function openClock(){if(!ov)build();if(isOpen)return;isOpen=true;vpCover(1);fsTried=0;ov.classList.add('on');
 try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){})}catch(e){}
 lock();ac();lastSec=-1;st.t=0;if(C.wx)wxLoad();bar();raf=requestAnimationFrame(frame)}
-function closeClock(){clearTimeout(wxT);wxClose();var w0=$('ckWx');if(w0)w0.classList.remove('ex');if(ringing)stopRing();isOpen=false;if(ov)ov.classList.remove('on');cancelAnimationFrame(raf);try{wl&&wl.release()}catch(e){}try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}var s=$('ckSet');if(s)s.classList.remove('on')}
+function closeClock(){vpCover(0);clearTimeout(wxT);wxClose();var w0=$('ckWx');if(w0)w0.classList.remove('ex');if(ringing)stopRing();isOpen=false;if(ov)ov.classList.remove('on');cancelAnimationFrame(raf);try{wl&&wl.release()}catch(e){}try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}var s=$('ckSet');if(s)s.classList.remove('on')}
 window.openClockStation=openClock;
 try{if(window.MODAL_CLOSE_MAP)window.MODAL_CLOSE_MAP['ckOv']=function(){var m=$('wmW');if(m&&m.classList.contains('fs')){m.classList.remove('fs');return}var st=$('ckSet');if($('ckWf').classList.contains('on'))wxClose();else if(st&&st.classList.contains('on'))st.classList.remove('on');else closeClock()}}catch(e){}
 document.addEventListener('visibilitychange',function(){if(isOpen&&!document.hidden)lock()});
