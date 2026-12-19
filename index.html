@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-19l">
+<meta name="sinator-version" content="2026-12-19m">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8424,6 +8424,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-19m', date: '19. 12. 2026', items: [
+            { admin: true, text: '🔄 Admin level 2: appka se při vypnutí a novém zapnutí sama čistě aktualizuje (smaže service worker i paměť zařízení a načte nejnovější verzi ze serveru) — obchází nefungující ruční aktualizaci v Nastavení → Data. Jednorázová pojistka, později jde vypnout' }
+        ] },
         { version: '2026-12-19l', date: '19. 12. 2026', items: [
             { text: '🔧 Oprava: verze 19k se kvůli chybě ve skriptu nenačetla (prázdná obrazovka, nefungovalo Nastavení) — opraveno; klepnutí na nadpis v Herci vrací nahoru' }
         ] },
@@ -10653,6 +10656,32 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
             } catch (err) { /* ignore */ }
             setTimeout(function () { location.href = location.origin + location.pathname + '?_v=' + Date.now(); }, 500);
         };
+
+        // ── Admin level 2: vynucená čistá aktualizace při startu appky (dočasná záchrana rozbité aktualizace) ──
+        // Po vypnutí a novém zapnutí appky: 1) jednou pro každou běžící verzi proběhne čistá aktualizace (smaže se
+        // service worker + paměť zařízení, appka se načte ze serveru), 2) kdykoli je na serveru jiná verze, než která běží.
+        // Ochrana proti smyčce: každý důvod se provede max. 1× (značky v localStorage). Vypnutí: SIN_ADMIN2_FORCE_UPDATE = false.
+        var SIN_ADMIN2_FORCE_UPDATE = true;
+        (function () {
+            var K_CLEAN = 'sinator_a2_clean_ver', K_SRV = 'sinator_a2_srv_ver';
+            function lsg(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+            function lss(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+            async function run() {
+                if (!SIN_ADMIN2_FORCE_UPDATE || !_sinIsAdmin2()) return;
+                if (/[?&]sinexit=1/.test(location.search)) return;
+                var mine = window.SIN_VERSION || '', srv = null, why = '';
+                try { srv = await window._sinFetchDeployedVersion(); } catch (e) { srv = null; }
+                if (srv && srv !== mine && lsg(K_SRV) !== srv) { why = 'server'; lss(K_SRV, srv); }
+                else if (lsg(K_CLEAN) !== mine) { why = 'clean'; }
+                if (!why) return;
+                lss(K_CLEAN, mine);
+                _sinSetPending('');
+                _sinToast('🔄 Admin 2: čistá aktualizace appky…');
+                window._forceUpdateNow();
+            }
+            function start() { setTimeout(function () { try { run(); } catch (e) {} }, 2500); }
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+        })();
 
         // Poslech na beforeinstallprompt pro zobrazení instalačního tlačítka
         window.addEventListener('beforeinstallprompt', (e) => {
