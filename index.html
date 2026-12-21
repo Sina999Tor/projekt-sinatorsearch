@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-21a">
+<meta name="sinator-version" content="2026-12-21b">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8438,6 +8438,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-21b', date: '21. 12. 2026', items: [
+            { text: '📺 TV appka: klávesnice po OK má několik záložních cest (stisk, uvolnění tlačítka, klik) a když by se otevřela pod oknem, sama se přesune do okna na vrcholu. Admin 2 navíc vidí krátkou diagnostickou hlášku po OK na textovém poli' }
+        ] },
         { version: '2026-12-21a', date: '21. 12. 2026', items: [
             { text: '📺 TV appka: klávesnice se po OK zobrazí nad všemi okny (IPTV, Kolekce, Podcasty, Kanály YouTube…). Příčinou byl starší styl, který klávesnici držel pod některými okny' }
         ] },
@@ -67143,7 +67146,7 @@ try{window.__sinFrApi={
     var sh = KB.root.querySelector('[data-k="⇧"]'); if (sh) sh.style.fontWeight = KB.caps ? '900' : '400';
   }
   function kbClose(refocus) {
-    if (!KB) return; var el = KB.el; if (KB.root.parentNode) KB.root.parentNode.removeChild(KB.root); KB = null;
+    if (!KB) return; var el = KB.el; kbClosedAt = Date.now(); if (KB.root.parentNode) KB.root.parentNode.removeChild(KB.root); KB = null;
     if (refocus) { var pb = el.id ? document.getElementById(el.id + 'B') : null; try { (pb || el).focus({ preventScroll: true }); } catch (er) {} }
   }
   function kbPress(k) {
@@ -67196,6 +67199,16 @@ try{window.__sinFrApi={
     root.style.setProperty('z-index', '2147483647', 'important');
     document.body.appendChild(root);
     KB = { el: el, root: root, val: val, keys: keys, r: 1, c: 0, caps: false, t: Date.now() };
+    setTimeout(function () {   // klávesnice musí být vidět: když ji překrývá okno, přesune se přímo do něj (potomek okna je vždy nad jeho obsahem)
+      try {
+        if (!KB || KB.root !== root) return;
+        var pt = document.elementFromPoint(Math.round(window.innerWidth / 2), window.innerHeight - 30);
+        if (!pt || root === pt || root.contains(pt)) return;
+        var host = pt; while (host && host.parentNode !== document.body) host = host.parentNode;
+        if (host && host !== root) { host.appendChild(root); root.style.setProperty('z-index', '2147483647', 'important'); }
+        if (admin2dbg()) tvToast('⌨️ Klávesnice byla pod oknem → přesunuta');
+      } catch (er) {}
+    }, 150);
     root.addEventListener('mousedown', function (e) { e.preventDefault(); });
     root.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('.kk') : null; if (!b || !KB) return;
@@ -67222,11 +67235,17 @@ try{window.__sinFrApi={
   var armT = null;
   try { new MutationObserver(function () { clearTimeout(armT); armT = setTimeout(armAll, 120); }).observe(document.body, { childList: true, subtree: true }); } catch (er) {}
   armAll();
+  function admin2dbg() { try { return typeof window._isAdminLevel2 === 'function' && window._isAdminLevel2(); } catch (er) { return false; } }
+  function kbWho(el) { return el.id || el.name || (el.getAttribute && el.getAttribute('placeholder')) || el.tagName; }
+  var kbLastOpenAt = 0, kbClosedAt = 0;
   window.__sinTvOpenKb = function (el) { kbTry(el); };
-  function kbTry(el) { try { kbOpen(el); } catch (er) { try { tvToast('Klávesnice: ' + (er && er.message ? er.message : er)); } catch (er2) {} try { kbShow(el); } catch (er3) {} } }
+  function kbTry(el) { kbLastOpenAt = Date.now(); try { kbOpen(el); } catch (er) { try { tvToast('Klávesnice: ' + (er && er.message ? er.message : er)); } catch (er2) {} try { kbShow(el); } catch (er3) {} } }
   window.addEventListener('keydown', function (e) {
     var el = isTextEl(e.target) ? e.target : document.activeElement;
     if (!isTextEl(el) || el._sinPass) return;
+    var k0 = e.key, kc0 = e.keyCode;
+    var ok0 = (k0 === 'Enter' || k0 === 'Select' || kc0 === 13 || kc0 === 23 || kc0 === 66);
+    if (ok0 && !e.repeat && admin2dbg() && !KB) tvToast('⌨️ OK na poli „' + kbWho(el) + '“' + (el._sinSys ? ' (systémový režim)' : ''));
     if (el._sinSys) {   // klepnutí / fyzická klávesnice → klávesy fungují normálně; jinak OK vždy otevře naši klávesnici (dřív se pole po systémové klávesnici na 2 min „zaseklo“)
       var nw = Date.now();
       if ((el._sinTapAt && nw - el._sinTapAt < 1500) || (el._sinTypedAt && nw - el._sinTypedAt < 20000)) return;
@@ -67236,6 +67255,13 @@ try{window.__sinFrApi={
     if (k === 'Enter' || k === 'Select' || kc === 13 || kc === 23 || kc === 66) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) kbTry(el); }
   }, true);
   document.addEventListener('click', function (e) { var el = e.target; if (isTextEl(el) && !el._sinSys && !el._sinPass && !KB) kbTry(el); }, true);
+  // záložní cesty: některá okna / ovladače pošlou jen uvolnění tlačítka nebo „klik“, ne stisk
+  window.addEventListener('keyup', function (e) {
+    var el = isTextEl(e.target) ? e.target : document.activeElement;
+    if (!isTextEl(el) || el._sinPass || KB) return;
+    var k = e.key, kc = e.keyCode;
+    if ((k === 'Enter' || k === 'Select' || kc === 13 || kc === 23 || kc === 66) && Date.now() - kbLastOpenAt > 500 && Date.now() - kbClosedAt > 800 && !(el._sinTypedAt && Date.now() - el._sinTypedAt < 20000)) { e.preventDefault(); kbTry(el); }
+  }, true);
 
   /* ---- Rámeček (fokus) se po návratu z VLC / externího přehrávače vrátí přesně na položku, ze které se přehrávání spustilo (kanál, film, seriál, zdroj…) ---- */
   (function () {
