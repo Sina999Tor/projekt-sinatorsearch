@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-22c">
+<meta name="sinator-version" content="2026-12-22d">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8448,6 +8448,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-22d', date: '22. 12. 2026', items: [
+            { text: '📺 TV: oprava výběru v Kolekcích, plakátů v seznamech a rozložení Up Next; doplněny Tematické seznamy 2 a 3; rádia a hudba přes celou obrazovku' }
+        ] },
         { version: '2026-12-22c', date: '22. 12. 2026', items: [
             { text: '📺 TV: Zpět z okna otevřeného přes „Více ▾“ se vrátí do nabídky na stejnou dlaždici' }
         ] },
@@ -65722,7 +65725,7 @@ try{window.__sinFrApi={
   function focusFirst(sel) { setTimeout(function () { var f = ov.querySelector(sel || '.tvf'); if (f) f.focus({ preventScroll: true }); }, 50); }
   function cardG(it) {
     var u = img(it.poster, 'w342');
-    return '<button class="tvf gc" data-act="open" data-id="' + it.id + '" data-type="' + it.type + '" style="' + (u ? 'background-color:' + tileColor(it.id) + '" data-bg="' + u.replace(/"/g, '%22') : 'background:' + tileColor(it.id)) + '"><span class="tt">' + esc(it.title) + '</span></button>';
+    return '<button class="tvf gc" data-act="open" data-id="' + it.id + '" data-type="' + it.type + '" style="' + (u ? 'background-color:' + tileColor(it.id) + '" data-bg="' + u.replace(/"/g, '%22') : 'background-color:' + tileColor(it.id)) + '"><span class="tt">' + esc(it.title) + '</span></button>';
   }
   function render() { renderedView = view; lastRenderAt = Date.now(); if (pairCtl && view !== 'pair') { try { pairCtl.cancel(); } catch (e) {} pairCtl = null; } if (view === 'pair') renderPair(); else if (view === 'movie' || view === 'tv') renderBrowse(view); else if (view === 'lists') renderLists(); else if (view === 'list') renderList(); else if (view === 'person') renderPerson(); else if (view === 'sprov') renderStPick(); else if (view === 'sres') renderStRes(); else if (view === 'hub') renderHub(); else if (view === 'al') renderAl(); else if (view === 'dres') renderDRes(); else if (view === 'apage') renderApage(); else if (view === 'search') renderSearch(); else if (view === 'detail') renderDetail(); else renderHome(); }
 
@@ -66138,7 +66141,7 @@ try{window.__sinFrApi={
       '<div id="sinTvMORE"></div><div class="agrp">Klasická okna (ovládají se šipkami)</div><div class="dbtn">' +
       '<button class="tvf pl" data-act="cl" data-fn="openDoporucujiModal">⭐ Top tipy</button><button class="tvf pl" data-act="cl" data-fn="openCollectionsModal">Kolekce</button><button class="tvf pl" data-act="cl" data-fn="openSmartListsMenu">Smart seznamy</button><button class="tvf pl" data-act="cl" data-fn="openTraktModal">Trakt / Simkl / Sinator</button></div>');
     var mo = ov.querySelector('#sinTvMORE');
-    if (mo) mo.innerHTML = '<h2>📚 Další seznamy</h2><div class="rw">' + hubTile('🎭', 'Herci', 'Podle žánrů, A–Z', 'actors', 0) + hubTile('🏷️', 'Tematické seznamy', 'Žánry a výběry', 'themes', 1) + hubTile('🧭', 'Franchise', 'Chronologický průvodce', 'franchise', 2) + hubTile('🎞️', 'Filmotéka', 'Hodnocené filmy a seriály', 'filmo', 3) + '</div>';
+    if (mo) mo.innerHTML = '<h2>📚 Další seznamy</h2><div class="rw">' + hubTile('🎭', 'Herci', 'Podle žánrů, A–Z', 'actors', 0) + hubTile('🏷️', 'Tematické seznamy', 'Žánry a výběry', 'themes', 1) + hubTile('🎞️', 'Tematické seznamy 2', 'Další výběry', 'x', 4).replace('data-act="hub"', 'data-act="cl" data-fn="openThematicListsModal2"') + hubTile('🗂️', 'Tematické seznamy 3', 'Vlastní a sdílené', 'x', 5).replace('data-act="hub"', 'data-act="cl" data-fn="openThematicListsModal3"') + hubTile('🧭', 'Franchise', 'Chronologický průvodce', 'franchise', 2) + hubTile('🎞️', 'Filmotéka', 'Hodnocené filmy a seriály', 'filmo', 3) + '</div>';
     var B = bridge(), H = ov.querySelector('#sinTvLH'), Sx = ov.querySelector('#sinTvLS');
     var stEl = ov.querySelector('#sinTvST');
     if (stEl) {
@@ -66980,9 +66983,9 @@ try{window.__sinFrApi={
     // Drahé kontroly (překrytí, vnořené prvky) se dělají jen pro vybraného kandidáta, ne pro všechny prvky okna → rychlá odezva ovladače
     function okItem(x) {
       if (!sel) return true;
-      if (x.hasAttribute('data-tvdeco') || !onTop(x)) return false;
+      if (x.hasAttribute('data-tvdeco') || x.classList.contains('card-fav') || !onTop(x)) return false;
       if (x.tagName !== 'BUTTON' && x.tagName !== 'A' && x.tagName !== 'INPUT' && x.tagName !== 'SELECT' && x.tagName !== 'TEXTAREA') {
-        var inner = [].slice.call(x.querySelectorAll(CLSEL)); if (inner.some(function (d) { return !d.hasAttribute('data-tvdeco') && vis(d); })) return false;
+        var inner = [].slice.call(x.querySelectorAll(CLSEL)); if (inner.some(function (d) { return !d.hasAttribute('data-tvdeco') && !d.classList.contains('card-fav') && vis(d); })) return false;
       }
       return true;
     }
@@ -67885,6 +67888,7 @@ try{window.__sinFrApi={
       P + '[style*="backdrop-filter"][style*="inset:0"],' + P + '.tv-modal-overlay{background:#0B1020!important}',
       P + '*::-webkit-scrollbar{display:none}'
     ].join('\n');
+    css += '\n' + ['body.sinTvOn #sfUb{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;align-content:start;align-items:stretch}', 'body.sinTvOn #sfUb>*{grid-column:1/-1;min-width:0}', 'body.sinTvOn #sfUb>[onclick]{grid-column:auto;background:var(--bg-card);border-radius:1rem;padding:.8rem!important;font-size:1.05rem!important}', 'body.sinTvOn #sfUb>[onclick] img{width:5rem!important;height:7.5rem!important;object-fit:cover;flex:none}', 'body.sinTvOn #radioModal .radio-modal,body.sinTvOn #musicModal .music-modal{width:100vw!important;max-width:100vw!important;height:100vh!important;max-height:100vh!important;margin:0!important;border-radius:0!important;box-sizing:border-box;padding-left:3vw!important;padding-right:3vw!important}', 'body.sinTvOn #radioGrid{grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))!important;gap:1rem!important;padding:.8rem!important}', 'body.sinTvOn #radioGrid>*{min-height:9rem;font-size:1.15rem!important;border-radius:1rem!important}', 'body.sinTvOn #musicSearchInput{font-size:1.3rem!important;min-height:3.4rem}', 'body.sinTvOn #musicResultsContainer{font-size:1.1rem;padding:1rem!important}'].join('\n');
     var st = document.createElement('style'); st.id = 'sinTvSkin'; st.textContent = css; document.head.appendChild(st);
   })();
   // Příprava klasických oken pro ovládání dálkovým ovladačem (okna se skládají za běhu, proto se hlídá průběžně):
@@ -67892,7 +67896,7 @@ try{window.__sinFrApi={
   // drobná tlačítka na kartách (✕, oko) se z výběru šipkami vyřadí
   var tagCount = -1;
   function tagGrids() {
-    var nAll = document.getElementsByTagName('*').length;
+    var nAll = document.getElementsByTagName('*').length + 100000 * document.querySelectorAll('.card[onclick]:not([tabindex])').length;
     if (nAll === tagCount) return;
     tagCount = nAll;
     var seen = [];
@@ -67904,7 +67908,7 @@ try{window.__sinFrApi={
     [].slice.call(document.querySelectorAll('[onclick]:not(button):not(a):not(input):not(select):not(textarea):not([tabindex]),#tl3Body [data-act="detail"]:not([tabindex]),.tv-dd-opt:not([tabindex])')).forEach(function (el) { if (!ov.contains(el)) el.tabIndex = 0; });   // Tematické seznamy: karty mají data-act místo onclick
     var pg = [];
     [].slice.call(document.querySelectorAll('[onclick] img')).forEach(function (im) {
-      var card = im.closest('[onclick]'), p = card && card.parentNode; if (!p || pg.indexOf(p) > -1 || ov.contains(p) || p.id === 'hockeyLiveBody') return; pg.push(p);
+      var card = im.closest('[onclick]'), p = card && card.parentNode; if (!p || pg.indexOf(p) > -1 || ov.contains(p) || p.id === 'hockeyLiveBody' || p.id === 'sfUb') return; pg.push(p);
       var n = 0; for (var c = p.firstElementChild; c; c = c.nextElementSibling) { if (c.getAttribute && c.getAttribute('onclick') && c.querySelector('img')) n++; }
       if (n >= 3) p.classList.add('sinTvPosterGrid');
     });
