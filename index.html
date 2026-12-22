@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-21d">
+<meta name="sinator-version" content="2026-12-22a">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8448,6 +8448,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-22a', date: '22. 12. 2026', items: [
+            { text: '📺 TV: jednotný výrazný rámeček vybraného prvku a po tlačítku Zpět v klasických oknech se výběr vrací tam, odkud jsi odešel' }
+        ] },
         { version: '2026-12-21d', date: '21. 12. 2026', items: [
             { text: '💬 Nové tlačítko „Zpětná vazba“ pod Nastavením: otevře okno, kde můžeš napsat zprávu adminovi (nápad, chybu, pochvalu). Odesílá se s tvým jménem; posílat může kdokoli, i Admin level 1 a 2' },
             { text: '📬 Admin level 2: v Nastavení → Admin → Zpětná vazba od uživatelů (odkaz je i v Tipech na vylepšení) uvidí všechny zprávy se jménem odesílatele a datem. U každé jde 📖 přečíst, 💡 přidat do Tipů na vylepšení, ✅ označit přečtené a 🗑️ smazat; nová zpráva se ohlásí upozorněním' }
@@ -70871,6 +70874,49 @@ if(ringing&&!(ringA&&ringA.r)&&Date.now()-ringT0>18e4)stopRing()},1000);
   setTimeout(function () { try { sync(true); } catch (e) {} }, 800);
 })();
 
+</script>
+<script>
+/* TV etapa 1: jednotný fokus + návrat fokusu po Zpět v klasických oknech (jen TV režim) */
+(function () {
+  if (!document.body.classList.contains('sinTvOn')) return;
+  var st = document.createElement('style'); st.id = 'sinTvFocus';
+  st.textContent = 'body.sinTvOn :is(button,a,input,select,textarea,[tabindex],[onclick]):focus{outline:.25rem solid #7CC7FF!important;outline-offset:2px!important;box-shadow:0 0 0 .5rem rgba(47,107,255,.55),0 .6rem 1.4rem rgba(0,0,0,.6)!important}';
+  document.head.appendChild(st);
+  var SEL = 'button,a[href],input,select,textarea,[onclick],[tabindex]';
+  var mem = {}, backAt = 0, lastRoot = '', timer = 0;
+  function root(el) {
+    for (var n = el; n && n !== document.body; n = n.parentElement)
+      if (n.id && getComputedStyle(n).position === 'fixed') return n;
+    return null;
+  }
+  function sig(el) { return (el.id || '') + '|' + (el.getAttribute('onclick') || '') + '|' + (el.textContent || '').trim().slice(0, 60); }
+  function list(r) { return [].slice.call(r.querySelectorAll(SEL)); }
+  function back() { backAt = Date.now(); }
+  window.addEventListener('keydown', function (e) {
+    if (/^(Escape|GoBack|BrowserBack)$/.test(e.key) || e.keyCode === 4) back();
+    else if (/^Arrow/.test(e.key)) { backAt = 0; clearTimeout(timer); }
+  }, true);
+  window.addEventListener('popstate', back, true);
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button,[onclick]');
+    if (b && /^\s*(←|✕|×|Zpět|Zavřít)/.test(b.textContent || '')) back();
+  }, true);
+  document.addEventListener('focusin', function (e) {
+    var el = e.target, r = el && el.closest && root(el);
+    if (!r || r.id === 'sinTv') { lastRoot = r ? r.id : ''; return; }
+    if (r.id !== lastRoot && mem[r.id] && Date.now() - backAt < 1500) {
+      var m = mem[r.id]; lastRoot = r.id; clearTimeout(timer);
+      timer = setTimeout(function () {
+        var all = list(r);
+        var t = all.filter(function (x) { return sig(x) === m.sig; })[0] || all[m.i];
+        if (t && t.getClientRects().length) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'nearest' }); }
+      }, 220);
+      return;
+    }
+    lastRoot = r.id;
+    mem[r.id] = { sig: sig(el), i: list(r).indexOf(el) };
+  }, true);
+})();
 </script>
 </body>
 </html>
