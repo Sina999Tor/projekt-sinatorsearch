@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-22f">
+<meta name="sinator-version" content="2026-12-22h">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8448,6 +8448,12 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-22h', date: '22. 12. 2026', items: [
+            { text: '📺 TV: OK v textovém poli (Přidat rádio, hledání a další) otevře klávesnici' }
+        ] },
+        { version: '2026-12-22g', date: '22. 12. 2026', items: [
+            { text: '📺 TV: hledání rádia — klávesnice už neproblikává a jde otevřít tlačítkem OK v poli' }
+        ] },
         { version: '2026-12-22f', date: '22. 12. 2026', items: [
             { text: '📺 TV: v oknech (rádia a další) jdou šipkami vybrat i malá tlačítka — přehrávač, budík, časovač, hledání' }
         ] },
@@ -51642,6 +51648,7 @@ function radioSearchInput(v) { window._radioQ = String(v || ''); radioApplyFilte
 /* Zaostří pole a vyvolá klávesnici. TV vrstva (inputmode=none při zaostření skriptem) si klávesnici otevírá jen po klepnutí do pole —
    proto před focus() pošleme syntetické „klepnutí“ na pole a nakonec zkusíme i nativní SinBridge.showKeyboard. */
 function _radioKbFocus(i) {
+    if (document.body.classList.contains('sinTvOn')) { try { i.focus(); } catch (e) {} return; }   // TV: jen zaostřit, klávesnici otevře OK (bez napodobení dotyku)
     const go = function () {
         try { ['pointerdown', 'mousedown', 'touchstart'].forEach(function (n) { i.dispatchEvent(new Event(n, { bubbles: true, cancelable: true })); }); } catch (e) {}
         try { i.removeAttribute('inputmode'); i.focus(); const v = i.value; i.setSelectionRange && i.setSelectionRange(v.length, v.length); } catch (e) {}
@@ -67343,8 +67350,8 @@ try{window.__sinFrApi={
   ['pointerdown', 'mousedown', 'touchstart'].forEach(function (n) { document.addEventListener(n, function (e) { lastPtr = Date.now(); lastPtrT = e.target; }, true); });
   function isTextEl(el) { if (!el || el.nodeType !== 1) return false; if (el.tagName === 'TEXTAREA') return true; if (el.tagName !== 'INPUT') return false; return /^(text|search|url|email|tel|password|number)?$/i.test(el.getAttribute('type') || ''); }
   function kbArmed(el) { return !!(el && el.getAttribute && el.getAttribute('inputmode') === 'none' && el.hasAttribute('data-sin-im') && !el._sinKb); }
-  function kbArm(el) { if (!el.hasAttribute('data-sin-im')) el.setAttribute('data-sin-im', el.getAttribute('inputmode') || '-'); el.setAttribute('inputmode', 'none'); el._sinKb = 0; }
-  function kbRestore(el) { var o = el.getAttribute('data-sin-im'); if (o === null) return; if (o === '-') el.removeAttribute('inputmode'); else el.setAttribute('inputmode', o); el._sinKb = 1; }
+  function kbArm(el) { if (!el.hasAttribute('data-sin-im')) el.setAttribute('data-sin-im', el.getAttribute('inputmode') || '-'); el.setAttribute('inputmode', 'none'); el._sinKb = 0; if (!el.readOnly) { el.readOnly = true; el.setAttribute('data-sin-ro', '1'); } }
+  function kbRestore(el) { if (el.getAttribute('data-sin-ro')) { el.readOnly = false; el.removeAttribute('data-sin-ro'); } var o = el.getAttribute('data-sin-im'); if (o === null) return; if (o === '-') el.removeAttribute('inputmode'); else el.setAttribute('inputmode', o); el._sinKb = 1; }
   function kbShow(el) {
     kbRestore(el); el._sinSys = 1; el._sinOpening = 1; el._sinShowAt = Date.now();
     try { el.blur(); } catch (er) {}
