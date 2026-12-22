@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-22i">
+<meta name="sinator-version" content="2026-12-22v">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8449,6 +8449,48 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-22v', date: '22. 12. 2026', items: [
+        { text: '🎬 AI tipy: titul bez plakátu už jde otevřít' },
+        { text: '📺 TV: „Co dnes?“ už neuřezává název a tlačítko Detail' },
+        { text: '📺 TV: tipy (Filmová nálada, Koukat s…) jsou karty vedle sebe, Oblíbené mají celé plakáty' }
+    ] },
+    { version: '2026-12-22u', date: '22. 12. 2026', items: [
+        { text: '📺 TV: když se okno z „Více“ neotevře, zůstane TV obrazovka (dřív se ukázala mobilní stránka)' },
+        { text: '📺 TV: horní lišta je odsazená od krajů, rámeček loga už není uříznutý' }
+    ] },
+    { version: '2026-12-22t', date: '22. 12. 2026', items: [
+        { text: '📺 TV: „Co dnes?“ má TV vzhled — volby vlevo, velký tip s plakátem vpravo' }
+    ] },
+        { version: '2026-12-22s', date: '22. 12. 2026', items: [
+            { text: '🤖 AI nástroje už nezůstanou viset: každá služba má nejdéle 20 s a je vidět, na koho se čeká' }
+        ] },
+        { version: '2026-12-22r', date: '22. 12. 2026', items: [
+            { text: '🤖 Zábava: AI nástroje při prázdné nebo neúplné odpovědi zkusí další službu a při chybě ukážou důvod' }
+        ] },
+        { version: '2026-12-22q', date: '22. 12. 2026', items: [
+            { text: '📺 TV: Oblíbené mají celé plakáty v šesti sloupcích, stejně jako seznamy z Histry' }
+        ] },
+        { version: '2026-12-22p', date: '22. 12. 2026', items: [
+            { text: '📺 TV: film nebo seriál otevřený z Oblíbených a dalších seznamů má TV detail' }
+        ] },
+        { version: '2026-12-22o', date: '22. 12. 2026', items: [
+            { text: '📺 TV: seznamy v Kině a Tento den ve třech čitelných sloupcích; okna už neprosvítají' }
+        ] },
+        { version: '2026-12-22n', date: '22. 12. 2026', items: [
+            { text: '📺 TV: nabídky v Zábavě a Oblíbených jsou velké dlaždice' }
+        ] },
+        { version: '2026-12-22m', date: '22. 12. 2026', items: [
+            { text: '📺 TV: oprava posunu šipkou dolů v Nápovědě' }
+        ] },
+        { version: '2026-12-22l', date: '22. 12. 2026', items: [
+            { text: '📺 TV: v Nápovědě jdou šipkami vybírat a otevírat témata i číst rozbalený text' }
+        ] },
+        { version: '2026-12-22k', date: '22. 12. 2026', items: [
+            { text: '📺 TV: nižší položky v Nastavení, víc jich vidíš najednou a vpravo je nápověda' }
+        ] },
+        { version: '2026-12-22j', date: '22. 12. 2026', items: [
+            { text: '📺 TV: Nastavení má kategorie v levém panelu a jejich obsah vpravo' }
+        ] },
         { version: '2026-12-22i', date: '22. 12. 2026', items: [
             { text: '🧪 Testovací režim je v Nastavení → Admin → Testovací režim' }
         ] },
@@ -22241,6 +22283,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
     }
 
     async function openDetail(id, type) {
+        if (window.__sinTvOpen && window.__sinTvOpen(id, type)) return;   // TV režim → TV detail
         if (!tmdbApiKey) { alert('Nejprve zadejte TMDB API klíč v nastavení!'); return; }
         closeSimklModal();
         closeTraktModal();
@@ -27224,7 +27267,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         const results = await Promise.all(CURATED_THEMATIC_THEMES.map(async (theme, idx) => {
             try {
                 const url = `${BASE}/discover/${theme.type}?api_key=${tmdbApiKey}&language=cs-CZ${tmdbAdult()}&${theme.params}&page=1`;
-                const data = await fetch(url).then(r=>r.json());
+                const data = await fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {}).then(r=>r.json());
                 const items = (data.results||[]).slice(0,12).map(it => ({ ...it, media_type: theme.type }));
                 return { themeIndex: idx, emoji: theme.emoji, name: theme.name, items };
             } catch(e) { return { themeIndex: idx, emoji: theme.emoji, name: theme.name, items: [] }; }
@@ -28141,7 +28184,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         const nextPage = st.page + 1;
         try {
             const url = `${BASE}/discover/${st.type}?api_key=${tmdbApiKey}&language=cs-CZ${tmdbAdult()}&watch_region=CZ&with_watch_providers=${st.providerId}&with_watch_monetization_types=flatrate&sort_by=popularity.desc&page=${nextPage}`;
-            const data = await fetch(url).then(r=>r.json());
+            const data = await fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {}).then(r=>r.json());
             st.page = data.page || nextPage;
             st.totalPages = data.total_pages || nextPage;
             const items = (data.results||[]).filter(it => !st.seenIds.has(it.id)).map(it => { st.seenIds.add(it.id); return { ...it, media_type: st.type }; });
@@ -58209,7 +58252,7 @@ async function loadZebricky(tab) {
   else if (tab==='decade_2000') url=base+'&primary_release_date.gte=2000-01-01&primary_release_date.lte=2009-12-31';
   else if (tab.startsWith('genre_')) url=base+'&with_genres='+tab.replace('genre_','');
   try {
-    const data = await fetch(url).then(r=>r.json());
+    const data = await fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {}).then(r=>r.json());
     const items = (data.results||[]).slice(0,20);
     if (!items.length) { body.innerHTML='<p style="color:#888;text-align:center;padding:20px;">Žádné výsledky.</p>'; return; }
     const html = items.map((it,idx)=>{
@@ -58263,7 +58306,7 @@ async function loadUpcoming(tab) {
       const url = tab==='movies'
         ? `https://api.themoviedb.org/3/movie/upcoming?api_key=${tmdbKey}&language=cs-CZ&page=1&region=CZ`
         : `https://api.themoviedb.org/3/tv/on_the_air?api_key=${tmdbKey}&language=cs-CZ&page=1`;
-      const data = await fetch(url).then(r=>r.json());
+      const data = await fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {}).then(r=>r.json());
       _upItems[tab] = (data.results||[]).slice(0,30).map(m=>KinoList.norm(m, tab==='movies'?'movie':'tv'));
     }
     await KinoList.ready();
@@ -58450,8 +58493,9 @@ async function loadMoodTips(mood) {
         const mediaType = (t.media_type === 'tv') ? 'tv' : 'movie';
         const q = encodeURIComponent(t.title || t.title_cs || '');
         const url = `https://api.themoviedb.org/3/search/multi?api_key=${tmdbKey}&query=${q}&language=cs-CZ&page=1`;
-        const data = await fetch(url).then(r=>r.json());
-        const hit = (data.results||[]).find(r=>(r.media_type==='movie'||r.media_type==='tv') && r.poster_path);
+        const data = await fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {}).then(r=>r.json());
+        const found = (data.results||[]).filter(r=>r.media_type==='movie'||r.media_type==='tv');
+        const hit = found.find(r=>r.poster_path) || found[0];
         if (hit) return {...t, tmdbId: hit.id, tmdbType: hit.media_type, poster: hit.poster_path, rating: hit.vote_average};
       } catch(e) {}
       return {...t, tmdbId: null, poster: null};
@@ -58461,12 +58505,12 @@ async function loadMoodTips(mood) {
       const displayTitle = t.title_cs || t.title || '?';
       const mediaLabel = (t.tmdbType||t.media_type)==='tv' ? 'seriál' : 'film';
       const posterHtml = t.poster
-        ? `<img src="https://image.tmdb.org/t/p/w92${t.poster}" style="width:52px;height:76px;object-fit:cover;border-radius:8px;flex-shrink:0;" loading="lazy">`
+        ? `<img src="https://image.tmdb.org/t/p/w185${t.poster}" style="width:52px;height:76px;object-fit:cover;border-radius:8px;flex-shrink:0;" loading="lazy">`
         : `<div style="width:52px;height:76px;border-radius:8px;background:#2a2a2a;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.4rem;">${(t.tmdbType||t.media_type)==='tv'?'📺':'🎬'}</div>`;
       const ratingHtml = t.rating>0 ? `<span style="color:#fbbf24;font-size:0.72rem;margin-left:6px;">★ ${t.rating.toFixed(1)}</span>` : '';
       const clickable = t.tmdbId && typeof openDetail==='function';
       const clickStyle = clickable ? 'cursor:pointer;' : '';
-      const clickAttr = clickable ? `onclick="typeof openDetailFromZabavaList==='function'&&openDetailFromZabavaList('mood','moodModal',${t.tmdbId},'${t.tmdbType||'movie'}')"` : '';
+      const clickAttr = clickable ? `onclick="typeof openDetailFromZabavaList==='function'&&openDetailFromZabavaList('mood','moodModal',${t.tmdbId},'${t.tmdbType||'movie'}')"` : (window.__sinTvSearch ? `onclick="window.__sinTvSearch(this)" data-q="${String(t.title_cs||t.title||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"` : '');
       const arrowHtml = clickable ? `<div style="flex-shrink:0;align-self:center;color:#a855f7;font-size:1rem;">›</div>` : '';
       return `<div ${clickAttr} style="background:#1a1a1a;border:1px solid #2a2a2a;border-radius:12px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start;${clickStyle}transition:background 0.15s,border-color 0.15s;" onmouseover="this.style.background='#222';this.style.borderColor='#a855f7'" onmouseout="this.style.background='#1a1a1a';this.style.borderColor='#2a2a2a'">
         ${posterHtml}
@@ -59173,12 +59217,12 @@ function _koukatSTipCard(t, idx) {
   const displayTitle = t.title_cs || t.title || '?';
   const mediaLabel = (t.tmdbType||t.media_type)==='tv' ? 'seriál' : 'film';
   const posterHtml = t.poster
-    ? `<img src="https://image.tmdb.org/t/p/w92${t.poster}" style="width:52px;height:76px;object-fit:cover;border-radius:8px;flex-shrink:0;" loading="lazy">`
+    ? `<img src="https://image.tmdb.org/t/p/w185${t.poster}" style="width:52px;height:76px;object-fit:cover;border-radius:8px;flex-shrink:0;" loading="lazy">`
     : `<div style="width:52px;height:76px;border-radius:8px;background:#2a2a2a;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.4rem;">${(t.tmdbType||t.media_type)==='tv'?'📺':'🎬'}</div>`;
   const ratingHtml = t.rating>0 ? `<span style="color:#fbbf24;font-size:0.72rem;margin-left:6px;">★ ${t.rating.toFixed(1)}</span>` : '';
   const clickable = t.tmdbId && typeof openDetail==='function';
   const clickStyle = clickable ? 'cursor:pointer;' : '';
-  const clickAttr = clickable ? `onclick="typeof openDetailFromZabavaList==='function'&&openDetailFromZabavaList('koukats','koukatSModal',${t.tmdbId},'${t.tmdbType||'movie'}')"` : '';
+  const clickAttr = clickable ? `onclick="typeof openDetailFromZabavaList==='function'&&openDetailFromZabavaList('koukats','koukatSModal',${t.tmdbId},'${t.tmdbType||'movie'}')"` : (window.__sinTvSearch ? `onclick="window.__sinTvSearch(this)" data-q="${String(t.title_cs||t.title||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"` : '');
   const arrowHtml = clickable ? `<div style="flex-shrink:0;align-self:center;color:#facc15;font-size:1rem;">›</div>` : '';
   const genreHtml = t.genre ? `<span style="color:#facc15;font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-left:6px;">${t.genre}</span>` : '';
   return `<div id="koukatSCard_${idx}" style="background:#1a1a1a;border:1px solid #2a2a2a;border-radius:12px;padding:12px;margin-bottom:10px;">
@@ -59205,8 +59249,9 @@ async function _koukatSEnrich(t) {
     if (!q) return null;
     try {
       const url = `https://api.themoviedb.org/3/search/multi?api_key=${tmdbKey}&query=${encodeURIComponent(q)}&language=cs-CZ&page=1`;
-      const data = await fetch(url).then(r=>r.json());
-      const results = (data.results||[]).filter(r=>(r.media_type==='movie'||r.media_type==='tv') && r.poster_path);
+      const data = await fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {}).then(r=>r.json());
+      const found = (data.results||[]).filter(r=>r.media_type==='movie'||r.media_type==='tv');
+      const results = found.filter(r=>r.poster_path).concat(found.filter(r=>!r.poster_path));
       if (!results.length) return null;
       if (t.year) {
         const exact = results.find(r => {
@@ -59288,7 +59333,7 @@ Pro zajištění rozmanitosti použij toto náhodné seed číslo k výběru jin
     const clean = raw.replace(/```json|```/g,'').trim();
     const d = JSON.parse(clean);
     const tips = d.tips || [];
-    const enriched = await Promise.all(tips.map(t => _koukatSEnrich(t)));
+    const enriched = await Promise.all(tips.map(t => Promise.race([_koukatSEnrich(t), new Promise(r => setTimeout(() => r(t), 8000))])));
     _koukatSTips = enriched;
     const newTitles = enriched.map(t => t.title_cs || t.title).filter(Boolean);
     _koukatSHistory[who] = [...(hist), ...newTitles].slice(-30);
@@ -59303,7 +59348,7 @@ Pro zajištění rozmanitosti použij toto náhodné seed číslo k výběru jin
     </div>`;
     if(res) res.innerHTML = html;
   } catch(e) {
-    if(res) res.innerHTML='<div style="padding:20px;text-align:center;"><p style="color:#e50914;margin-bottom:12px;">❌ Chyba AI. Zkontroluj AI klíč v nastavení.</p><button onclick="resetKoukatS()" style="padding:10px 20px;border-radius:10px;background:#333;border:none;color:#fff;cursor:pointer;">← Zpět</button></div>';
+    if(res) res.innerHTML='<div style="padding:20px;text-align:center;"><p style="color:#e50914;margin-bottom:12px;">❌ AI neodpověděla. ' + ((window._zAiErr||[]).join(' · ') || (e && e.message) || '') + '</p><button onclick="resetKoukatS()" style="padding:10px 20px;border-radius:10px;background:#333;border:none;color:#fff;cursor:pointer;">← Zpět</button></div>';
   }
 }
 
@@ -59313,11 +59358,29 @@ async function _zabavaAiCall(prompt, temperature, maxTokens) {
   const orKey = window._store?.getItem('sinator_openrouter_key') || '';
   const temp = typeof temperature === 'number' ? temperature : 0.7;
   const tokens = typeof maxTokens === 'number' ? maxTokens : 1200;
+  window._zAiErr = [];
+  const wantJson = /JSON/.test(prompt);
   async function _oai(url, key, model, hdrs) {
-    const res = await fetch(url, { method:'POST', headers:Object.assign({'Content-Type':'application/json','Authorization':'Bearer '+key},hdrs||{}), body:JSON.stringify({model,messages:[{role:'user',content:prompt}],max_tokens:tokens,temperature:temp}) });
-    if (!res.ok) throw new Error('err');
-    const j = await res.json();
-    return j?.choices?.[0]?.message?.content || '';
+    const who = /google/.test(url) ? 'Gemini' : /groq/.test(url) ? 'Groq' : 'OpenRouter';
+    [].forEach.call(document.querySelectorAll('[id$="Result"]'), function (box) {   // ať je vidět, na koho se čeká
+      if (!box.getClientRects().length || box.textContent.indexOf('AI vybírá') < 0) return;
+      let el = box.querySelector('.sin-ai-step');
+      if (!el) { el = document.createElement('div'); el.className = 'sin-ai-step'; el.style.cssText = 'text-align:center;color:#ccc;font-size:1rem'; box.appendChild(el); }
+      el.textContent = 'Čekám na ' + who + '… (nejdéle 20 s)' + (window._zAiErr.length ? ' · ' + window._zAiErr.join(' · ') : '');
+    });
+    const ac = new AbortController();
+    const to = setTimeout(function () { window._zAiErr.push(who + ': bez odpovědi do 20 s'); ac.abort(); }, 20000);
+    const res = await fetch(url, { signal: ac.signal, method:'POST', headers:Object.assign({'Content-Type':'application/json','Authorization':'Bearer '+key},hdrs||{}), body:JSON.stringify({model,messages:[{role:'user',content:prompt}],max_tokens:Math.max(tokens, 4096),temperature:temp}) });
+    if (!res.ok) { window._zAiErr.push(who + ': chyba ' + res.status); throw new Error('err'); }
+    const j = await res.json(); clearTimeout(to);
+    let out = j?.choices?.[0]?.message?.content || '';
+    if (wantJson) {   // vybrat jen samotný JSON; neplatný/utnutý → zkusí se další poskytovatel
+      const a = out.search(/[\[{]/), b = Math.max(out.lastIndexOf('}'), out.lastIndexOf(']'));
+      out = a > -1 && b > a ? out.slice(a, b + 1) : '';
+      try { JSON.parse(out); } catch (e) { out = ''; }
+    }
+    if (!out.trim()) { window._zAiErr.push(who + ': prázdná nebo neúplná odpověď'); throw new Error('empty'); }
+    return out;
   }
   // Gemini přes OpenAI-kompatibilní endpoint (funguje jak se starými AIza, tak s novými AQ. klíči)
   if (geminiKey) {
@@ -59692,7 +59755,7 @@ function _askSinatorRenderPage(errorMsg) {
         const displayTitle = t.title_cs || t.title || '?';
         const mediaLabel = (t.tmdbType || t.media_type) === 'tv' ? 'seriál' : 'film';
         const posterHtml = t.poster
-            ? `<img src="https://image.tmdb.org/t/p/w92${t.poster}" style="width:52px;height:76px;object-fit:cover;border-radius:8px;flex-shrink:0;" loading="lazy">`
+            ? `<img src="https://image.tmdb.org/t/p/w185${t.poster}" style="width:52px;height:76px;object-fit:cover;border-radius:8px;flex-shrink:0;" loading="lazy">`
             : `<div style="width:52px;height:76px;border-radius:8px;background:#2a2a2a;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.4rem;">${(t.tmdbType || t.media_type) === 'tv' ? '📺' : '🎬'}</div>`;
         const ratingHtml = t.rating > 0 ? `<span style="color:#fbbf24;font-size:0.72rem;margin-left:6px;">★ ${t.rating.toFixed(1)}</span>` : '';
         const clickable = t.tmdbId && typeof openDetailFromZabavaList === 'function';
@@ -66990,14 +67053,14 @@ try{window.__sinFrApi={
      Dolů / nahoru = vždy nejbližší řádek ve směru (nic se nepřeskakuje), na řádku se vybere položka nejblíž původnímu sloupci;
      doleva / doprava = pohyb po položkách v rámci řádku. Vodorovná pozice se drží, dokud se nepohne doleva / doprava. */
   var navFull = false, navAnc = { el: null, x: null }, navCache = { scope: null, sel: null, ver: -1, list: null }, navVer = 0;
-  try { new MutationObserver(function () { navVer++; }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['tabindex', 'onclick', 'disabled', 'href', 'data-tvdeco'] }); } catch (er) {}
+  try { new MutationObserver(function () { navVer++; }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['tabindex', 'onclick', 'disabled', 'href', 'data-tvdeco', 'open'] }); } catch (er) {}
   function navSameRow(a, b) { var ov2 = Math.min(a.b, b.b) - Math.max(a.t, b.t); return ov2 > 0.5 * Math.min(a.h, b.h); }
   function nav(dir, scopeEl, sel) {
     if (!navFull) { if (navRepeat && Date.now() - lastNavAt < 75) return; lastNavAt = Date.now(); }
     var scope = scopeEl || ov.querySelector('#sinTvMenu') || ov.querySelector('#sinTvTr') || ov;
     var q = sel || '.tvf', list;
     if (navCache.scope === scope && navCache.sel === q && navCache.ver === navVer && navCache.list) list = navCache.list;
-    else { list = [].slice.call(scope.querySelectorAll(q)); navCache = { scope: scope, sel: q, ver: navVer, list: list }; }
+    else { list = [].slice.call(scope.querySelectorAll(q)).filter(function (x) { var d = x.closest('details:not([open])'); if (!d) return true; return x.tagName === 'SUMMARY' && x.parentNode === d && !(d.parentElement && d.parentElement.closest('details:not([open])')); }); navCache = { scope: scope, sel: q, ver: navVer, list: list }; }
     // Drahé kontroly (překrytí, vnořené prvky) se dělají jen pro vybraného kandidáta, ne pro všechny prvky okna → rychlá odezva ovladače
     function okItem(x) {
       if (!sel) return true;
@@ -67135,10 +67198,19 @@ try{window.__sinFrApi={
       else if (n > 20) {
         clearInterval(iv);
         if (certain === 'toast' && !anyAppModalOpen()) tvToast('Okno se nepodařilo otevřít. Zkus to znovu.');
-        if (certain === true && topLayerEl() === ov) { ov.style.display = 'none'; document.body.classList.remove('sinTvOpen'); fab.style.display = 'block'; }   // okno se nepodařilo rozpoznat: poslední záchrana, ať člověk nezůstane zaseknutý
+        if (certain === true && topLayerEl() === ov) { if (windowUnderTv()) { ov.style.display = 'none'; document.body.classList.remove('sinTvOpen'); fab.style.display = 'block'; } else { tvToast('Nepodařilo se otevřít. Zkontroluj TMDB klíč v Nastavení.'); var mb = ov.querySelector('.tvf[data-act="more"]'); if (mb && !ov.querySelector('.tvf:focus')) mb.focus({ preventScroll: true }); } }   // okno se nepodařilo rozpoznat: poslední záchrana, ať člověk nezůstane zaseknutý
       }
     }, 60);
   }
+  // je pod TV obrazovkou opravdu nějaké okno přes většinu plochy? (jinak by se po skrytí TV ukázala mobilní stránka)
+  function windowUnderTv() {
+    return [].some.call(document.body.children, function (el) {
+      if (el === ov || el === fab || /^sinTv/.test(el.id) || el.id === 'pwaCloseBtn') return false;
+      var cs = getComputedStyle(el); if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden' || cs.pointerEvents === 'none' || parseFloat(cs.opacity) < 0.05) return false;
+      var r = el.getBoundingClientRect(); return r.width >= innerWidth * 0.8 && r.height >= innerHeight * 0.5;
+    });
+  }
+  window.__sinTvSearch = function (el) { var q = el.getAttribute('data-q'); if (!q) return; closeAppModals(); document.body.classList.add('sinTvOpen'); ov.style.display = 'flex'; fab.style.display = 'none'; stack = []; view = 'search'; renderSearch(q); };
   function watchModal() { settleModal(false); }
   // Okna appky mají nad TV vrstvou vyšší z-index už od chvíle otevření (dřív až po kontrole za ~0,7 s → mezitím probliklo TV pozadí)
   try {
@@ -67879,6 +67951,20 @@ try{window.__sinFrApi={
       P + '.card .card-media{aspect-ratio:2/3;overflow:hidden}',
       P + '.card .card-media img,.card img.card-image{width:100%!important;height:100%!important;object-fit:cover}',
       P + '.sinTvPosterGrid,.results{align-items:start}',
+      P + '#favsGrid{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:1rem!important;padding:.6rem 1.4rem 3.5rem!important;box-sizing:border-box;align-items:start}',
+      P + '#favsGrid>.watched-letter-anchor{grid-column:1/-1!important}',
+      P + '#favsGrid>[onclick]{border-radius:.9rem!important;min-width:0}',
+      P + '#favsGrid>[onclick] img{width:100%!important;height:auto!important;aspect-ratio:2/3;object-fit:cover!important;display:block}',
+      P + '#favsGridToggleBtn{display:none!important}',
+      P + '#favsGrid>[onclick][style*="height:220px"]{aspect-ratio:2/3}',
+      P + '#favsGrid>[onclick]{padding:0!important;align-self:start;height:auto!important;min-height:0!important}',
+      P + '#koukatSResult button{background:var(--bg-card)!important;color:#fff!important}',
+      P + '.sinTvRowGrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:1rem!important;padding:1rem 1.4rem 3.5rem!important;align-content:start}',
+      P + '.sinTvRowGrid>*{grid-column:1/-1;min-width:0}',
+      P + '.sinTvRowGrid>[onclick]{grid-column:auto;margin:0!important;padding:.7rem!important;gap:.9rem!important;align-items:center;border-radius:1rem!important;overflow:hidden;background:var(--bg-card);font-size:1rem!important;line-height:1.3}',
+      P + '.sinTvRowGrid>[onclick] img{width:5.5rem!important;height:8.25rem!important;flex:none!important;object-fit:cover}',
+      P + '.sinTvRowGrid>[onclick]>:not(img){min-width:0;overflow-wrap:anywhere}',
+      P + '[id^="zabava"][id$="Modal"],' + P + '[id$="Modal"][style*="inset:0"],' + P + '[id$="Modal"][style*="inset: 0"]{background:var(--bg,#0b1030)!important;backdrop-filter:none!important}',
       P + '.sinTvPosterGrid>[onclick] img{height:auto!important;aspect-ratio:2/3;object-fit:cover}',
       P + '.tl3card{border-radius:.9rem!important;background:var(--bg-card)!important}',
       P + '.tl3card [data-act="detail"]{outline:none}',
@@ -67928,7 +68014,10 @@ try{window.__sinFrApi={
     [].slice.call(document.querySelectorAll('[onclick] img')).forEach(function (im) {
       var card = im.closest('[onclick]'), p = card && card.parentNode; if (!p || pg.indexOf(p) > -1 || ov.contains(p) || p.id === 'hockeyLiveBody' || p.id === 'sfUb') return; pg.push(p);
       var n = 0; for (var c = p.firstElementChild; c; c = c.nextElementSibling) { if (c.getAttribute && c.getAttribute('onclick') && c.querySelector('img')) n++; }
-      if (n >= 3) p.classList.add('sinTvPosterGrid');
+      if (n < 3) return;
+      var cs = getComputedStyle(card);   // řádek „obrázek + text“ nesmí do úzkých sloupců pro plakáty
+      if (/flex/.test(cs.display) && cs.flexDirection === 'row') { p.classList.remove('sinTvPosterGrid'); p.classList.add('sinTvRowGrid'); }
+      else if (!p.classList.contains('sinTvRowGrid')) p.classList.add('sinTvPosterGrid');
     });
     [].slice.call(document.querySelectorAll('[onclick] button')).forEach(function (b) {
       if (b.__tvc) return;
@@ -70992,6 +71081,192 @@ if(ringing&&!(ringA&&ringA.r)&&Date.now()-ringT0>18e4)stopRing()},1000);
   var B = window.SinBridge;
   if (!B) return;
   window.addEventListener('load', function () { setTimeout(function () { try { if (B.appReady && typeof window.openSettingsModal === 'function') B.appReady(); } catch (e) {} }, 300); });
+})();
+</script>
+<script>
+/* TV etapa 3: Nastavení = levý panel s kategoriemi + obsah vpravo (jen TV režim) */
+(function () {
+  if (!document.body.classList.contains('sinTvOn')) return;
+  var P = 'body.sinTvOn ';
+  var st = document.createElement('style'); st.id = 'sinTvSettings';
+  st.textContent = [
+    P + '#settingsModal>*{width:100vw!important;max-width:100vw!important;height:100vh!important;max-height:100vh!important;margin:0!important;border-radius:0!important;box-sizing:border-box;padding:3vh 3vw!important;overflow:hidden!important}',
+    P + '#settingsMenu{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:.7rem!important;width:29vw!important;height:80vh!important;max-height:80vh!important;overflow-y:auto!important;padding:.6rem!important}',
+    P + '#settingsMenu>.menu-row-btn{flex:none;width:100%!important;min-height:4.4rem;font-size:1.1rem!important}',
+    P + '#swWindow{position:fixed!important;top:0!important;bottom:0!important;right:0!important;left:34vw!important;width:66vw!important;max-width:none!important;height:100vh!important;max-height:100vh!important;margin:0!important;transform:none!important;border-radius:0!important;box-sizing:border-box;padding:3vh 3vw 3vh 1.5vw;border-left:2px solid rgba(124,199,255,.45)}',
+    P + '#swBody{font-size:1.15rem;overflow-y:auto!important}',
+    P + '#sinTv .hd{padding:2.5vh 2.5vw 0!important;gap:.6em!important}',
+    P + '#sinTv .lg{width:9.5em}',
+    P + '#sinTv .nv{gap:.25em}',
+    P + '#sinTv .nv .pl{padding:.45em .7em}',
+    P + '#swBody input:not([type=checkbox]):not([type=radio]):not([type=range]),' + P + '#swBody select,' + P + '#swBody button{min-height:3rem;font-size:1.05rem!important}'
+,
+    P + '#settingsMenu>.menu-row-btn{min-height:0!important;padding:.5rem .9rem!important;gap:.8rem!important;line-height:1.2}',
+    P + '#settingsMenu>.menu-row-btn>span{font-size:1.4rem!important}',
+    P + '#settingsMenu .sw-name{font-size:1rem!important}',
+    P + '#settingsMenu .sw-sub{font-size:.75rem!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:20vw}',
+    P + '#settingsMenu{height:calc(100vh - 9rem)!important;padding-bottom:3.5rem!important;gap:.5rem!important;scroll-padding-bottom:3.5rem}',
+    P + '#settingsModal.open::after{content:"Vyber položku vlevo a stiskni OK";position:fixed;left:34vw;right:0;top:48vh;text-align:center;font-size:1.3rem;opacity:.6;pointer-events:none}'
+  ].join('\n');
+  document.head.appendChild(st);
+  var last = '', wasOpen = false;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#settingsMenu [data-sw]');
+    if (b) last = b.getAttribute('data-sw');
+  }, true);
+  setInterval(function () {
+    var w = document.getElementById('swWindow'), m = document.getElementById('settingsModal');
+    var open = !!(w && w.classList.contains('open'));
+    if (open === wasOpen) return;
+    wasOpen = open;
+    setTimeout(function () {
+      var t;
+      if (open) {
+        if (w.contains(document.activeElement)) return;
+        t = [].filter.call(w.querySelectorAll('#swBody button,#swBody input,#swBody select,#swBody textarea,#swBody [onclick],.sw-back'), function (x) { return x.getClientRects().length && !x.classList.contains('sw-back'); })[0] || w.querySelector('.sw-back');
+      } else if (m && m.classList.contains('open') && last) {
+        t = m.querySelector('#settingsMenu [data-sw="' + last + '"]');
+      }
+      if (t) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'nearest' }); }
+    }, 250);
+  }, 150);
+})();
+</script>
+<script>
+/* TV: rozbalovací sekce (Nápověda a další) a text v nich jdou vybrat šipkami */
+(function () {
+  if (!document.body.classList.contains('sinTvOn')) return;
+  setInterval(function () {
+    var l = document.querySelectorAll('summary:not([tabindex]),.hp-b li:not([tabindex]),.hp-b p:not([tabindex]),.hp-b>div:not([tabindex])');
+    for (var i = 0; i < l.length; i++) l[i].setAttribute('tabindex', '0');
+  }, 400);
+})();
+</script>
+<script>
+/* TV etapa 3: nabídky v Zábavě a Oblíbených jako velké dlaždice přes celou obrazovku */
+(function () {
+  if (!document.body.classList.contains('sinTvOn')) return;
+  var P = 'body.sinTvOn ';
+  var st = document.createElement('style'); st.id = 'sinTvTilesCss';
+  st.textContent = [
+    P + '.sinTvTiles{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:1.2rem!important;padding:1.5rem 3vw 4rem!important;align-content:start!important;max-width:none!important;width:100%!important;box-sizing:border-box}',
+    P + '.sinTvTiles>*{grid-column:1/-1;margin:0!important}',
+    P + '.sinTvTiles>.menu-row-btn{grid-column:auto;width:100%!important;min-height:10rem!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;gap:.5rem!important;font-size:1.2rem!important}',
+    P + '.sinTvTiles>.menu-row-btn>span:first-child{font-size:2.8rem!important}',
+    P + '.sinTvFull{width:100vw!important;max-width:100vw!important;height:100vh!important;max-height:100vh!important;margin:0!important;border-radius:0!important;box-sizing:border-box}'
+  ].join('\n');
+  document.head.appendChild(st);
+  setInterval(function () {
+    var btns = document.querySelectorAll('[id^="zabava"] .menu-row-btn:not([data-sw]),#modalScrollBody .menu-row-btn');
+    var full = [];
+    for (var i = 0; i < btns.length; i++) {
+      var p = btns[i].parentElement;
+      if (p.querySelectorAll(':scope>.menu-row-btn').length < 2) continue;
+      if (!p.classList.contains('sinTvTiles')) p.classList.add('sinTvTiles');
+      var box = p.closest('#modalScrollBody');
+      if (box && box.parentElement && full.indexOf(box.parentElement) < 0) full.push(box.parentElement);
+    }
+    [].forEach.call(document.querySelectorAll('.sinTvFull'), function (x) { if (full.indexOf(x) < 0) x.classList.remove('sinTvFull'); });
+    full.forEach(function (x) { if (!x.classList.contains('sinTvFull')) x.classList.add('sinTvFull'); });
+  }, 250);
+})();
+</script>
+<script>
+/* TV: detail otevřený z klasických oken (Oblíbené, Trakt, Histra, složky…) má TV vzhled; Zpět se vrátí do okna */
+(function () {
+  if (!document.body.classList.contains('sinTvOn')) return;
+  var busy = false;
+  window.__sinTvOpen = function (id, type) {
+    if (busy || window.__tvRawDetail || !Number(id) || typeof window.openDetail !== 'function') return false;
+    busy = true;
+    try { window.openDetail(id, type); } finally { busy = false; }
+    return true;
+  };
+  ['Mdb', 'Watching', 'SmartList', 'Watched', 'Thematic2', 'Streaming', 'Favs', 'Histra', 'MyBackend', 'Trakt', 'Simkl', 'Mdblist', 'Slozka', 'ZabavaList'].forEach(function (n) {
+    var key = 'openDetailFrom' + n, orig = window[key];
+    if (typeof orig !== 'function') return;
+    window[key] = function () {
+      var at = n === 'ZabavaList' ? 2 : 0;
+      if (window.__sinTvOpen(arguments[at], arguments[at + 1])) return;
+      return orig.apply(this, arguments);
+    };
+  });
+})();
+</script>
+<script>
+/* TV etapa 2: „Co dnes?“ = volby vlevo, velký tip vpravo (jen TV režim) */
+(function () {
+  if (!document.body.classList.contains('sinTvOn')) return;
+  var M = 'body.sinTvOn #nahodnyTipModal', R = M + ' #ntResult';
+  var st = document.createElement('style'); st.id = 'sinTvTip';
+  st.textContent = [
+    M + '[style*="display: flex"]{display:grid!important;grid-template-columns:30vw minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr);column-gap:3vw;padding:2.5vh 4vw!important;box-sizing:border-box}',
+    M + '>div{border:0!important;background:transparent!important;padding:0!important;min-width:0}',
+    M + '>div:nth-child(1){grid-column:1/-1;margin-bottom:2vh}',
+    M + ' h3{font-size:2rem!important}',
+    M + ' button{font-size:1.15rem!important;min-height:3rem}',
+    M + '>div:nth-child(1) button{width:3rem!important;height:3rem!important}',
+    M + '>div:nth-child(2),' + M + '>div:nth-child(3){grid-column:1;flex-direction:column!important;gap:1.2vh!important;margin-bottom:1.2vh}',
+    M + '>div:nth-child(2)>button,' + M + '>div:nth-child(3)>button{flex:none!important;width:100%}',
+    M + '>div:nth-child(5){grid-column:1;grid-row:4;align-self:start;margin-top:1.2vh}',
+    R + '{grid-column:2;grid-row:2/6;min-height:0}',
+    R + ' p{font-size:1.3rem!important}',
+    R + '>div{gap:2.5vw!important}',
+    R + ' img{width:20vw!important;max-height:64vh;object-fit:cover}',
+    R + ' img+div>div:first-child{font-size:2.2rem!important;line-height:1.2;margin-bottom:1rem!important}',
+    R + ' span,' + R + ' img+div>div{font-size:1.2rem!important}',
+    R + ' p{line-height:1.5!important;margin-bottom:1.5rem!important}',
+    R + '{align-items:flex-start!important;overflow:hidden!important}',
+    R + ' img+div>div:first-child{font-size:5.5vh!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:1.5vh!important}',
+    R + ' p{font-size:3.4vh!important;line-height:1.4!important;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 2vh!important}'
+  ].join('\n');
+  document.head.appendChild(st);
+  // po otevření je fokus vždy na vybrané volbě
+  var md = document.getElementById('nahodnyTipModal'), was = false;
+  if (md) new MutationObserver(function () {
+    var open = md.style.display === 'flex';
+    if (open && !was) setTimeout(function () { var b = md.querySelector('.nt-active') || document.getElementById('ntBtnMovie'); if (b && !md.contains(document.activeElement)) b.focus({ preventScroll: true }); }, 300);
+    was = open;
+  }).observe(md, { attributes: true, attributeFilter: ['style'] });
+  // dva sloupce: ▶ z voleb skočí na tip, ◀ z tipu zpět na „Dej mi tip!“
+  window.addEventListener('keydown', function (e) {
+    var a = document.activeElement, m = document.getElementById('nahodnyTipModal'), res = document.getElementById('ntResult');
+    if (!m || m.style.display !== 'flex' || !a || !m.contains(a)) return;
+    var t = null;
+    if (e.key === 'ArrowRight' && !res.contains(a) && /^nt/.test(a.id)) t = res.querySelector('button');
+    else if (e.key === 'ArrowLeft' && res.contains(a)) t = document.getElementById('ntBtn');
+    if (t) { e.preventDefault(); e.stopImmediatePropagation(); t.focus({ preventScroll: true }); }
+  }, true);
+})();
+</script>
+<script>
+/* TV: AI tipy (Filmová nálada, Koukat s…) = karty vedle sebe, fokus na první tip */
+(function () {
+  if (!document.body.classList.contains('sinTvOn')) return;
+  var roots = ['moodResult', 'koukatSResult'];
+  function each(fn) { return roots.map(function (r) { return fn('body.sinTvOn #' + r + '>div'); }).join(','); }
+  var st = document.createElement('style'); st.id = 'sinTvTips';
+  st.textContent = [
+    each(function (w) { return w; }) + '{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw!important;padding:1vh 3vw 6vh!important;align-items:stretch}',
+    each(function (w) { return w + '>*'; }) + '{grid-column:1/-1;margin:0!important;min-width:0}',
+    each(function (w) { return w + '>[onclick]'; }) + ',' + each(function (w) { return w + '>[id^="koukatSCard_"]'; }) + '{grid-column:auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:1vh!important;padding:1.6vh 1.2vw!important;border-radius:1rem!important}',
+    'body.sinTvOn #koukatSResult [id^="koukatSCard_"]>div{flex-direction:column!important;align-items:stretch!important;gap:1vh!important;flex:1;border-radius:.6rem}',
+    each(function (w) { return w + ' img'; }) + ',' + each(function (w) { return w + ' [style*="width:52px"]'; }) + '{width:auto!important;height:32vh!important;aspect-ratio:2/3;object-fit:cover;align-self:center;font-size:8vh!important}',
+    each(function (w) { return w + ' [style*="flex:1;min-width:0"]'; }) + '{flex:none!important;font-size:2.6vh}',
+    each(function (w) { return w + ' [style*="flex:1;min-width:0"]>div:nth-child(1)'; }) + '{font-size:3.4vh!important}',
+    each(function (w) { return w + ' [style*="flex:1;min-width:0"]>div:nth-child(3)'; }) + '{font-size:2.8vh!important;line-height:1.4!important;display:-webkit-box!important;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}',
+    each(function (w) { return w + ' [style*="flex:1;min-width:0"]>div:nth-child(4)'; }) + ',' + each(function (w) { return w + ' [style*="align-self:center;color"]'; }) + '{display:none!important}',
+    each(function (w) { return w + ' button'; }) + '{min-height:6vh;font-size:2.6vh!important}'
+  ].join('\n');
+  document.head.appendChild(st);
+  roots.forEach(function (id) {
+    var box = document.getElementById(id); if (!box) return;
+    new MutationObserver(function () {
+      var cards = box.querySelectorAll('[onclick]:not(button)'); if (!cards.length) return;
+      [].forEach.call(cards, function (c) { c.tabIndex = 0; });
+      setTimeout(function () { if (cards[0].isConnected && !box.contains(document.activeElement)) cards[0].focus({ preventScroll: true }); }, 150);
+    }).observe(box, { childList: true });
+  });
 })();
 </script>
 </body>
