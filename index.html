@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-22h">
+<meta name="sinator-version" content="2026-12-22i">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -2942,7 +2942,8 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                     <button class="settings-btn-small" style="width:100%;border-color:#888;color:#ccc;" onclick="window.open('https://github.com/Sina999Tor/projekt-sinatorsearch/actions','_blank','noopener')">⚙️ Actions</button>
                 </div>
             </div>
-            <div class="settings-section" id="adminUpdateBox" style="display:none;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.3);border-radius:12px;padding:14px 16px;margin-top:10px;">
+            <div id="sinTestModeBox" class="settings-section"><span class="settings-label">🧪 Testovací režim</span><button type="button" class="settings-btn-small" style="width:100%" onclick="if(window.SinBridge&&SinBridge.testMenu)SinBridge.testMenu()">📂 Načíst / spustit testovací index</button></div>
+<div class="settings-section" id="adminUpdateBox" style="display:none;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.3);border-radius:12px;padding:14px 16px;margin-top:10px;">
                 <span class="settings-label" style="color:#22c55e;">🚀 Aktualizace aplikace</span>
                 <div style="font-size:0.75rem;color:var(--text-muted);margin:4px 0 10px;line-height:1.4;">Nejdřív nahraj novou verzi na Vercel, tady ji načti a vyzkoušej jen na sobě. Ostatním ji odešli až po otestování. Vidí jen Admin level 2.</div>
                 <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;">
@@ -8448,6 +8449,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-22i', date: '22. 12. 2026', items: [
+            { text: '🧪 Testovací režim je v Nastavení → Admin → Testovací režim' }
+        ] },
         { version: '2026-12-22h', date: '22. 12. 2026', items: [
             { text: '📺 TV: OK v textovém poli (Přidat rádio, hledání a další) otevře klávesnici' }
         ] },
@@ -60617,7 +60621,8 @@ window.addEventListener('load', function() {
       {key:'adTest',   icon:'🧪', name:'TEST: běžný uživatel',    c:'#fbbf24', sub:'Načíst appku jako běžný uživatel', els:[{id:'testUserModeBox'}], hideIfHidden:true},
       {key:'adBroken', icon:'🚫', name:'Nefunkční TV streamy',    c:'#f87171', sub:'Sdílené značení pro všechny', els:[{id:'tvBrokenSettingsBox'}], hideIfHidden:true},
       {key:'adIptv',   icon:'📡', name:'Správa IPTV kanálů',      c:'#60a5fa', sub:'Kanály a kategorie', els:[{id:'tvChannelAdminSettingsBox'}], hideIfHidden:true},
-      {key:'adUpdate', icon:'🚀', name:'Aktualizace',            c:'#22c55e', sub:function(){ return 'Nasadit a odeslat uživatelům · ' + (window.SIN_VERSION||''); }, els:[{id:'adminUpdateBox'}], hideIfHidden:true, pre:function(){ if(window.sinUpdAdminRefresh) window.sinUpdAdminRefresh(); }},
+      {key:'adTestIdx', icon:'🧪', name:'Testovací režim', c:'#f87171', sub:'Nahrát index.html z telefonu', showIf:function(){ try{ return !!(window.SinBridge && window.SinBridge.testMenu && window._isAdminLevel2 && window._isAdminLevel2()); }catch(e){ return false; } }, els:[{id:'sinTestModeBox'}]},
+ {key:'adUpdate', icon:'🚀', name:'Aktualizace',            c:'#22c55e', sub:function(){ return 'Nasadit a odeslat uživatelům · ' + (window.SIN_VERSION||''); }, els:[{id:'adminUpdateBox'}], hideIfHidden:true, pre:function(){ if(window.sinUpdAdminRefresh) window.sinUpdAdminRefresh(); }},
       {key:'adLoad',   icon:'📊', name:'Zatížení serveru',        c:'#a78bfa', sub:'Vercel: přenos dat, funkce, buildy', els:[{id:'serverLoadSettingsBox'}], hideIfHidden:true, pre:function(){ if(window.serverLoadRefresh) window.serverLoadRefresh(); }},
       {key:'adGit',    icon:'🐙', name:'GitHub repozitář',        c:'#e6edf3', sub:'Kód, commity, Actions', els:[{id:'githubRepoSettingsBox'}], hideIfHidden:true},
       {key:'adBackup', icon:'🧩', name:'Záloha backendu',        c:'#6090ff', sub:'Sinator backend: auto záloha a obnova', els:[{id:'sinBkSection'}], hideIfHidden:true, pre:function(){ if(window.sinBkRefreshInfo) window.sinBkRefreshInfo(); }}]},
@@ -70987,17 +70992,6 @@ if(ringing&&!(ringA&&ringA.r)&&Date.now()-ringT0>18e4)stopRing()},1000);
   var B = window.SinBridge;
   if (!B) return;
   window.addEventListener('load', function () { setTimeout(function () { try { if (B.appReady && typeof window.openSettingsModal === 'function') B.appReady(); } catch (e) {} }, 300); });
-  setInterval(function () {
-    var at = document.getElementById('mobileAppSection'); if (!at || !B.testMenu) return;
-    var el = document.getElementById('sinTestMode');
-    if (!el) {
-      el = document.createElement('div'); el.id = 'sinTestMode'; el.className = 'settings-section';
-      el.innerHTML = '<span class="settings-label">🧪 Testovací režim</span><button class="settings-btn-small" style="width:100%">Načíst / spustit testovací index</button>';
-      el.querySelector('button').onclick = function () { B.testMenu(); };
-      at.parentNode.insertBefore(el, at);
-    }
-    el.style.display = (typeof window._isAdminLevel2 === 'function' && window._isAdminLevel2()) ? '' : 'none';
-  }, 1000);
 })();
 </script>
 </body>
