@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-22a">
+<meta name="sinator-version" content="2026-12-22b">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8448,6 +8448,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-22b', date: '22. 12. 2026', items: [
+            { text: '📺 TV: nové tlačítko „Více ▾“ v horní liště — Hudba, TV a rádia, Oblíbené, složky, seznamy, Co dnes?, Up Next, Zábava a další jako velké dlaždice' }
+        ] },
         { version: '2026-12-22a', date: '22. 12. 2026', items: [
             { text: '📺 TV: jednotný výrazný rámeček vybraného prvku a po tlačítku Zpět v klasických oknech se výběr vrací tam, odkud jsi odešel' }
         ] },
@@ -65661,7 +65664,7 @@ try{window.__sinFrApi={
     return '<div class="hd"><button class="tvf lg" data-act="home" aria-label="Domů"><img src="' + esc(logoSrc()) + '" alt="Sinator Search"></button><div class="nv">' +
       (view !== 'home' && !APP ? pill('back', '← Zpět', false) : '') + pill('search', 'Hledat', view === 'search') + pill('movies', 'Filmy', view === 'movie') + pill('tv', 'Seriály', view === 'tv') +
       pill('tvprog', 'IPTV', false) + pill('lists', 'Seznamy', view === 'lists' || view === 'list' || view === 'sprov' || view === 'sres' || view === 'hub' || view === 'al' || view === 'dres' || view === 'apage') + pill('settings', 'Nastavení', false) + pill('sync', '🔄 Sync', false) +
-      '<button class="tvf pl" data-act="profmenu">' + avHtml(me) + esc(me.name) + (me.kids ? ' · děti' : '') + ' ▾</button>' + pill('pair', 'Spárovat', view === 'pair') + '</div>' +
+      '<button class="tvf pl" data-act="profmenu">' + avHtml(me) + esc(me.name) + (me.kids ? ' · děti' : '') + ' ▾</button>' + pill('pair', 'Spárovat', view === 'pair') + pill('more', 'Více ▾', false) + '</div>' +
       '<button class="tvf clk" data-act="clock" aria-label="Hodiny — dokovací stanice, budík, počasí"><span id="sinTvClk">' + clockText() + '</span><div id="sinTvDate" class="dt">' + dateText() + '</div><div class="ver">v' + (((document.querySelector('meta[name="sinator-version"]') || {}).content) || '?') + '</div></button></div>';
   }
   setInterval(function () { var el = document.getElementById('sinTvClk'); if (el) el.textContent = clockText(); var de = document.getElementById('sinTvDate'); if (de) de.textContent = dateText(); }, 15000);
@@ -66801,6 +66804,13 @@ try{window.__sinFrApi={
       s.items = []; s.page = 1; s.total = 1; s.busy = false; s.drawn = 0;
       renderBrowse(t, a, b.getAttribute('data-v'));
     }
+    else if (a === 'more') openMore(b);
+    else if (a === 'morego') {
+      var fn = b.getAttribute('data-fn'); closeMenu(true);
+      if (fn === 'openListsModal') window._listsReturn = null;
+      if (fn === 'openNahodnyTipModal') window._ntOpenedFromMain = true;
+      openClassic(fn, undefined, undefined, true);
+    }
     else if (a === 'tvprog') openClassic('openTvRadioModal', undefined, undefined, true);
     else if (a === 'settings') openClassic('openSettingsModal', undefined, undefined, true);
     else if (a === 'clrrecent') { jset('sinator_tv_recent', []); tvToast('Historie vyhledávání smazána'); renderSearch(); focusFirst('#sinTvQB'); }
@@ -67051,6 +67061,7 @@ try{window.__sinFrApi={
         var r = el.getBoundingClientRect(); if (r.width >= innerWidth * 0.8 && r.height >= innerHeight * 0.5) out.push(el);
       });
     } catch (e) {}
+    [].forEach.call(document.querySelectorAll('.sfo'), function (el) { if (out.indexOf(el) < 0 && getComputedStyle(el).display !== 'none') out.push(el); });
     return out;
   }
   function anyAppModalOpen() { return openModalEls().length > 0; }
@@ -67217,6 +67228,16 @@ try{window.__sinFrApi={
     if (!m) return false;
     m.remove(); if (!silent && menuSrc && ov.contains(menuSrc)) menuSrc.focus({ preventScroll: true });
     return true;
+  }
+  function openMore(src) {
+    closeMenu(true); menuSrc = src;
+    var T = [['🎵', 'Hudba', 'openMusicModal'], ['📻', 'TV a rádia', 'openTvRadioModal'], ['❤️', 'Oblíbené', 'favsOpenMenu'], ['📁', 'Moje složky', 'openSlozkyModal'],
+      ['📋', 'Moje seznamy', 'openListsModal'], ['🎲', 'Co dnes?', 'openNahodnyTipModal'], ['📆', 'Up Next', 'sfUpNext'], ['🎪', 'Zábava a AI', 'openZabavaModal'],
+      ['👍', 'Doporučuji', 'openDoporucujiModal'], ['🔥', 'Swipe tipy', 'sfSwipeOpen'], ['🎞️', 'Wrapped', 'sfWrapped']];
+    var d = document.createElement('div'); d.id = 'sinTvMenu';
+    d.innerHTML = '<div class="mn" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:90%;box-sizing:border-box"><div class="mt" style="grid-column:1/-1">Více</div>' +
+      T.filter(function (t) { return has(t[2]); }).map(function (t) { return '<button class="tvf pl" data-act="morego" data-fn="' + t[2] + '" style="min-height:6.5em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35em;font-size:1.05em"><span style="font-size:2em">' + t[0] + '</span>' + t[1] + '</button>'; }).join('') + '</div>';
+    ov.appendChild(d); var f = d.querySelector('.tvf'); if (f) f.focus({ preventScroll: true });
   }
   function openMenu(gi, src) {
     closeMenu(true); var g = GRPS[gi]; if (!g) return; menuSrc = src;
