@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-22d">
+<meta name="sinator-version" content="2026-12-22e">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8448,6 +8448,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-22e', date: '22. 12. 2026', items: [
+            { text: '🧪 Admin level 2 v mobilní aplikaci: testovací režim — nahrání index.html z telefonu (vyžaduje novou APK)' }
+        ] },
         { version: '2026-12-22d', date: '22. 12. 2026', items: [
             { text: '📺 TV: oprava výběru v Kolekcích, plakátů v seznamech a rozložení Up Next; doplněny Tematické seznamy 2 a 3; rádia a hudba přes celou obrazovku' }
         ] },
@@ -70965,6 +70968,25 @@ if(ringing&&!(ringA&&ringA.r)&&Date.now()-ringT0>18e4)stopRing()},1000);
     lastRoot = r.id;
     mem[r.id] = { sig: sig(el), i: list(r).indexOf(el) };
   }, true);
+})();
+</script>
+<script>
+/* 🧪 Testovací režim (jen mobilní APK, Admin 2) + hlášení „appka nastartovala“ */
+(function () {
+  var B = window.SinBridge;
+  if (!B) return;
+  window.addEventListener('load', function () { setTimeout(function () { try { if (B.appReady && typeof window.openSettingsModal === 'function') B.appReady(); } catch (e) {} }, 300); });
+  setInterval(function () {
+    var at = document.getElementById('mobileAppSection'); if (!at || !B.testMenu) return;
+    var el = document.getElementById('sinTestMode');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'sinTestMode'; el.className = 'settings-section';
+      el.innerHTML = '<span class="settings-label">🧪 Testovací režim</span><button class="settings-btn-small" style="width:100%">Načíst / spustit testovací index</button>';
+      el.querySelector('button').onclick = function () { B.testMenu(); };
+      at.parentNode.insertBefore(el, at);
+    }
+    el.style.display = (typeof window._isAdminLevel2 === 'function' && window._isAdminLevel2()) ? '' : 'none';
+  }, 1000);
 })();
 </script>
 </body>
