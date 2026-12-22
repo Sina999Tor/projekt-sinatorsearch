@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-22b">
+<meta name="sinator-version" content="2026-12-22c">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8448,6 +8448,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+        { version: '2026-12-22c', date: '22. 12. 2026', items: [
+            { text: '📺 TV: Zpět z okna otevřeného přes „Více ▾“ se vrátí do nabídky na stejnou dlaždici' }
+        ] },
         { version: '2026-12-22b', date: '22. 12. 2026', items: [
             { text: '📺 TV: nové tlačítko „Více ▾“ v horní liště — Hudba, TV a rádia, Oblíbené, složky, seznamy, Co dnes?, Up Next, Zábava a další jako velké dlaždice' }
         ] },
@@ -66810,6 +66813,7 @@ try{window.__sinFrApi={
       if (fn === 'openListsModal') window._listsReturn = null;
       if (fn === 'openNahodnyTipModal') window._ntOpenedFromMain = true;
       openClassic(fn, undefined, undefined, true);
+      returnToMore(fn);
     }
     else if (a === 'tvprog') openClassic('openTvRadioModal', undefined, undefined, true);
     else if (a === 'settings') openClassic('openSettingsModal', undefined, undefined, true);
@@ -67228,6 +67232,26 @@ try{window.__sinFrApi={
     if (!m) return false;
     m.remove(); if (!silent && menuSrc && ov.contains(menuSrc)) menuSrc.focus({ preventScroll: true });
     return true;
+  }
+  // po zavření okna otevřeného z „Více“ se znovu ukáže nabídka s fokusem na stejné dlaždici
+  var moreTimer = null;
+  function returnToMore(fn) {
+    clearInterval(moreTimer);
+    var from = view, seen = false, gone = 0, ticks = 0;
+    moreTimer = setInterval(function () {
+      ticks++;
+      if (view !== from && !fromClassic) { clearInterval(moreTimer); return; }
+      if (fromClassic || openModalEls().length) { seen = true; gone = 0; return; }
+      if (!seen) { if (ticks > 20) clearInterval(moreTimer); return; }
+      if (++gone < 2) return;
+      clearInterval(moreTimer);
+      document.body.classList.add('sinTvOpen'); ov.style.display = 'flex'; fab.style.display = 'none';
+      setTimeout(function () {
+        var pl = ov.querySelector('.tvf[data-act="more"]'); if (!pl) return;
+        openMore(pl);
+        var t = ov.querySelector('#sinTvMenu [data-fn="' + fn + '"]'); if (t) t.focus({ preventScroll: true });
+      }, 150);
+    }, 300);
   }
   function openMore(src) {
     closeMenu(true); menuSrc = src;
