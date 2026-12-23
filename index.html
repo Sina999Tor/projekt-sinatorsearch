@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-22ze">
+<meta name="sinator-version" content="2026-12-23f">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -853,6 +853,11 @@ text-shadow:0 1px 2px rgba(0,0,0,.5);transition:transform .08s,box-shadow .08s;}
     word-break:break-word;
     width:100%;
 }
+.tv-ch-now{
+    width:100%; margin-top:4px; font-size:0.72rem; line-height:1.25; text-align:center; color:var(--text,#fff);
+    overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere;
+}
+.tv-ch-now:empty{ display:none; }
 .tv-ch-live-badge{
     font-size:0.63rem;
     font-weight:800;
@@ -8507,6 +8512,22 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-23f', date: '23. 12. 2026', items: [
+        { text: '📺 Pod značkou ▶ ŽIVĚ je název právě běžícího pořadu' }
+    ]},
+    { version: '2026-12-23e', date: '23. 12. 2026', items: [
+        { text: '📺 TV: další zdroje kanálu (▾) se otevřou jen podržením OK na dlaždici' }
+    ]},
+    { version: '2026-12-23d', date: '23. 12. 2026', items: [
+        { text: '🔁 „Seká se to? Zkus jiný zdroj“ nabízí kanál i z vypnutých seznamů (jinde zůstávají skryté)' }
+    ]},
+    { version: '2026-12-23c', date: '23. 12. 2026', items: [
+        { text: '🗂️ Zdroj „Podle žánru“ je skrytý v TV a běžným uživatelům v mobilu' },
+        { text: '🧹 Opravené rozbité názvy kanálů (např. AXN s textem prohlížeče v názvu)' }
+    ]},
+    { version: '2026-12-23b', date: '23. 12. 2026', items: [
+        { text: '📺 Správa kanálů už v TV verzi není – zůstává v mobilní aplikaci, PWA a na webu (Admin level 2)' }
+    ]},
     { version: '2026-12-22ze', date: '22. 12. 2026', items: [
         { text: '🔞 TV detail: značka věku pod názvem filmu / seriálu' }
     ] },
@@ -30156,7 +30177,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 <div class="tv-dd-opt" data-value="alt4">📺 Kanály 5</div>
                 <div class="tv-dd-opt" data-value="alt5">📺 Kanály 6</div>
                 <div class="tv-dd-opt" id="tvTabMgrOpt" data-value="mgr" style="display:none;">⚙️ Správa kanálů</div>
-                <div class="tv-dd-opt" data-value="genres">🗂️ Podle žánru</div>
+                <div class="tv-dd-opt" data-value="genres" style="display:none;">🗂️ Podle žánru</div>
             </div>
         </div>
     </div>
@@ -31199,7 +31220,7 @@ function parseM3U(text) {
         const logoMatch = line.match(/tvg-logo="([^"]+)"/);
         const idMatch   = line.match(/tvg-id="([^"]+)"/);
         const tvgName   = (line.match(/tvg-name="([^"]+)"/) || [])[1] || '';
-        const rawName = nameMatch ? nameMatch[1].trim() : tvgName || 'Kanál';
+        const rawName = _tvCleanName(nameMatch ? nameMatch[1].trim() : tvgName || 'Kanál');
         const grpMatch = line.match(/group-title="([^"]+)"/);
         const nameKey = typeof _tvNormalizeName === 'function' ? _tvNormalizeName(rawName) : rawName.toLowerCase();
         const displayName = customNames[nameKey] || rawName;
@@ -31211,6 +31232,10 @@ function parseM3U(text) {
 // === Sjednocené pomocné funkce pro zobrazení / řazení TV kanálů =========
 // Některé zdroje používají "stylizované" znaky (ᴴᴰ, ᴿᴬᵂ...) místo běžného textu HD/RAW.
 // Převedeme je na normální písmena, aby šly rozpoznat a odstranit stejně jako běžné "HD".
+// Vadné playlisty mají v názvu zbytek User-Agentu a atributů („like Gecko) … group-title="X",Název“).
+function _tvCleanName(name) {
+    return String(name || '').replace(/^.*\bgroup-title="[^"]*"\s*,\s*/i, '');
+}
 function _tvNormalizeUnicode(name) {
     try { return (name || '').normalize('NFKD'); } catch (e) { return name || ''; }
 }
@@ -31233,6 +31258,7 @@ function _tvStripQualitySuffix(name) {
 }
 // Čistý zobrazovaný název (bez CZ|/SK|... prefixu a bez kvalitní přípony).
 function tvDisplayName(name) {
+    name = _tvCleanName(name);
     return _tvStripQualitySuffix(_tvStripCountryPrefix(name));
 }
 // Když logo chybí / se nenačte, místo ikony televizoru zobrazíme elegantní
@@ -31669,7 +31695,7 @@ function tvTileHtml(entry, onclickForChannel, isActive) {
         + altBtn
         + brokenBtn
         + '<div class="tv-ch-name">' + shortName + '</div>'
-        + (isActive ? '<div class="tv-ch-live-badge">▶ ŽIVĚ</div>' : '')
+        + (isActive ? '<div class="tv-ch-live-badge">▶ ŽIVĚ</div>' + _tvLiveNowHtml(ch) : '')
         + altPanel
         + '</div>';
 }
@@ -32922,10 +32948,19 @@ window._tvAdminResetMove = _tvAdminResetMove;
 // seznamu — jiné zdroje téhož kanálu zůstanou. Klepnutí na název rozbalí
 // plnou správu (přejmenování, přesun, zdroje, nefunkční, VLC).
 window._tvMgr = { search: '', filter: 'all', src: 'all', limit: 150, active: false, exp: {} };
+// Správa kanálů je jen v mobilu (APK), PWA a na webu – v TV verzi se vůbec nenabízí.
+function _tvMgrOnTv() {
+    if (/SinatorTV/i.test(navigator.userAgent)) return true;
+    let mode = null; try { mode = localStorage.getItem('sinator_tv_mode'); } catch (e) {}
+    return mode === '1' || (mode === null && /Android.*(\bTV\b|AFT|BRAVIA|AOSP on)|SmartTV|GoogleTV|Tizen|Web0S|CrKey/i.test(navigator.userAgent));
+}
 function _tvMgrIsAdmin() { return typeof window._isAdminLevel2 === 'function' && window._isAdminLevel2(); }
 function _tvMgrUpdateOptVisibility() {
     const o = document.getElementById('tvTabMgrOpt');
-    if (o) o.style.display = _tvMgrIsAdmin() ? '' : 'none';
+    if (o) o.style.display = _tvMgrIsAdmin() && !_tvMgrOnTv() ? '' : 'none';
+    // „Podle žánru“ vidí jen Admin level 2 mimo TV verzi.
+    const g = document.querySelector('.tv-dd-opt[data-value="genres"]');
+    if (g) g.style.display = _tvMgrIsAdmin() && !_tvMgrOnTv() ? '' : 'none';
     try { _tvUpdateTabOptVisibility(); } catch (e) { console.warn('tab visibility', e); }
 }
 
@@ -33365,6 +33400,30 @@ function _tvEpgLooksForeign(progs) {
     return r;
 }
 window._tvEpgLooksForeign = _tvEpgLooksForeign;
+// Hlavní česká Nova: zdroje ji vedou pod různými ID („Nova“, „TV Nova“, „Nova TV HD.cz“, „Nova (HD).cz“…).
+// Ze všech variant vybere tu, která není zahraniční a má aktuální program.
+function _tvEpgNovaKey(k) {
+    let v = String(k || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/^\s*(cz|sk)\s*[|:]\s*/, '');
+    const c = /\.([a-z]{2})\d*$/.exec(v);
+    if (c) { if (c[1] !== 'cz') return false; v = v.slice(0, c.index); }
+    v = v.replace(/[^a-z0-9]/g, '').replace(/(fullhd|fhd|hevc|hd|sd|cz)+$/, '');
+    return v === 'nova' || v === 'tvnova' || v === 'novatv';
+}
+function _tvEpgPickNova(epg) {
+    const now = Date.now();
+    let best = null, bestScore = 0;
+    for (const k in epg) {
+        const p = epg[k];
+        if (!p || !p.length || !_tvEpgNovaKey(k)) continue;
+        const next = p.filter(x => +x.end > now);
+        if (!next.length || _tvEpgLooksForeign(next)) continue;
+        // přednost má zdroj s právě běžícím pořadem, pak ten s delším programem dopředu
+        const score = (next.some(x => +x.start <= now) ? 100000 : 0) + Math.min(next.length, 99999);
+        if (score > bestScore) { best = { p: p, k: k }; bestScore = score; }
+    }
+    return best;
+}
 // České/slovenské kanály berou program přednostně z EPG kanálů s koncovkou .cz/.sk,
 // aby se nepřipletl stejnojmenný zahraniční kanál (např. chorvatská Nova TV).
 function _tvEpgCzSk(epg, ch) {
@@ -33372,6 +33431,10 @@ function _tvEpgCzSk(epg, ch) {
         if (!epg || !ch) return null;
         const cc = _tvEpgCountry(ch);
         if (cc !== 'cz' && cc !== 'sk') return null;
+        if (cc === 'cz' && /^(tv)?nova(tv)?$/.test(_tvEpgNormalizeName(ch.name || ''))) {
+            const nova = _tvEpgPickNova(epg);
+            if (nova) { _tvEpgCzSk.lastKey = nova.k; return nova.p; }
+        }
         let idx = _tvEpgCzSkIdx.get(epg);
         if (!idx) {
             idx = {};
@@ -33437,6 +33500,22 @@ function tvFindNowProgramTitle(ch) {
     return cur && cur.title ? cur.title : '';
 }
 window.tvFindNowProgramTitle = tvFindNowProgramTitle;
+
+// Název právě běžícího pořadu pod značkou ŽIVĚ (dlaždice); obnovuje se i po donačtení TV programu.
+let _tvLiveCh = null;
+function _tvLiveNowHtml(ch) {
+    _tvLiveCh = ch;
+    const t = tvFindNowProgramTitle(ch);
+    return '<div class="tv-ch-now">' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div>';
+}
+function _tvLiveNowRefresh() {
+    if (!_tvLiveCh) return;
+    document.querySelectorAll('.tv-ch-item.active .tv-ch-now').forEach(el => {
+        const t = tvFindNowProgramTitle(_tvLiveCh);
+        if (el.textContent !== t) el.textContent = t;
+    });
+}
+setInterval(_tvLiveNowRefresh, 5000);
 
 // Jeden řádek v režimu "Seznam" — jen název (+ aktuální pořad z EPG, pokud je
 // dostupný), bez loga/avataru, klik spustí TV.
@@ -47510,7 +47589,7 @@ window.addEventListener('resize', function() { tvDdCloseAll(); });
 
 function switchTvTab(tab) {
     try { _tvMgrUpdateOptVisibility(); } catch (e) {}
-    if (tab === 'mgr' && !_tvMgrIsAdmin()) tab = 'channels';
+    if ((tab === 'mgr' || tab === 'genres') && (!_tvMgrIsAdmin() || _tvMgrOnTv())) tab = 'channels';
     if (_tvUpIs(tab) && !_tvUpList(tab)) tab = 'channels';   // smazaný vlastní playlist
     // Při přepnutí na jakoukoliv nabídku (i opětovném kliknutí na stejnou) vždy vymaž vyhledávací pole
     ['tvChannelSearchInput','tvAltSearchInput','tvAlt2SearchInput','tvAlt3SearchInput','tvAlt4SearchInput','tvAlt5SearchInput','tvUpSearchInput','tvGenresSearchInput'].forEach(id => {
@@ -49070,37 +49149,33 @@ function _tvNormalizeName(name) {
 // všechny země / Kanály 3 / Kanály 4 / Kanály 5), kromě právě přehrávaného URL.
 // Kanály 2 se parsují lazy (a cachují do altState.parsedCache), protože
 // tam je desítky zemí a nemá smysl je parsovat, dokud nejsou potřeba.
+// Shoda pro náhradní zdroj: bez diakritiky, kvality a české/slovenské předpony („CZ| “, „SKY| “).
+// Cizí předpony (DE|, UK|…) zůstávají, ať se nenabídne jiná jazyková verze.
+function _tvAltKey(name) {
+    return _epgNorm(_tvNormalizeUnicode(_tvCleanName(name)).replace(/^\s*(CZ|SK|SKY)\s*\|\s*/i, '').replace(/\bRAW\b/gi, '').replace(/\|/g, '/'));
+}
+// Hledá ve VŠECH seznamech, i vypnutých/zablokovaných (ty se jinde nezobrazují, ale jako záloha poslouží).
 function findTvAltSources(name, excludeUrl) {
-    const norm = _tvNormalizeName(name);
+    const norm = _tvAltKey(name);
     if (!norm) return [];
-    const results = [];
-    const seen = new Set();
-    const addFrom = (list, sourceLabel) => {
+    _tvMvEnsureAll();
+    const ov = _tvAdminOv(), seen = new Set(), on = [], off = [];
+    const adult = window._store.getItem('sinator_adult_content') === 'true';
+    const base = { main: 'Kanály', alt2: 'Kanály 3', alt3: 'Kanály 4', alt4: 'Kanály 5', alt5: 'Kanály 6' };
+    _tvMvContainers().forEach(c => {
+        const list = c.arr();
         if (!Array.isArray(list)) return;
+        const id = c.src === 'k2' ? 'k2' : c.id;
+        const label = c.src === 'k2' ? 'K2 · ' + ((ALT_PLAYLISTS[c.id] || {}).label || c.id)
+            : (ov.srcNames || {})[id] || base[id] || (_tvUpList(id) || {}).name || 'Playlist';
         for (const ch of list) {
-            if (!ch || !ch.url || ch.url === excludeUrl) continue;
-            if (_tvNormalizeName(ch.name) !== norm) continue;
-            const dupKey = ch.url;
-            if (seen.has(dupKey)) continue;
-            seen.add(dupKey);
-            results.push({ url: ch.url, name: ch.name, source: sourceLabel });
+            if (!ch || !ch.url || ch.url === excludeUrl || seen.has(ch.url) || ov.disabledUrls[ch.url]) continue;
+            if (_tvAltKey(ch.name) !== norm || (!adult && isAdultChannel(ch))) continue;
+            seen.add(ch.url);
+            (ov.blockedSrc[id] ? off : on).push({ url: ch.url, name: ch.name, source: '📺 ' + label });
         }
-    };
-    addFrom(tvState.channels, '📺 Kanály');
-    if (typeof ALT_PLAYLISTS === 'object') {
-        Object.keys(ALT_PLAYLISTS).forEach(code => {
-            if (code === 'alt2' || code === 'alt3' || code === 'alt4' || code === 'alt5') return; // ty patří Kanály 3/4/5/6, řeší se zvlášť níže
-            try {
-                if (!altState.parsedCache[code]) altState.parsedCache[code] = parseM3U(ALT_PLAYLISTS[code].m3u);
-                addFrom(altState.parsedCache[code], '📺 K2 · ' + (ALT_PLAYLISTS[code].label || code));
-            } catch(e) {}
-        });
-    }
-    addFrom(typeof alt2State !== 'undefined' ? alt2State.channels : null, '📺 Kanály 3');
-    addFrom(typeof alt3State !== 'undefined' ? alt3State.channels : null, '📺 Kanály 4');
-    addFrom(typeof alt4State !== 'undefined' ? alt4State.channels : null, '📺 Kanály 5');
-    addFrom(typeof alt5State !== 'undefined' ? alt5State.channels : null, '📺 Kanály 6');
-    return results.slice(0, 10);
+    });
+    return on.concat(off).slice(0, 20);
 }
 
 // Vykreslí (nebo skryje) řádek s rychlými alternativními zdroji pro právě
@@ -49109,8 +49184,14 @@ function updateTvQuickAltRow(name, currentUrl) {
     const wrap = document.getElementById('tvQuickAltRow');
     const chipsEl = document.getElementById('tvQuickAltChips');
     if (!wrap || !chipsEl) return;
+    // Prohledání všech seznamů chvíli trvá – nesmí zdržet spuštění kanálu.
+    wrap.style.display = 'none'; chipsEl.innerHTML = '';
+    clearTimeout(window._tvAltT);
+    window._tvAltT = setTimeout(() => _tvFillQuickAltRow(wrap, chipsEl, name, currentUrl), 80);
+}
+function _tvFillQuickAltRow(wrap, chipsEl, name, currentUrl) {
     let alts = [];
-    try { alts = findTvAltSources(name, currentUrl); } catch(e) { alts = []; }
+    try { alts = findTvAltSources(name, currentUrl); } catch(e) { console.warn(e); alts = []; }
     if (!alts.length) { wrap.style.display = 'none'; chipsEl.innerHTML = ''; return; }
     wrap.style.display = 'block';
     chipsEl.innerHTML = alts.map(ch =>
@@ -49832,6 +49913,22 @@ async function buildEpgView() {
         }));
     }
 
+    // Stejný kanál z více seznamů (NOVA, CZ| NOVA HD, SKY| NOVA RAW…) se stejným programem ukáže jen jednou.
+    // Zůstane první výskyt (hlavní seznam); různý program = různé řádky.
+    const _dupKey = n => _epgNorm(String(n).normalize('NFKD').replace(/\braw\b/gi, ''));
+    const seenShows = new Set();
+    for (const name of Object.keys(channelItems)) {
+        const sig = (_dupKey(name) || name) + '|' + channelItems[name].map(p => p.startMs + p.title).join('|');
+        if (seenShows.has(sig)) delete channelItems[name];
+        else seenShows.add(sig);
+    }
+    // Dřív vybraný kanál mohl být právě ta sloučená kopie
+    const act = tvState._epgActiveChannel;
+    if (act && !channelItems[act]) {
+        const same = Object.keys(channelItems).find(n => _dupKey(n) === _dupKey(act));
+        if (same) tvState._epgActiveChannel = same;
+    }
+
     // Ulož do stavu pro filtrování
     tvState._epgAllChannels = channelItems;
     if(!tvState._epgActiveChannel) tvState._epgActiveChannel = null;
@@ -50412,11 +50509,41 @@ function _epgFreshDateKeys() {
     }
     return [...new Set(out)];
 }
+// Hlavní česká Nova ve zdrojích z větve epg-data chybí (NovaTV.cz je chorvatská) → doplní se z epgshare01.
+// Běží na pozadí až po načtení hlavního programu, takže ho nezdrží ani neshodí.
+async function _epgAddCzNova() {
+    if (!tvState.epgData || _tvEpgPickNova(tvState.epgData)) return;
+    // nova.xml připravuje workflow epg-nova.yml (z telefonu cizí zdroje blokuje CORS)
+    const target = 'https://raw.githubusercontent.com/Sina999Tor/projekt-sinatorsearch/epg-data/nova.xml';
+    const diag = tvState._epgXmlDiag || (tvState._epgXmlDiag = []);
+    for (const u of [target + '?_=' + Date.now()]) {
+        const short = 'epg-data/nova.xml';
+        try {
+            const res = await fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(60000) });
+            if (!res.ok) { diag.push(short + ' → HTTP ' + res.status); continue; }
+            const xml = await res.text();
+            const only = (xml.match(/<programme\s[^>]*>[\s\S]*?<\/programme>/g) || []).filter(p => {
+                const c = /channel="([^"]+)"/.exec(p);
+                return c && _tvEpgNovaKey(c[1]);
+            }).join('\n');
+            const buckets = await _epgCollectAsync(only);
+            for (const k in buckets) buckets[k].sort((a, b) => a.start - b.start);
+            const hit = _tvEpgPickNova(buckets);
+            if (!hit) { diag.push(short + ' → bez aktuální české Novy'); return; }
+            tvState.epgData = Object.assign({}, tvState.epgData, { 'TVNova.cz': hit.p });
+            diag.push(short + ' → ' + hit.k + ', ' + hit.p.length + ' pořadů ✓');
+            const w = document.getElementById('tvEpgWrap');
+            if (w && w.style.display !== 'none') buildEpgView();
+            if (typeof tvRefreshChannelListsForEpg === 'function') tvRefreshChannelListsForEpg();
+            return;
+        } catch (e) { diag.push(short + ' → chyba: ' + ((e && e.message) || e)); }
+    }
+}
 async function loadLocalXmlEpg(force) {
     if (tvState._xmlEpgPromise && !force) return tvState._xmlEpgPromise;
     const RAW = 'https://raw.githubusercontent.com/Sina999Tor/projekt-sinatorsearch/';
     const groups = [
-        [RAW + 'epg-data/czech.xml', RAW + 'epg-data/czech3.xml', RAW + 'main/czech.xml'],
+        [RAW + 'epg-data/czech.xml', RAW + 'epg-data/czech.xml', RAW + 'epg-data/czech3.xml', RAW + 'main/czech.xml'],
         [RAW + 'epg-data/slovakia.xml', RAW + 'epg-data/slovakia1.xml', RAW + 'main/slovakia.xml']
     ];
     const keys = _epgFreshDateKeys();
@@ -50426,10 +50553,10 @@ async function loadLocalXmlEpg(force) {
         const loadGroup = async (group) => {
             let stale = null;
             for (const base of group) {
-                const url = base + (base.includes('?') ? '&' : '?') + '_=' + Date.now();
                 const short = base.replace(RAW, '');
                 try {
-                    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(90000) });
+                    // no-cache = ověří změnu (ETag); nezměněný soubor se znovu nestahuje
+                    const res = await fetch(base, { cache: 'no-cache', signal: AbortSignal.timeout(90000) });
                     if (!res.ok) { diag.push(short + ' → HTTP ' + res.status); continue; }
                     const text = await res.text();
                     if (text.length < 1000) { diag.push(short + ' → prázdné (' + text.length + ' B)'); continue; }
@@ -50445,27 +50572,8 @@ async function loadLocalXmlEpg(force) {
             }
             return stale || '';
         };
-        // Doplňkový zdroj: open-epg.com (má i českou Novu). Přímo, při CORS chybě přes proxy.
-        const loadOpenEpg = async () => {
-            const target = 'https://www.open-epg.com/files/czech.xml';
-            const tries = [target, 'https://corsproxy.io/?url=' + encodeURIComponent(target), 'https://api.allorigins.win/raw?url=' + encodeURIComponent(target)];
-            for (const u of tries) {
-                const short = 'open-epg czech.xml' + (u === target ? '' : ' (proxy)');
-                try {
-                    const res = await fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(90000) });
-                    if (!res.ok) { diag.push(short + ' → HTTP ' + res.status); continue; }
-                    const text = await res.text();
-                    if (text.length < 1000 || text.indexOf('<programme') < 0) { diag.push(short + ' → prázdné/neplatné'); continue; }
-                    const nProg = (text.match(/<programme[\s>]/g) || []).length;
-                    diag.push(short + ' → ' + Math.round(text.length / 1024) + ' kB, ' + nProg + ' pořadů ✓');
-                    return text;
-                } catch (e) {
-                    diag.push(short + ' → chyba: ' + (e && e.name === 'TimeoutError' ? 'timeout' : (e && e.message) || e));
-                }
-            }
-            return '';
-        };
-        const parts = await Promise.all(groups.map(loadGroup).concat([loadOpenEpg()]));
+        // Česká Nova z nova.xml se stahuje souběžně s ostatními soubory
+        const parts = await Promise.all(groups.map(loadGroup).concat([loadGroup([RAW + 'epg-data/nova.xml'])]));
         const combinedXml = parts.filter(Boolean).join('\n');
         tvState._epgXmlDiag = diag;
         tvState.xmlEpgLoaded = combinedXml.length > 100;   // při neúspěchu se příště zkusí znovu
@@ -50476,6 +50584,7 @@ async function loadLocalXmlEpg(force) {
                 try { buildEpgView(); } catch (e) { console.warn(e); }
             }
             if (typeof tvRefreshChannelListsForEpg === 'function') tvRefreshChannelListsForEpg();
+            _epgAddCzNova().catch(e => console.warn('EPG Nova:', e));
         }
     })();
     tvState._xmlEpgPromise = run;
@@ -67145,7 +67254,13 @@ try{window.__sinFrApi={
   function guardOn() { return enterGuard && Date.now() - enterGuard < 5000; }
   function cardMenu(tg) {
     var altBtn = tg && tg.querySelector ? tg.querySelector(':scope > .tv-ch-alt-btn') : null;
-    if (altBtn) { altBtn.click(); return true; }   // kanál s více zdroji: rozbalit / sbalit seznam zdrojů
+    if (altBtn) {   // kanál s více zdroji: rozbalit / sbalit seznam zdrojů a rovnou na první z nich
+      altBtn.click();
+      var first = tg.querySelector('.tv-ch-alt-item');
+      if (first && first.getClientRects().length) { first.tabIndex = 0; first.focus({ preventScroll: true }); first.scrollIntoView({ block: 'nearest' }); }
+      else tg.focus({ preventScroll: true });
+      return true;
+    }
     var card = tg && tg.closest ? tg.closest('[onclick]:not(button)') : null, decos = card ? [].slice.call(card.querySelectorAll('[data-tvdeco]')) : [];
     var brn = card ? card.querySelector('[data-tvbrain]') : null; if (brn) { brn.click(); return true; }   // Smart tipy: 🧠 Proč tenhle tip?
     var cfav = card && card.closest && card.closest('#collModal') ? card.querySelector('.card-fav') : null; if (cfav) { cfav.click(); return true; }   // Kolekce: oblíbené
@@ -67173,7 +67288,7 @@ try{window.__sinFrApi={
         var st = { el: tg, fired: false, at: Date.now() };
         st.t = setTimeout(function () { st.fired = true; guardEnter(); var brain = tg.querySelector ? tg.querySelector('[data-tvbrain]') : null, cfv = (!brain && tg.closest && tg.closest('#collModal') && tg.querySelector) ? tg.querySelector('.card-fav') : null; if (brain) { brain.click(); } else if (cfv) { cfv.click(); } else if (isCard) { var r = tg.getBoundingClientRect(); tg.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); } else cardMenu(tg); setTimeout(function () { if (lp === st) lp = null; }, 1500); }, 650);
         lp = st;
-      } else tg.click();
+      } else if (!e.repeat) tg.click();
     } else if (k0 === 'Menu' && tg && tg.closest && !isTyping) {
       if (cardMenu(tg)) e.preventDefault();
     } else if (k0 === 'Back' && layer && layer !== document.body) {
@@ -71521,6 +71636,8 @@ if(ringing&&!(ringA&&ringA.r)&&Date.now()-ringT0>18e4)stopRing()},1000);
       if (had) { var again = side.querySelector('[data-k="' + had + '"]'); if (again) again.focus({ preventScroll: true }); }
     }
     [].forEach.call(md.querySelectorAll('.tv-ch-item,.tv-ch-alt-item,.tv-ch-nologo-item,.tv-ch-row'), function (t) { if (t.tabIndex !== 0) t.tabIndex = 0; });
+    // ▾ na TV jen jako značka „víc zdrojů“ – nedá se na ni najet, seznam otevře podržení OK na dlaždici
+    [].forEach.call(md.querySelectorAll('.tv-ch-alt-btn'), function (b) { if (b.tabIndex !== -1) b.tabIndex = -1; b.style.pointerEvents = 'none'; });
     if (!wasOpen) {
       var first = [].filter.call(md.querySelectorAll('.tv-ch-item,.tv-ch-row'), shown)[0];
       // okno si po otevření samo vybere první tlačítko v hlavičce — dokud nikdo nic nezmáčkl, dej fokus na první kanál
@@ -71652,7 +71769,7 @@ if(ringing&&!(ringA&&ringA.r)&&Date.now()-ringT0>18e4)stopRing()},1000);
     } else if (wrap) {
       // ▾ (a správcovské 🚫) na dlaždici: jen ▶ z dlaždice, ◀ zpět — jinak by překážely v mřížce
       var tile = a.closest('.tv-ch-item,.tv-ch-nologo-item,.tv-ch-row'), sub = tile && a.tagName === 'BUTTON' ? a : null;
-      var own = tile ? [].filter.call(tile.querySelectorAll('button'), shown) : [];
+      var own = tile ? [].filter.call(tile.querySelectorAll('button:not(.tv-ch-alt-btn)'), shown) : [];
       var alt = tile ? [].filter.call(tile.querySelectorAll('.tv-ch-alt-item'), shown) : [];
       var ai = alt.indexOf(a), direct = null;
       if (ai >= 0) direct = k === 'ArrowUp' ? (alt[ai - 1] || tile) : k === 'ArrowDown' ? alt[ai + 1] : k === 'ArrowLeft' ? tile : a;
