@@ -70761,7 +70761,7 @@ e.innerHTML=C.alarms.length?C.alarms.map(function(a,i){return'<div class="al"><i
 /* ── Stavba ── */
 function build(){ov=document.createElement('div');ov.id='ckOv';
 ov.innerHTML='<div id="ckLive"><canvas id="ckLvC"></canvas></div><div id="ckBox"><div id="ckTime"><span id="ckH"></span><span id="ckC1">:</span><span id="ckM"></span><span id="ckC2">:</span><span id="ckS"></span></div><div id="ckDate"></div></div><div id="ckWx"></div><div id="ckRad"></div><div id="ckWf"><div class="wh"><button class="ckb" data-a="wfx">←</button><b id="wfT"></b><span style="flex:1"></span><button class="ckb" data-a="wfr">🔄</button></div><div class="wt"><button class="ckb" data-a="wft" data-t="h">🕐 Po hodinách</button><button class="ckb" data-a="wft" data-t="d">📅 7 dní</button><button class="ckb" data-a="wft" data-t="m">🗺️ Mapa</button></div><div class="wb" id="wfB"></div></div><div id="ckDim"></div>'
-+'<div id="ckBar"><button class="ckb" data-a="close">✕</button><span style="flex:1"></span><button class="ckb" id="ckRb" data-a="radio" title="Zapnout / vypnout rádio">📻</button><button class="ckb" id="ckNb" data-a="night">🌙</button><button class="ckb" data-a="alarm">⏰</button><button class="ckb" data-a="fs">⛶</button><button class="ckb" data-a="set">⚙️</button></div><div id="ckSet"></div><div id="ckRing"></div>';
++'<div id="ckBar"><button class="ckb" data-a="close">✕</button><span style="flex:1"></span><button class="ckb" id="ckRb" data-a="radio" title="Zapnout / vypnout rádio">📻</button><button class="ckb" title="Štědrý den – odpočet" onclick="window.sinXmas.open()">🎄</button><button class="ckb" id="ckNb" data-a="night">🌙</button><button class="ckb" data-a="alarm">⏰</button><button class="ckb" data-a="fs">⛶</button><button class="ckb" data-a="set">⚙️</button></div><div id="ckSet"></div><div id="ckRing"></div>';
 document.body.appendChild(ov);box=$('ckBox');setHtml();
 ov.addEventListener('click',onClick);ov.addEventListener('input',onIn);ov.addEventListener('change',onIn);
 $('ckWx').tabIndex=0;
@@ -71798,6 +71798,105 @@ if(ringing&&!(ringA&&ringA.r)&&Date.now()-ringT0>18e4)stopRing()},1000);
     } else return;
     e.preventDefault(); e.stopImmediatePropagation(); go(t);
   }, true);
+})();
+</script>
+<style id="xmCss">
+#xmOv{position:fixed;inset:0;z-index:2147483000;background:linear-gradient(#08142e,#14305c);color:#fff;overflow:auto;text-align:center;padding:14px;display:none;--a:#ffd45e}
+#xmOv button,#xmOv input{font:inherit;color:#fff;background:#ffffff1c;border:1px solid #ffffff55;border-radius:12px;padding:10px 14px;margin:4px;color-scheme:dark}
+#xmOv button:focus,#xmOv input:focus{outline:3px solid var(--a)}
+#xmOv .num{display:flex;justify-content:center;gap:2vw;margin:5vh 0}
+#xmOv .num b{display:block;font-size:min(15vw,22vh);color:var(--a);font-variant-numeric:tabular-nums}
+#xmOv label{display:block;margin:4px}
+#xmOv.bw{filter:grayscale(1)}
+@media(max-width:440px){#ckBar{gap:5px!important}#ckBar .ckb{min-width:0!important;width:44px!important;padding-left:0!important;padding-right:0!important}}
+</style>
+<script>
+(function(){
+var KEY='sinator_countdowns',ov,cur=0,edit=false,ac=null,hol=false,hy=0;
+/* [název, ikona, měsíc, den] | [název, ikona, 'E', posun od Velikonoční neděle] | [název, ikona, 'S', měsíc, kolikátá neděle] */
+var H=[['Nový rok','🎆',1,1],['Popeleční středa','✝️','E',-46],['Mezinárodní den žen','🌷',3,8],['Zelený čtvrtek','🌿','E',-3],['Velký pátek','✝️','E',-2],['Bílá sobota','🕯️','E',-1],['Velikonoce','🐣','E',0],['Velikonoční pondělí','🥚','E',1],['Svátek práce','🛠️',5,1],['Den matek','💐','S',5,2],['Den otců','👔','S',6,3],['Cyril a Metoděj','📜',7,5],['Den české státnosti','🇨🇿',9,28],['Den boje za svobodu a demokracii','🕊️',11,17],['Štědrý den','🎄',12,24],['Vánoce','🎁',12,25]];
+/* popisy ve stejném pořadí jako H: [význam, zajímavost] */
+var D=[['První den roku. V Česku zároveň Den obnovy samostatného českého státu, který vznikl 1. ledna 1993.','Začátek roku 1. ledna zavedl juliánský kalendář Julia Caesara.'],
+['Začíná jí čtyřicetidenní postní doba před Velikonocemi. Věřící dostávají na čelo popelem znamení kříže jako připomínku pokání a pomíjivosti.','Popel se získává spálením ratolestí posvěcených o Květné neděli předchozího roku.'],
+['Připomíná boj žen za rovná práva, lepší pracovní podmínky a volební právo.','OSN ho začala slavit v roce 1975.'],
+['Křesťané si připomínají poslední večeři Ježíše s apoštoly.','Podle zvyku utichnou zvony, protože „odletěly do Říma“, a nahradí je řehtačky. K jídlu se dává něco zeleného pro zdraví.'],
+['Den ukřižování a smrti Ježíše Krista, pro křesťany den přísného postu.','V Česku je dnem pracovního klidu od roku 2016. Podle pověstí se v tento den otevírá země a vydává poklady.'],
+['Den Ježíšova odpočinku v hrobě. Večer začíná slavnostní velikonoční vigilie.','Název se vysvětluje bílým rouchem, které nosili nově pokřtění.'],
+['Nejvýznamnější křesťanský svátek, oslava Ježíšova zmrtvýchvstání a také vítání jara.','Připadají na první neděli po prvním jarním úplňku, proto mají každý rok jiné datum.'],
+['Den lidových zvyků: koledníci chodí s pomlázkou a dostávají kraslice.','Vyšlehání pomlázkou z mladých vrbových proutků mělo předat svěžest a zdraví.'],
+['Mezinárodní svátek pracujících.','Připomíná stávky za osmihodinovou pracovní dobu v Chicagu roku 1886. V českých zemích se slaví od roku 1890.'],
+['Poděkování maminkám, slaví se druhou květnovou neděli.','Moderní podobu prosadila v USA Anna Jarvisová. U nás se o jeho rozšíření zasloužila Alice Masaryková.'],
+['Poděkování tátům, slaví se třetí červnovou neděli.','Podnět dala Američanka Sonora Smart Doddová, jejíž otec sám vychoval šest dětí. Poprvé se slavil roku 1910.'],
+['Připomíná příchod soluňských bratří na Velkou Moravu v roce 863.','Konstantin (Cyril) vytvořil hlaholici, první slovanské písmo. Cyrilice vznikla až později.'],
+['Den smrti knížete Václava, patrona české země.','Václava dal podle tradice zavraždit jeho bratr Boleslav ve Staré Boleslavi, patrně roku 935.'],
+['Připomíná zásah nacistů proti českým studentům v roce 1939 a začátek sametové revoluce v roce 1989.','Je to jediný český státní svátek, z něhož vznikl i mezinárodní den: Mezinárodní den studentstva.'],
+['Vrchol adventu: stromeček, štědrovečerní večeře a dárky.','Kdo se celý den postí, má podle pověry večer uvidět zlaté prasátko.'],
+['Boží hod vánoční, oslava narození Ježíše Krista.','Datum 25. prosince je v Římě doloženo jako svátek Narození Páně už ve 4. století.']];
+function easter(y){var a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return new Date(y,Math.floor(n/31)-1,n%31+1)}
+function hdate(x,y){if(x[2]==='E'){var e=easter(y);e.setDate(e.getDate()+x[3]);return e}
+ if(x[2]==='S'){var f=new Date(y,x[3]-1,1);return new Date(y,x[3]-1,1+(7-f.getDay())%7+7*(x[4]-1))}return new Date(y,x[2]-1,x[3])}
+/* hy = 0 → nejbližší výskyt, jinak zvolený rok */
+function hpick(x){if(hy)return hdate(x,hy);var n=new Date(),d=hdate(x,n.getFullYear());return n-d>=864e5?hdate(x,n.getFullYear()+1):d}
+var DEF={n:'Štědrý den',t:'',y:1,msg:'Veselé Vánoce! 🎄',snd:1,c:'#ffd45e',dur:0,run:1,end:0};
+var S={l:[Object.assign({},DEF)],bw:0};
+try{var v=JSON.parse(localStorage.getItem(KEY));if(v&&v.l&&v.l.length)S=v}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function p(n){return(n<10?'0':'')+n}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
+function local(d){return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())}
+/* cílový čas: datum, nebo (bez data) nejbližší Štědrý den; po skončení 24. 12. přeskočí na další rok */
+function target(c){if(c.dur)return c.run?c.end:Date.now()+(c.left||c.dur);
+ var now=new Date(),d=c.t?new Date(c.t):new Date(now.getFullYear(),11,24);
+ if(c.y){if(c.t)d.setFullYear(now.getFullYear());if(now-d>=864e5)d.setFullYear(d.getFullYear()+1)}return d.getTime()}
+function ring(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+ [659,659,659,659,659,659,659,784,523,587,659].forEach(function(f,i){var o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+i*.3;o.frequency.value=f;g.gain.setValueAtTime(.25,s);g.gain.exponentialRampToValueAtTime(.001,s+.28);o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+.3)})}catch(e){}}
+function draw(){
+ var c=S.l[cur],d=new Date(target(c)),y=new Date().getFullYear(),h='';
+ ov.className=S.bw?'bw':'';ov.style.setProperty('--a',c.c);
+ h+='<div><button data-x="close">✕ Zpět</button>'+S.l.map(function(x,i){return'<button data-x="sel" data-i="'+i+'"'+(i===cur?' style="border-color:var(--a)"':'')+'>'+esc(x.n)+'</button>'}).join('')+'<button data-x="add">➕ Nový</button></div>';
+ h+='<h1>'+(c.e||(c.n==='Štědrý den'?'🎄':'⏳'))+' '+esc(c.n)+'</h1><div>'+(c.dur?'Odpočet':d.toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</div><div class="num" id="xmNum"></div><h2 id="xmMsg"></h2>';
+ h+='<button data-x="run">'+(c.run?'⏸ Zastavit':'▶ Spustit')+'</button><button data-x="reset">↺ Resetovat</button><button data-x="edit">✏️ Upravit</button><button data-x="hol">🎉 Svátky</button><button data-x="full">⛶ Celá obrazovka</button><button data-x="bw">◐ Černobíle</button>';
+ if(hol){var yy=new Date().getFullYear();h+='<div><div>Rok: <button data-x="yr" data-i="0"'+(!hy?' style="border-color:var(--a)"':'')+'>Nejbližší</button>';
+  for(var k=0;k<6;k++)h+='<button data-x="yr" data-i="'+(yy+k)+'"'+(hy===yy+k?' style="border-color:var(--a)"':'')+'>'+(yy+k)+'</button>';
+  h+='</div><label>Jiný rok <input id="xmYr" type="number" min="1900" max="2200" value="'+(hy||'')+'" style="width:7em"><button data-x="yrok">OK</button></label>'+H.map(function(x,i){return'<button data-x="h" data-i="'+i+'">'+x[1]+' '+x[0]+' · '+hpick(x).toLocaleDateString('cs-CZ')+'</button>'}).join('')+'</div>'}
+ if(edit)h+='<div><label>Název <input id="xmN" value="'+esc(c.n)+'"></label><label>Datum a čas <input id="xmT" type="datetime-local" value="'+(c.dur?'':local(d))+'"></label><label>nebo odpočet (minuty) <input id="xmD" type="number" min="0" value="'+(c.dur?c.dur/6e4:'')+'"></label><label>Zpráva v nule <input id="xmM" value="'+esc(c.msg)+'"></label><label><input id="xmS" type="checkbox"'+(c.snd?' checked':'')+'> Zvuk</label><label><input id="xmY" type="checkbox"'+(c.y?' checked':'')+'> Opakovat (každý rok / znovu odpočet)</label><label>Barva <input id="xmC" type="color" value="'+c.c+'"></label><button data-x="save">💾 Uložit</button>'+(S.l.length>1?'<button data-x="del">🗑 Smazat</button>':'')+'</div>';
+ var hi=H.findIndex(function(x){return x[0]===c.n});
+ if(hi>=0){h+='<p style="opacity:.85;max-width:520px;margin:18px auto;line-height:1.5">'+D[hi][0]+'</p><p style="max-width:520px;margin:0 auto 18px;line-height:1.5">💡 '+D[hi][1]+'</p><div style="opacity:.6">';
+  for(var i=0;i<6;i++){var x=hdate(H[hi],y+i);h+='<div>'+esc(c.n)+' · '+x.toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'numeric',year:'numeric'})+'</div>'}h+='</div>'}
+ ov.innerHTML=h;tick()}
+function tick(){
+ var now=Date.now();
+ S.l.forEach(function(c){
+  if(!c.run)return;var tg=target(c),zero=tg<=now;
+  if(zero&&c.done!==tg){c.done=tg;if(c.snd&&now-tg<6e4)ring();if(c.dur&&c.y){c.end=now+c.dur}save()}});
+ if(!ov||ov.style.display==='none')return;
+ var c=S.l[cur],left=Math.max(0,c.run?target(c)-now:(c.left!=null?c.left:target(c)-now)),s=Math.ceil(left/1000);
+ var n=document.getElementById('xmNum');if(!n)return;
+ n.innerHTML=[[Math.floor(s/86400),'dnů'],[p(Math.floor(s/3600)%24),'hodin'],[p(Math.floor(s/60)%60),'minut'],[p(s%60),'sekund']].map(function(a){return'<div><b>'+a[0]+'</b>'+a[1]+'</div>'}).join('');
+ document.getElementById('xmMsg').textContent=left?'':c.msg}
+function val(id){return document.getElementById(id)}
+function click(e){
+ var b=e.target.closest('[data-x]');if(!b)return;e.stopPropagation();var a=b.getAttribute('data-x'),c=S.l[cur];
+ if(a==='close'){ov.style.display='none';return}
+ if(a==='sel'){cur=+b.getAttribute('data-i');edit=false}
+ if(a==='add'){S.l.push(Object.assign({},DEF,{n:'Časovač '+(S.l.length+1),dur:6e5,y:0,run:0,left:6e5,msg:'Čas vypršel'}));cur=S.l.length-1;edit=true}
+ if(a==='run'){if(c.run){c.left=Math.max(0,target(c)-Date.now());c.run=0}else{if(c.dur)c.end=Date.now()+(c.left||c.dur);c.left=null;c.run=1}}
+ if(a==='reset'){if(c.dur){c.end=Date.now()+c.dur;c.left=c.run?null:c.dur}else{c.t='';c.left=null;c.run=1;if(cur===0)Object.assign(c,DEF)}c.done=0}
+ if(a==='edit'){edit=!edit;hol=false}
+ if(a==='hol'){hol=!hol;edit=false}
+ if(a==='yr')hy=+b.getAttribute('data-i');
+ if(a==='yrok'){var yv=Math.floor(+val('xmYr').value);if(yv>=1900&&yv<=2200)hy=yv}
+ if(a==='h'){var x=H[+b.getAttribute('data-i')],t=local(hpick(x)),j=S.l.findIndex(function(q){return q.n===x[0]&&q.t===t});
+  if(j<0){S.l.push(Object.assign({},DEF,{n:x[0],e:x[1],t:t,y:0,msg:'Dnes je '+x[0]+'! '+x[1]}));j=S.l.length-1}cur=j;hol=false}
+ if(a==='bw')S.bw=S.bw?0:1;
+ if(a==='full'){try{document.fullscreenElement?document.exitFullscreen():ov.requestFullscreen()}catch(x){}return}
+ if(a==='del'){S.l.splice(cur,1);cur=0;edit=false}
+ if(a==='save'){var m=+val('xmD').value;c.n=val('xmN').value||'Časovač';c.msg=val('xmM').value;c.snd=val('xmS').checked?1:0;c.y=val('xmY').checked?1:0;c.c=val('xmC').value;
+  if(m>0){c.dur=m*6e4;c.end=Date.now()+c.dur}else{c.dur=0;c.t=val('xmT').value}c.run=1;c.left=null;c.done=0;edit=false}
+ save();draw()}
+window.sinXmas={open:function(){if(!ov){ov=document.createElement('div');ov.id='xmOv';ov.addEventListener('click',click);document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ov.style.display!=='none'){e.stopPropagation();ov.style.display='none'}},true)}
+ (document.fullscreenElement||document.body).appendChild(ov);ov.style.display='block';draw();try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}ov.querySelector('button').focus()}};
+setInterval(tick,500);
 })();
 </script>
 </body>
