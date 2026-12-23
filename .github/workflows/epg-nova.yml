@@ -1,0 +1,50 @@
+name: EPG Nova
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: write
+jobs:
+  nova:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: epg-data
+      - name: Stahnout a vyfiltrovat Novu
+        run: |
+          curl -fsSL --retry 3 -o cz.xml.gz https://epgshare01.online/epgshare01/epg_ripper_CZ1.xml.gz
+          python3 - <<'PY'
+          import gzip, re, sys, unicodedata
+          xml = gzip.open('cz.xml.gz', 'rt', encoding='utf-8', errors='replace').read()
+
+          def is_nova(k):
+              k = unicodedata.normalize('NFD', k.lower()).encode('ascii', 'ignore').decode()
+              m = re.search(r'\.([a-z]{2})\d*$', k)
+              if m:
+                  if m.group(1) != 'cz':
+                      return False
+                  k = k[:m.start()]
+              k = re.sub(r'(fullhd|fhd|hevc|hd|sd|cz)+$', '', re.sub(r'[^a-z0-9]', '', k))
+              return k in ('nova', 'tvnova', 'novatv')
+
+          progs = [p for p in re.findall(r'<programme\s[^>]*>.*?</programme>', xml, re.S)
+                   if is_nova(re.search(r'channel="([^"]+)"', p).group(1))]
+          if not progs:
+              ids = sorted({i for i in re.findall(r'channel="([^"]+)"', xml) if 'nova' in i.lower()})
+              sys.exit('Ceska Nova nenalezena. ID s "nova": ' + ', '.join(ids))
+          with open('nova.xml', 'w', encoding='utf-8') as f:
+              f.write('<?xml version="1.0" encoding="UTF-8"?>\n<tv>\n' + '\n'.join(progs) + '\n</tv>\n')
+          print('Poradu:', len(progs))
+          PY
+          rm cz.xml.gz
+      - name: Ulozit do epg-data
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add nova.xml
+          git diff --cached --quiet && exit 0
+          git commit -m "EPG: Nova"
+          git pull --rebase
+          git push
