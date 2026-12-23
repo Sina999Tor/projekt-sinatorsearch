@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-23f">
+<meta name="sinator-version" content="2026-12-23j">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -2054,6 +2054,11 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                     <span class="connect-service-name">Histra.net</span>
                     <span class="dot" id="histraStatusDotMini"></span>
                 </div>
+                <div class="connect-service-card" onclick="switchConnectService('webshare')">
+                    <span class="connect-service-icon">☁️</span>
+                    <span class="connect-service-name">Webshare</span>
+                    <span class="dot" id="webshareStatusDotMini"></span>
+                </div>
                 <div class="connect-service-card" onclick="switchConnectService('ivysilani')">
                     <span class="connect-service-icon" style="color:#60b0ff;">📡</span>
                     <span class="connect-service-name">iVysílání ČT</span>
@@ -2255,6 +2260,17 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
             </div>
             </div>
             <!-- /connectPanelIvysilani -->
+            <div class="connect-service-panel" id="connectPanelWebshare">
+                <div class="settings-section">
+                    <span class="settings-label">☁️ Webshare</span>
+                    <div style="font-size:0.78rem;color:var(--text-muted);margin:6px 0 10px;line-height:1.5;">Přihlášení zůstává jen v tomto zařízení. Heslo se ukládá jako otisk (hash) a posílá se jen na webshare.cz. Není v záloze ani v synchronizaci.</div>
+                    <input id="wsUser" type="text" autocomplete="username" placeholder="Jméno nebo e-mail" style="width:100%;box-sizing:border-box;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);">
+                    <input id="wsPass" type="password" autocomplete="current-password" placeholder="Heslo" style="width:100%;box-sizing:border-box;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);">
+                    <button type="button" class="settings-btn-small" style="width:100%;" onclick="sinWsLogin()">Přihlásit</button>
+                    <button type="button" class="settings-btn-small" id="wsLogout" style="width:100%;margin-top:8px;display:none;" onclick="sinWsLogout()">Odhlásit a smazat údaje</button>
+                    <div id="webshareStatusText" role="status" style="font-size:0.8rem;margin-top:8px;">Nepřipojeno</div>
+                </div>
+            </div>
             </div>
             </div>
             <!-- ============ TAB: VZHLED ============ -->
@@ -8512,6 +8528,19 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-23j', date: '23. 12. 2026', items: [
+        { text: '▶️ Sinator player: video se po výběru nespustí samo; nahoře přepínač Sinator player / VLC a volba přehrávače (ExoPlayer a libVLC vyžadují novou APK)' }
+    ]},
+    { version: '2026-12-23i', date: '23. 12. 2026', items: [
+        { text: '🎯 Sinator player: rozlišuje film a seriál (série / díl), bere v potaz rok, originální název a popis; s AI klíčem výsledky ještě ověří' }
+    ]},
+    { version: '2026-12-23h', date: '23. 12. 2026', items: [
+        { text: '▶️ Sinator player: tlačítka Přehrát ve VLC a Sdílet odkaz (MKV, AVI, MOV i další formáty)' }
+    ]},
+    { version: '2026-12-23g', date: '23. 12. 2026', items: [
+        { text: '▶️ Sinator player: hledá video na Webshare podle názvu a přehrává ho přímo v appce (Nastavení → Tlačítko Přehrát)' },
+        { text: '🔗 Propojení účtů → Webshare: přihlášení uložené jen v tomto zařízení' }
+    ]},
     { version: '2026-12-23f', date: '23. 12. 2026', items: [
         { text: '📺 Pod značkou ▶ ŽIVĚ je název právě běžícího pořadu' }
     ]},
@@ -11840,7 +11869,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // ── Propojení: jednotlivé služby (Trakt/Simkl/Sinator/Histra/iVysílání) mají
     // vlastní obrazovku místo jednoho dlouhého scrollu. switchConnectService(null)
     // ukáže dlaždice se službami; s ID konkrétní služby přepne na její panel.
-    const CONNECT_SERVICE_PANELS = { trakt: 'connectPanelTrakt', simkl: 'connectPanelSimkl', sinator: 'connectPanelSinator', histra: 'connectPanelHistra', ivysilani: 'connectPanelIvysilani' };
+    const CONNECT_SERVICE_PANELS = { trakt: 'connectPanelTrakt', simkl: 'connectPanelSimkl', sinator: 'connectPanelSinator', histra: 'connectPanelHistra', ivysilani: 'connectPanelIvysilani', webshare: 'connectPanelWebshare' };
     function switchConnectService(service) {
         const picker = $('connectServicePicker');
         if (picker) picker.style.display = service ? 'none' : 'grid';
@@ -22531,6 +22560,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
             const isLiked = state.favs.some(f => Number(f.id) === Number(id));
             currentDetailItem = { id, type, title: title, poster: d.poster_path||'', year, isActor: false };
             currentOverviewText = d.overview || '';
+            window.sinWsCtx = { type: type, title: title, orig: d.original_title || d.original_name || '', year: year, overview: d.overview || '' };
             
             const releaseDate = d.release_date || d.first_air_date || '';
             const releaseDateChip = releaseDate ? `<div class="modal-chip">📅 Premiéra: <strong>${releaseDate}</strong></div>` : '';
@@ -53989,7 +54019,8 @@ Only real titles from the ${franchiseName} franchise. ${isAnimated ? 'Only anima
 }
 
 // Helper: pošle AI dotaz a vrátí pole titulů — Gemini → Groq → OpenRouter → free
-async function _aiAskForTitles(prompt) {
+window._aiAskForTitles = _aiAskForTitles;
+    async function _aiAskForTitles(prompt) {
     const geminiKey = window._store?.getItem('sinator_gemini_api_key') || '';
     const groqKey   = window._store?.getItem('sinator_groq_api_key') || '';
     const orKey     = window._store?.getItem('sinator_openrouter_key') || '';
@@ -60747,6 +60778,7 @@ window.addEventListener('load', function() {
   var e=encodeURIComponent;
   // g: skupina; b(q, o) → URL; o = {base, tv, s, e}
   var SRC=[
+    {id:'sinplayer',    g:'cz',  n:'▶️ Sinator player (Webshare)', b:function(){return ''}},
     {id:'hellspy',      g:'cz',  n:'👹 Hellspy',        b:function(q){return 'https://www.hellspy.to/?query='+e(q)}},
     {id:'sledujteto',   g:'cz',  n:'👁️ Sledujte.to',    b:function(q){return 'https://old.sledujteto.cz/vyhledat/'+slug(q)+'.html'}},
     {id:'hellspio',     g:'cz',  n:'👹 Hellspio',       b:function(q){return 'https://hellspio.vercel.app/cs?search='+e(q)}},
@@ -60771,7 +60803,7 @@ window.addEventListener('load', function() {
     {id:'openloadmovies',g:'oth',n:'🎬 OpenloadMovies', b:function(q){return 'https://openloadmovies.live/?s='+e(q)}}
   ];
   var GRP=[['cz','🇨🇿 CZ alternativa'],['tv','📡 TV archivy'],['oth','📦 Ostatní']];
-  function find(id){for(var i=0;i<SRC.length;i++) if(SRC[i].id===id) return SRC[i]; return SRC[0];}
+  function find(id){for(var i=0;i<SRC.length;i++) if(SRC[i].id===id) return SRC[i]; return SRC[1];}
   function getSrc(){var v='hellspy';try{v=localStorage.getItem(KS)||'hellspy'}catch(x){} return find(v).id;}
   function setSrc(id){try{localStorage.setItem(KS,id)}catch(x){}}
   function getFloat(){try{return localStorage.getItem(KF)==='1'}catch(x){return false}}
@@ -60829,6 +60861,7 @@ window.addEventListener('load', function() {
     var m=/[?&]query=([^&#]*)/.exec(targetUrl||''); if(!m) return null;
     var q; try{q=decodeURIComponent(m[1].replace(/\+/g,' '))}catch(x){q=m[1]}
     var s=find(getSrc()), fl=getFloat();
+    if(s.id==='sinplayer'){ window.sinatorWebsharePlay(q); return {float:true}; }
     if(s.id==='hellspy'&&!fl) return null;
     var url=s.b(q,parse(q));
     if(s.copy){
@@ -60876,7 +60909,7 @@ window.addEventListener('load', function() {
   var PAGES = {
     ai:      {icon:'🤖', name:'AI klíče',          sub:'Gemini, Groq, OpenRouter',                 c:'#a78bfa', node:'settingsSubtabContentAi', pre:function(){ window.switchKeysSubTab('ai'); }},
     tmdb:    {icon:'🎬', name:'TMDB a OMDb',       sub:'API klíče pro filmová data',               c:'#00b4d8', node:'settingsSubtabContentTmdb', pre:function(){ window.switchKeysSubTab('tmdb'); }},
-    connect: {icon:'🔗', name:'Propojení účtů',    sub:'Trakt, Simkl, Sinator, Histra, iVysílání', c:'#1cb99a', node:'settingsSubtabContentConnect', pre:function(){ window.switchKeysSubTab('connect'); }},
+    connect: {icon:'🔗', name:'Propojení účtů',    sub:'Trakt, Simkl, Sinator, Histra, Webshare, iVysílání', c:'#1cb99a', node:'settingsSubtabContentConnect', pre:function(){ window.switchKeysSubTab('connect'); }},
     look:    {icon:'🎨', name:'Vzhled',            sub:'Téma, písma, ikony, fullscreen',           c:'#f472b6', node:'settingsTabContentAppearance', pre:function(){ if(window.renderCustomLookUI) window.renderCustomLookUI(); }},
     apps:    {icon:'📱', name:'Aplikace',          sub:'Instalace, aplikace pro TV, externí přehrávání', c:'#818cf8', node:'swPageApps'},
     profile: {icon:'👤', name:'Profil a pozvánka', sub:function(){ var n=$('currentUserNickDisplay'); return n && n.textContent && n.textContent.trim()!=='—' ? n.textContent.trim() : 'Přezdívka, pozvat kamaráda'; }, c:'#ffd700', node:'swPageProfile'},
@@ -60948,6 +60981,7 @@ window.addEventListener('load', function() {
       {key:'cnSimkl',  icon:'🎯', name:'Simkl',           c:'#1cb99a', sub:function(){ return _t('simklStatusText','Nepřipojeno'); },  nodeId:'connectPanelSimkl',     pre:function(){ window.switchConnectService('simkl'); }},
       {key:'cnSinator',icon:'🧩', name:'Sinator backend', c:'#6090ff', showIf:function(){ try{ return !!(window._isAdminLevel2 && window._isAdminLevel2()); }catch(e){ return false; } }, sub:function(){ return _t('myBackendStatus','Vlastní backend'); }, nodeId:'connectPanelSinator', pre:function(){ window.switchConnectService('sinator'); }},
       {key:'cnHistra', icon:'📼', name:'Histra.net',      c:'#8b5cf6', sub:function(){ return _t('histraStatusText','Nepřipojeno'); }, nodeId:'connectPanelHistra',    pre:function(){ window.switchConnectService('histra'); }},
+      {key:'cnWebshare',icon:'☁️', name:'Webshare', c:'#38bdf8', sub:function(){ return _t('webshareStatusText','Nepřipojeno'); }, nodeId:'connectPanelWebshare', pre:function(){ window.switchConnectService('webshare'); }},
       {key:'cnIvys',   icon:'📡', name:'iVysílání ČT',    c:'#60b0ff', sub:function(){ return _t('ivysilaniStatusText','Nepřipojeno'); }, nodeId:'connectPanelIvysilani', pre:function(){ window.switchConnectService('ivysilani'); }}]}
   };
   var _holder=null, _prepared=false;
@@ -71897,6 +71931,324 @@ function click(e){
 window.sinXmas={open:function(){if(!ov){ov=document.createElement('div');ov.id='xmOv';ov.addEventListener('click',click);document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ov.style.display!=='none'){e.stopPropagation();ov.style.display='none'}},true)}
  (document.fullscreenElement||document.body).appendChild(ov);ov.style.display='block';draw();try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}ov.querySelector('button').focus()}};
 setInterval(tick,500);
+})();
+</script>
+<script id="sinWebshare">
+/* ▶️ Sinator player — Webshare. Přihlášení je jen v IndexedDB tohoto zařízení (mimo zálohy, párování i sync). */
+(function(){
+  var API='https://webshare.cz/api/';
+  function $(i){return document.getElementById(i)}
+  function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function md5(b){
+    var n=(((b.length+8)>>6)+1)*16, w=new Int32Array(n), i;
+    for(i=0;i<b.length;i++) w[i>>2]|=b[i]<<((i%4)*8);
+    w[b.length>>2]|=128<<((b.length%4)*8); w[n-2]=b.length*8;
+    var a=1732584193,B=-271733879,c=-1732584194,d=271733878;
+    var S=[7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21];
+    for(var o=0;o<n;o+=16){
+      var x=a,y=B,z=c,v=d;
+      for(i=0;i<64;i++){
+        var f,g,r=i>>4;
+        if(r===0){f=(y&z)|(~y&v);g=i}else if(r===1){f=(v&y)|(~v&z);g=(5*i+1)%16}
+        else if(r===2){f=y^z^v;g=(3*i+5)%16}else{f=z^(y|~v);g=(7*i)%16}
+        var t=v; v=z; z=y;
+        var q=(x+f+(Math.floor(Math.abs(Math.sin(i+1))*4294967296)|0)+w[o+g])|0, s=S[r*4+i%4];
+        y=(y+((q<<s)|(q>>>(32-s))))|0; x=t;
+      }
+      a=(a+x)|0;B=(B+y)|0;c=(c+z)|0;d=(d+v)|0;
+    }
+    var out=[]; [a,B,c,d].forEach(function(k){for(var j=0;j<4;j++) out.push((k>>>(j*8))&255)});
+    return out;
+  }
+  function md5crypt(pw,salt){
+    var te=new TextEncoder(), P=Array.from(te.encode(pw));
+    salt=String(salt).replace(/^\$1\$/,'').split('$')[0].slice(0,8);
+    var S=Array.from(te.encode(salt)), i;
+    var alt=md5(P.concat(S,P)), c=P.concat(Array.from(te.encode('$1$')),S);
+    for(i=P.length;i>0;i-=16) c=c.concat(alt.slice(0,Math.min(16,i)));
+    for(i=P.length;i;i>>=1) c.push((i&1)?0:P[0]);
+    var h=md5(c);
+    for(i=0;i<1000;i++){
+      var d=(i&1)?P.slice():h.slice();
+      if(i%3) d=d.concat(S);
+      if(i%7) d=d.concat(P);
+      d=d.concat((i&1)?h:P); h=md5(d);
+    }
+    var A='./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', r='';
+    function to(v,len){while(len--){r+=A[v&63];v>>=6}}
+    [[0,6,12],[1,7,13],[2,8,14],[3,9,15],[4,10,5]].forEach(function(t){to((h[t[0]]<<16)|(h[t[1]]<<8)|h[t[2]],4)});
+    to(h[11],2);
+    return '$1$'+salt+'$'+r;
+  }
+  async function sha1(t){
+    var h=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(t));
+    return Array.from(new Uint8Array(h)).map(function(x){return x.toString(16).padStart(2,'0')}).join('');
+  }
+  function db(mode,fn){
+    return new Promise(function(ok,no){
+      var o=indexedDB.open('sinator_webshare_local',1);
+      o.onupgradeneeded=function(){o.result.createObjectStore('a')};
+      o.onerror=function(){no(o.error)};
+      o.onsuccess=function(){
+        var tx=o.result.transaction('a',mode), rq=fn(tx.objectStore('a'));
+        tx.oncomplete=function(){o.result.close();ok(rq.result)};
+        tx.onerror=tx.onabort=function(){o.result.close();no(tx.error)};
+      };
+    });
+  }
+  function load(){return db('readonly',function(s){return s.get('acc')})}
+  function save(a){return db('readwrite',function(s){return s.put(a,'acc')})}
+  async function api(fn,p){
+    var res;
+    try{ res=await fetch(API+fn+'/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'text/xml'},body:new URLSearchParams(p).toString()}); }
+    catch(x){ throw new Error('Nepodařilo se spojit s Webshare (internet, nebo prohlížeč požadavek zablokoval – CORS).'); }
+    var x=new DOMParser().parseFromString(await res.text(),'text/xml');
+    function val(el,n){var e=el.getElementsByTagName(n)[0];return e?e.textContent:''}
+    if(val(x,'status')!=='OK'){var er=new Error(val(x,'message')||'Chyba Webshare');er.code=val(x,'code');throw er;}
+    return {x:x,val:val};
+  }
+  async function login(user,digest){
+    var r=await api('login',{username_or_email:user,password:digest,keep_logged_in:1});
+    var a={user:user,digest:digest,token:r.val(r.x,'token')};
+    await save(a); return a;
+  }
+  /* volání s tokenem; po vypršení se jednou znovu přihlásí */
+  async function authed(fn,p){
+    var a=await load(); if(!a) throw new Error('Nejdřív se přihlas: Nastavení → Propojení účtů → Webshare.');
+    try{ return await api(fn,Object.assign({wst:a.token},p)); }
+    catch(e){
+      if(!e.code) throw e;
+      var d=await api('user_data',{wst:a.token}).catch(function(){return null});
+      if(d) throw e;
+      a=await login(a.user,a.digest);
+      return api(fn,Object.assign({wst:a.token},p));
+    }
+  }
+
+  async function status(msg){
+    var a=null; try{a=await load()}catch(x){}
+    var t=msg||(a?'Přihlášen: '+a.user:'Nepřipojeno');
+    if($('webshareStatusText')) $('webshareStatusText').textContent=t;
+    if($('webshareStatusDotMini')) $('webshareStatusDotMini').classList.toggle('connected',!!a);
+    if($('wsLogout')) $('wsLogout').style.display=a?'block':'none';
+  }
+  window.sinWsLogin=async function(){
+    var u=$('wsUser').value.trim(), p=$('wsPass').value;
+    if(!u||!p){status('Vyplň jméno i heslo.');return}
+    status('Přihlašuji…');
+    try{
+      var s=await api('salt',{username_or_email:u});
+      await login(u,await sha1(md5crypt(p,s.val(s.x,'salt'))));
+      $('wsPass').value=''; status();
+    }catch(e){status('❌ '+e.message)}
+  };
+  window.sinWsLogout=async function(){
+    var a=await load(); if(a) api('logout',{wst:a.token}).catch(function(){});
+    await db('readwrite',function(s){return s.delete('acc')}); status();
+  };
+
+  function close(){
+    var o=$('wsPlayer'); if(!o) return;
+    var v=o.querySelector('video'); v.pause(); v.removeAttribute('src'); v.load(); o.remove(); seq++;
+  }
+  var seq=0;
+  function toVlc(url,name){
+    if(/android|iphone|ipad|ipod/i.test(navigator.userAgent)&&typeof _openInVlcRaw==='function'){ $('wsVideo').pause(); _openInVlcRaw(url); return; }
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['#EXTM3U\n#EXTINF:-1,'+name+'\n'+url+'\n'],{type:'audio/x-mpegurl'}));
+    a.download='sinator.m3u'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(a.href)},5000);
+    msg('Stažen soubor sinator.m3u – otevři ho ve VLC.');
+  }
+  async function share(url,name){
+    try{ if(navigator.share){ await navigator.share({title:name,url:url}); return; } }catch(e){ if(e.name==='AbortError') return; }
+    try{ await navigator.clipboard.writeText(url); msg('Odkaz zkopírován – ve VLC zvol Nový stream a vlož ho.'); }catch(e){ msg(url); }
+  }
+  function msg(t){ if($('wsMsg')) $('wsMsg').textContent=t; }
+  function size(n){return n>1073741824?(n/1073741824).toFixed(2)+' GB':Math.round(n/1048576)+' MB'}
+  /* 🎯 Přesné hledání: typ (film / seriál), rok, originální název, popis + volitelně AI */
+  function norm(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+  function epOf(n){
+    var m=/\bs ?(\d{1,2}) ?e(\d{1,3})\b/.exec(n)||/\b(\d{1,2})x(\d{2})\b/.exec(n);
+    if(m) return {s:+m[1],e:+m[2]};
+    m=/\b(\d{1,2}) (?:serie|rada|season)\b.*?\b(\d{1,3}) (?:dil|epizoda)\b/.exec(n);
+    return m?{s:+m[1],e:+m[2]}:null;
+  }
+  var TAG=/^(19\d\d|20\d\d|cz|czech|sk|en|eng|dabing|dab|titulky|tit|hd|fullhd|uhd|4k|2160p|1080p|720p|480p|bluray|bdrip|brrip|dvdrip|web|webrip|webdl|hdtv|hdrip|x264|x265|h264|h265|hevc|xvid|aac|ac3|dts|remastered|extended|imax|hdr|avi|mkv|mp4|mov)$/;
+  function score(name,c){
+    if(!/\.(mkv|mp4|avi|mov|m4v|wmv|ts|m2ts|mpe?g|flv|webm|vob|divx)$/i.test(name)) return null;
+    var n=norm(name), ep=epOf(n), best=null;
+    if(c.tv){
+      if(c.s&&c.e){ if(!ep||ep.s!==c.s||ep.e!==c.e) return null; }
+      else if(!ep||(c.s&&ep.s!==c.s)) return null;
+    } else if(ep) return null;
+    c.names.forEach(function(raw){
+      var t=norm(raw); if(!t) return;
+      var words=t.split(' '), have=n.split(' ');
+      if(!words.every(function(w){return have.indexOf(w)>=0})) return;
+      var p=(' '+n+' ').indexOf(' '+t+' '), sc=p===0?60:(p>0?40:20);
+      if(!c.tv&&p>=0){
+        var tail=n.slice(p+t.length).trim().split(' ');
+        for(var i=0;i<tail.length&&tail[i]&&!TAG.test(tail[i]);i++) sc-=9;
+      }
+      if(best===null||sc>best) best=sc;
+    });
+    if(best===null) return null;
+    if(!c.tv&&c.year){
+      var own=norm(c.names.join(' ')), ys=(n.match(/\b(19|20)\d\d\b/g)||[]).filter(function(y){return own.indexOf(y)<0});
+      if(ys.length) best+=ys.some(function(y){return Math.abs(y-c.year)<=1})?40:-60;
+    }
+    if(/\b(cz|czech|dabing)\b/.test(n)) best+=12;
+    if(/\b(trailer|sample|teaser|making of|ukazka)\b/.test(n)) best-=70;
+    return best;
+  }
+  var ctx={}, sseq=0, current=null;
+  function pref(k,d){try{return localStorage.getItem(k)||d}catch(x){return d}}
+  function setPref(k,v){try{localStorage.setItem(k,v)}catch(x){}}
+  function hasNative(){return !!(window.SinBridge&&typeof window.SinBridge.playNative==='function')}
+  function stopWeb(){var v=$('wsVideo'); v.pause(); v.removeAttribute('src'); v.load(); v.style.display='none';}
+  function mode(){
+    var m=pref('sinator_ws_open','own');
+    $('wsOwn').classList.toggle('on',m!=='vlc'); $('wsExtVlc').classList.toggle('on',m==='vlc');
+    $('wsEng').style.display=m==='vlc'?'none':'';
+    Array.from($('wsEng').options).forEach(function(o){o.disabled=o.value!=='web'&&!hasNative()});
+    $('wsEng').value=hasNative()?pref('sinator_ws_engine','exo'):'web';
+    if(current) $('wsStart').textContent=m==='vlc'?'🔶 Přehrát ve VLC':'▶️ Přehrát';
+  }
+  function start(){
+    var c=current; if(!c) return;
+    if(pref('sinator_ws_open','own')==='vlc'){ stopWeb(); toVlc(c.url,c.name); return; }
+    var eng=$('wsEng').value;
+    if(eng!=='web'&&hasNative()){ stopWeb(); try{ window.SinBridge.playNative(c.url,c.name,eng); }catch(e){ msg('❌ Nativní přehrávač se nespustil.'); } return; }
+    if(/\.(avi|wmv|flv|mpe?g|m2ts|ts|vob|divx)$/i.test(c.name)){ msg(c.name+' — tenhle formát webový přehrávač neumí, přepni na VLC.'); return; }
+    var v=$('wsVideo'); v.style.display='block'; v.src=c.url; v.play().catch(function(){});
+  }
+  function context(q){
+    var m=/^(.*?)\s+S(\d{1,2})E(\d{1,3})\s*$/i.exec(q||''), base=m?m[1].trim():String(q||'').trim();
+    var x=window.sinWsCtx, hit=x&&[norm(x.title),norm(x.orig)].indexOf(norm(base))>=0?x:null;
+    return {title:base,hit:hit,tv:m?true:(hit?hit.type==='tv':false),s:m?+m[2]:'',e:m?+m[3]:''};
+  }
+  function setType(tv){
+    ctx.tv=tv; $('wsMovie').classList.toggle('on',!tv); $('wsTv').classList.toggle('on',tv);
+    $('wsEpBox').style.display=tv?'flex':'none';
+  }
+  async function search(){
+    var q=$('wsQ').value.trim(), list=$('wsList'); if(!q) return;
+    var my=++sseq, hit=norm(q)===norm(ctx.title)?ctx.hit:null, pad=function(v){return ('0'+v).slice(-2)};
+    var c={tv:ctx.tv,s:+$('wsS').value||0,e:+$('wsE').value||0,year:hit&&+hit.year||0,
+      names:[q].concat(hit?[hit.orig]:[]).filter(function(v,i,a){return v&&a.map(norm).indexOf(norm(v))===i})};
+    var queries=[];
+    c.names.forEach(function(n){
+      if(c.tv&&c.s&&c.e) queries.push(n+' S'+pad(c.s)+'E'+pad(c.e), n+' '+c.s+'x'+pad(c.e));
+      else if(c.tv&&c.s) queries.push(n+' S'+pad(c.s));
+      else if(!c.tv&&c.year) queries.push(n+' '+c.year);
+      queries.push(n);
+    });
+    list.innerHTML=''; msg('Hledám…');
+    try{
+      var seen={}, all=[], err=null;
+      var results=await Promise.all(queries.map(function(w){
+        return authed('search',{what:w,category:'video',limit:100,offset:0}).catch(function(e){err=e;return null});
+      }));
+      if(my!==sseq||!$('wsPlayer')) return;
+      if(results.every(function(r){return !r})) throw err;
+      results.forEach(function(r){
+        if(!r) return;
+        Array.from(r.x.getElementsByTagName('file')).forEach(function(f){
+          var id=r.val(f,'ident'); if(seen[id]||r.val(f,'password')==='1') return; seen[id]=1;
+          var it={id:id,name:r.val(f,'name'),size:+r.val(f,'size'),type:r.val(f,'type')};
+          it.sc=score(it.name,c); all.push(it);
+        });
+      });
+      var good=all.filter(function(i){return i.sc!==null&&i.sc>=(c.tv?1:35)})
+        .sort(function(a,b){ return (c.tv?epKey(a)-epKey(b):0)||b.sc-a.sc||b.size-a.size });
+      render(good,all);
+      if(good.length>1) rank(my,good,all,c,hit);
+    }catch(e){ if(my===sseq) msg('❌ '+e.message) }
+  }
+  function epKey(i){var e=epOf(norm(i.name));return e?e.s*1000+e.e:0}
+  function render(good,all){
+    var list=$('wsList'); list.innerHTML='';
+    msg(good.length?'Přesné výsledky: '+good.length:'Přesná shoda nenalezena.');
+    good.forEach(function(i){row(list,i)});
+    var rest=all.filter(function(i){return good.indexOf(i)<0});
+    if(!rest.length) return;
+    var more=document.createElement('button'); more.type='button'; more.className='wsp-row';
+    more.textContent='Zobrazit ostatní výsledky ('+rest.length+')';
+    more.onclick=function(){more.remove(); rest.forEach(function(i){row(list,i)})};
+    list.appendChild(more);
+  }
+  function row(list,i){
+    var b=document.createElement('button'); b.type='button'; b.className='wsp-row';
+    b.innerHTML='<span>'+(i.ai?'🤖 ':'')+esc(i.name)+'</span><small>'+size(i.size)+' · '+esc(i.type).toUpperCase()+'</small>';
+    b.onclick=function(){ list.querySelectorAll('.on').forEach(function(x){x.classList.remove('on')}); b.classList.add('on'); play(i.id,i.name); };
+    list.appendChild(b);
+  }
+  async function rank(my,good,all,c,hit){
+    if(typeof window._aiAskForTitles!=='function') return;
+    var top=good.slice(0,40);
+    var prompt='Hledám '+(c.tv?'seriál':'film')+' "'+c.names.join('" / "')+'"'+(c.year?' ('+c.year+')':'')+
+      (c.tv&&c.s?', série '+c.s+(c.e?', díl '+c.e:''):'')+(hit&&hit.overview?'. Popis: '+hit.overview.slice(0,400):'')+
+      '.\nSoubory:\n'+top.map(function(i,n){return n+': '+i.name}).join('\n')+
+      '\nVyber jen soubory, které jsou opravdu tento titul (ne jiný díl filmové série, spin-off ani jiný seriál), nejlepší první (CZ dabing přednostně). Odpověz pouze JSON {"titles":["číslo",...]}.';
+    try{
+      var res=await window._aiAskForTitles(prompt);
+      if(my!==sseq||!$('wsPlayer')||$('wsList').querySelector('.on')) return;
+      var pick=[];
+      (res||[]).forEach(function(v){var i=top[parseInt(v,10)]; if(i&&pick.indexOf(i)<0){i.ai=true;pick.push(i)}});
+      if(!pick.length) return;
+      if(c.tv) pick.sort(function(a,b){return epKey(a)-epKey(b)});
+      render(pick.concat(good.filter(function(i){return pick.indexOf(i)<0})),all);
+      msg('🤖 AI potvrdila '+pick.length+' z '+good.length+' výsledků, jsou nahoře.');
+    }catch(e){}
+  }
+  async function play(ident,name){
+    var acts=$('wsActs'), my=++seq;
+    current=null; stopWeb(); acts.style.display='none'; msg('Připravuji odkaz…');
+    try{
+      var a=await load(); if(!a) throw new Error('Nejdřív se přihlas: Nastavení → Propojení účtů → Webshare.');
+      var uuid=a.uuid||(crypto.randomUUID?crypto.randomUUID():'sin-'+Date.now());
+      a.uuid=uuid; await save(a);
+      var r=await authed('file_link',{ident:ident,download_type:'video_stream',device_uuid:uuid,force_https:1});
+      var url=r.val(r.x,'link');
+      if(my!==seq||!$('wsPlayer')) return;
+      acts.style.display='flex';
+      current={url:url,name:name}; mode();
+      $('wsStart').onclick=start;
+      $('wsShare').onclick=function(){share(url,name)};
+      msg(name);
+    }catch(e){ if(my===seq) msg('❌ '+e.message) }
+  }
+  window.sinatorWebsharePlay=function(q){
+    close();
+    if(!$('wsCss')){
+      var st=document.createElement('style'); st.id='wsCss';
+      st.textContent='.wsp{position:fixed;inset:0;z-index:100000002;display:flex;flex-direction:column;background:var(--bg,#0b1020);color:var(--text,#eee);padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}'+
+      '.wsp-bar{display:flex;gap:8px;padding:10px}.wsp-bar input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);color:inherit;font-size:1rem}'+
+      '.wsp button,.wsp a{cursor:pointer;color:inherit}.wsp-mode{margin-bottom:8px}#wsEng{padding:8px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);color:inherit}.wsp-f{display:flex;gap:8px;padding:0 10px;flex-wrap:wrap}#wsEpBox{gap:8px}#wsEpBox input{width:70px;padding:8px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);color:inherit}.wsp-f button.on{border-color:#60a5fa;background:rgba(96,165,250,.2)}.wsp-f button,.wsp-bar button,#wsActs button{padding:9px 14px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);text-decoration:none}'+
+      '.wsp video{display:none;width:100%;max-height:48vh;background:#000;flex-shrink:0}'+
+      '#wsMsg{padding:8px 12px;font-size:.82rem;color:var(--text-muted,#9ca3af);word-break:break-word}'+
+      '#wsList{flex:1;overflow:auto;padding:0 10px 10px}'+
+      '.wsp-row{display:block;width:100%;text-align:left;padding:11px 12px;margin-top:6px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);word-break:break-word}'+
+      '.wsp-row small{display:block;margin-top:3px;color:var(--text-muted,#9ca3af)}.wsp-row.on{border-color:#60a5fa}';
+      document.head.appendChild(st);
+    }
+    var o=document.createElement('div'); o.id='wsPlayer'; o.className='wsp';
+    o.innerHTML='<div class="wsp-bar"><input id="wsQ" type="search" aria-label="Hledat na Webshare"><button type="button" id="wsGo">🔍</button><button type="button" id="wsX" aria-label="Zavřít">✕</button></div>'+
+      '<div class="wsp-f wsp-mode"><button type="button" id="wsOwn">▶️ Sinator player</button><button type="button" id="wsExtVlc">🔶 VLC</button><select id="wsEng" aria-label="Přehrávač"><option value="web">Webový</option><option value="exo">ExoPlayer</option><option value="vlc">libVLC</option></select></div>'+
+      '<div class="wsp-f"><button type="button" id="wsMovie">🎬 Film</button><button type="button" id="wsTv">📺 Seriál</button><span id="wsEpBox"><input id="wsS" type="number" min="1" inputmode="numeric" placeholder="Série" aria-label="Série"><input id="wsE" type="number" min="1" inputmode="numeric" placeholder="Díl" aria-label="Díl"></span></div>'+
+      '<video id="wsVideo" controls playsinline></video><div id="wsMsg"></div><div id="wsActs" style="display:none;gap:8px;padding:0 10px;flex-wrap:wrap"><button type="button" id="wsStart">▶️ Přehrát</button><button type="button" id="wsShare">📤 Sdílet odkaz</button></div><div id="wsList"></div>';
+    document.body.appendChild(o);
+    ctx=context(q); $('wsQ').value=ctx.title; $('wsS').value=ctx.s; $('wsE').value=ctx.e; setType(ctx.tv);
+    current=null; mode();
+    $('wsOwn').onclick=function(){setPref('sinator_ws_open','own'); mode()};
+    $('wsExtVlc').onclick=function(){setPref('sinator_ws_open','vlc'); stopWeb(); mode()};
+    $('wsEng').onchange=function(){setPref('sinator_ws_engine',this.value); stopWeb()};
+    $('wsMovie').onclick=function(){setType(false);search()}; $('wsTv').onclick=function(){setType(true);search()};
+    $('wsS').onchange=$('wsE').onchange=search; $('wsGo').onclick=search; $('wsX').onclick=close;
+    $('wsQ').onkeydown=function(e){if(e.key==='Enter')search()};
+    $('wsVideo').onerror=function(){ if(this.getAttribute('src')) msg('Tenhle soubor appka nepřehraje — pusť ho ve VLC.'); };
+    search();
+  };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){status()}); else status();
 })();
 </script>
 </body>
