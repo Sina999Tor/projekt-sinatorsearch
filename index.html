@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-23m">
+<meta name="sinator-version" content="2026-12-23n">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8528,6 +8528,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-23n', date: '23. 12. 2026', items: [
+        { text: '👹 Sinator player: hledání i na Hellspy, přepínač WS / Hellspy / WS + Hellspy vedle Sdílet odkaz' }
+    ]},
     { version: '2026-12-23m', date: '23. 12. 2026', items: [
         { text: '☁️ Sinator player: hledání a přehrávání i bez účtu Webshare (bez VIP omezená rychlost)' }
     ]},
@@ -60787,7 +60790,7 @@ window.addEventListener('load', function() {
   var e=encodeURIComponent;
   // g: skupina; b(q, o) → URL; o = {base, tv, s, e}
   var SRC=[
-    {id:'sinplayer',    g:'cz',  n:'▶️ Sinator player (Webshare)', b:function(){return ''}},
+    {id:'sinplayer',    g:'cz',  n:'▶️ Sinator player (Webshare + Hellspy)', b:function(){return ''}},
     {id:'hellspy',      g:'cz',  n:'👹 Hellspy',        b:function(q){return 'https://www.hellspy.to/?query='+e(q)}},
     {id:'sledujteto',   g:'cz',  n:'👁️ Sledujte.to',    b:function(q){return 'https://old.sledujteto.cz/vyhledat/'+slug(q)+'.html'}},
     {id:'hellspio',     g:'cz',  n:'👹 Hellspio',       b:function(q){return 'https://hellspio.vercel.app/cs?search='+e(q)}},
@@ -71993,6 +71996,31 @@ setInterval(tick,500);
     var h=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(t));
     return Array.from(new Uint8Array(h)).map(function(x){return x.toString(16).padStart(2,'0')}).join('');
   }
+  /* 👹 Hellspy: nejdřív přímo, když to prohlížeč zablokuje (CORS), přes /api/hellspy */
+  var HS='https://api.hellspy.to/gw/';
+  var HSP=(/\.vercel\.app$/.test(location.hostname)?'':'https://projekt-sinatorsearch.vercel.app')+'/api/hellspy';
+  async function hsGet(direct,proxy){
+    var urls=[HS+direct,HSP+proxy];
+    for(var i=0;i<urls.length;i++){
+      var ac=new AbortController(), tm=setTimeout(function(){ac.abort()},9000);
+      try{ var r=await fetch(urls[i],{signal:ac.signal,headers:{Accept:'application/json'}}); if(r.ok) return await r.json(); }
+      catch(x){} finally{ clearTimeout(tm) }
+    }
+    throw new Error('Hellspy se nepodařilo načíst.');
+  }
+  async function hsSearch(w){
+    var q=encodeURIComponent(w), d=await hsGet('search?query='+q+'&offset=0&limit=64','?q='+q);
+    return (d.items||[]).filter(function(f){return f&&f.id&&f.fileHash&&f.title}).map(function(f){
+      var ext=/\.([a-z0-9]{2,4})$/i.exec(f.title);
+      return {id:'hs:'+f.id+':'+f.fileHash,hid:f.id,hash:f.fileHash,name:f.title,size:+f.size||0,type:ext?ext[1]:'video',src:'hs'};
+    });
+  }
+  async function hsLink(i){
+    var d=await hsGet('video/'+i.hid+'/'+i.hash,'?id='+i.hid+'&hash='+i.hash).catch(function(){return {}});
+    var conv=d.conversions||{}, best=Object.keys(conv).sort(function(a,b){return parseInt(b,10)-parseInt(a,10)})[0];
+    var url=d.download||HS+'video/'+i.hid+'/'+i.hash+'/download';
+    return {url:url,web:best?conv[best]:''};
+  }
   function db(mode,fn){
     return new Promise(function(ok,no){
       var o=indexedDB.open('sinator_webshare_local',1);
@@ -72082,8 +72110,8 @@ setInterval(tick,500);
     return m?{s:+m[1],e:+m[2]}:null;
   }
   var TAG=/^(19\d\d|20\d\d|cz|czech|sk|en|eng|dabing|dab|titulky|tit|hd|fullhd|uhd|4k|2160p|1080p|720p|480p|bluray|bdrip|brrip|dvdrip|web|webrip|webdl|hdtv|hdrip|x264|x265|h264|h265|hevc|xvid|aac|ac3|dts|remastered|extended|imax|hdr|avi|mkv|mp4|mov)$/;
-  function score(name,c){
-    if(!/\.(mkv|mp4|avi|mov|m4v|wmv|ts|m2ts|mpe?g|flv|webm|vob|divx)$/i.test(name)) return null;
+  function score(name,c,anyExt){
+    if(!anyExt&&!/\.(mkv|mp4|avi|mov|m4v|wmv|ts|m2ts|mpe?g|flv|webm|vob|divx)$/i.test(name)) return null;
     var n=norm(name), ep=epOf(n), best=null;
     if(c.tv){
       if(c.s&&c.e){ if(!ep||ep.s!==c.s||ep.e!==c.e) return null; }
@@ -72127,8 +72155,8 @@ setInterval(tick,500);
     if(pref('sinator_ws_open','own')==='vlc'){ stopWeb(); toVlc(c.url,c.name); return; }
     var eng=$('wsEng').value;
     if(eng!=='web'&&hasNative()){ stopWeb(); try{ window.SinBridge.playNative(c.url,c.name,eng); }catch(e){ msg('❌ Nativní přehrávač se nespustil.'); } return; }
-    if(/\.(avi|wmv|flv|mpe?g|m2ts|ts|vob|divx)$/i.test(c.name)){ msg(c.name+' — tenhle formát webový přehrávač neumí, přepni na VLC.'); return; }
-    var v=$('wsVideo'); v.style.display='block'; v.src=c.url; v.play().catch(function(){});
+    if(!c.web&&/\.(avi|wmv|flv|mpe?g|m2ts|ts|vob|divx)$/i.test(c.name)){ msg(c.name+' — tenhle formát webový přehrávač neumí, přepni na VLC.'); return; }
+    var v=$('wsVideo'); v.style.display='block'; v.src=c.web||c.url; v.play().catch(function(){});
   }
   function context(q){
     var m=/^(.*?)\s+S(\d{1,2})E(\d{1,3})\s*$/i.exec(q||''), base=m?m[1].trim():String(q||'').trim();
@@ -72153,23 +72181,31 @@ setInterval(tick,500);
     });
     list.innerHTML=''; msg('Hledám…');
     try{
-      var seen={}, all=[], err=null;
-      var results=await Promise.all(queries.map(function(w){
-        return authed('search',{what:w,category:'video',limit:100,offset:0}).catch(function(e){err=e;return null});
-      }));
-      if(my!==sseq||!$('wsPlayer')) return;
-      if(results.every(function(r){return !r})) throw err;
-      results.forEach(function(r){
-        if(!r) return;
-        Array.from(r.x.getElementsByTagName('file')).forEach(function(f){
-          var id=r.val(f,'ident'); if(seen[id]||r.val(f,'password')==='1') return; seen[id]=1;
-          var it={id:id,name:r.val(f,'name'),size:+r.val(f,'size'),type:r.val(f,'type')};
-          it.sc=score(it.name,c); all.push(it);
-        });
+      var seen={}, all=[], err=null, src=pref('sinator_ws_src','both'), ok={}, bad={};
+      function add(it){
+        if(seen[it.id]) return; seen[it.id]=1;
+        it.sc=score(it.name,c,it.src==='hs'); all.push(it);
+      }
+      function fail(k){return function(e){err=e;bad[k]=1;return null}}
+      var jobs=[];
+      queries.forEach(function(w){
+        if(src!=='hs') jobs.push(authed('search',{what:w,category:'video',limit:100,offset:0}).then(function(r){
+          ok.ws=1;
+          Array.from(r.x.getElementsByTagName('file')).forEach(function(f){
+            if(r.val(f,'password')==='1') return;
+            add({id:r.val(f,'ident'),name:r.val(f,'name'),size:+r.val(f,'size'),type:r.val(f,'type')});
+          });
+        }).catch(fail('ws')));
+        if(src!=='ws') jobs.push(hsSearch(w).then(function(items){ok.hs=1; items.forEach(add)}).catch(fail('hs')));
       });
+      await Promise.all(jobs);
+      if(my!==sseq||!$('wsPlayer')) return;
+      if(!ok.ws&&!ok.hs) throw err;
+      var warn=(bad.ws&&!ok.ws?' · ⚠️ Webshare neodpovídá':'')+(bad.hs&&!ok.hs?' · ⚠️ Hellspy neodpovídá':'');
       var good=all.filter(function(i){return i.sc!==null&&i.sc>=(c.tv?1:35)})
         .sort(function(a,b){ return (c.tv?epKey(a)-epKey(b):0)||b.sc-a.sc||b.size-a.size });
       render(good,all);
+      if(warn) $('wsMsg').textContent+=warn;
       if(good.length>1) rank(my,good,all,c,hit);
     }catch(e){ if(my===sseq) msg('❌ '+e.message) }
   }
@@ -72216,7 +72252,7 @@ setInterval(tick,500);
     var au=auCache[i.id], l=langs(i.name), dub;
     if(au&&au.length) dub=au.map(function(x){return '<b>'+(x==='CZ'?'🇨🇿 ✓':(x==='SK'?'🇸🇰 ✓':esc(x)))+'</b>'});
     else dub=l.dub.map(function(x){return '<b>'+(x==='CZ'?'🇨🇿':'🇸🇰')+' ?</b>'});
-    return dub.concat(l.sub.map(function(x){return '<b>tit '+x+'</b>'})).join(' ')+' '+size(i.size)+' · '+esc(i.type).toUpperCase();
+    return (i.src==='hs'?'👹 HS ':'WS ')+dub.concat(l.sub.map(function(x){return '<b>tit '+x+'</b>'})).join(' ')+' '+size(i.size)+' · '+esc(i.type).toUpperCase();
   }
   function auNext(){
     while(auRun<4&&auQueue.length){
@@ -72232,8 +72268,8 @@ setInterval(tick,500);
   function row(list,i){
     var b=document.createElement('button'); b.type='button'; b.className='wsp-row';
     b.innerHTML='<span>'+(i.ai?'🤖 ':'')+esc(i.name)+'</span><small>'+meta(i)+'</small>';
-    auQueue.push({i:i,el:b.querySelector('small')}); setTimeout(auNext,0);
-    b.onclick=function(){ list.querySelectorAll('.on').forEach(function(x){x.classList.remove('on')}); b.classList.add('on'); play(i.id,i.name); };
+    if(i.src!=='hs'){ auQueue.push({i:i,el:b.querySelector('small')}); setTimeout(auNext,0); }
+    b.onclick=function(){ list.querySelectorAll('.on').forEach(function(x){x.classList.remove('on')}); b.classList.add('on'); play(i); };
     list.appendChild(b);
   }
   async function rank(my,good,all,c,hit){
@@ -72254,21 +72290,29 @@ setInterval(tick,500);
       msg('🤖 AI potvrdila '+pick.length+' z '+good.length+' výsledků, jsou nahoře.');
     }catch(e){}
   }
-  async function play(ident,name){
-    var acts=$('wsActs'), my=++seq;
-    current=null; stopWeb(); acts.style.display='none'; msg('Připravuji odkaz…');
+  function acts(on){ $('wsStart').style.display=$('wsShare').style.display=on?'':'none'; }
+  function ready(url,name,web,note){
+    current={url:url,name:name,web:web}; acts(true); mode();
+    $('wsStart').onclick=start;
+    $('wsShare').onclick=function(){share(url,name)};
+    msg(name+(note||''));
+  }
+  async function play(i){
+    var ident=i.id, name=i.name, my=++seq;
+    current=null; stopWeb(); acts(false); msg('Připravuji odkaz…');
     try{
+      if(i.src==='hs'){
+        var h=await hsLink(i);
+        if(my===seq&&$('wsPlayer')) ready(h.url,name,h.web);
+        return;
+      }
       var a=await load().catch(function(){return null});
       var uuid=(a&&a.uuid)||pref('sinator_ws_uuid','')||(crypto.randomUUID?crypto.randomUUID():'sin-'+Date.now());
       setPref('sinator_ws_uuid',uuid);
       var r=await authed('file_link',{ident:ident,download_type:'video_stream',device_uuid:uuid,force_https:1});
       var url=r.val(r.x,'link');
       if(my!==seq||!$('wsPlayer')) return;
-      acts.style.display='flex';
-      current={url:url,name:name}; mode();
-      $('wsStart').onclick=start;
-      $('wsShare').onclick=function(){share(url,name)};
-      msg(name+(a?'':' — bez účtu: stahování je pomalejší, video se může zasekávat.'));
+      ready(url,name,'',a?'':' — bez účtu: stahování je pomalejší, video se může zasekávat.');
     }catch(e){
       if(my!==seq) return;
       var acc=await load().catch(function(){return null});
@@ -72281,7 +72325,7 @@ setInterval(tick,500);
       var st=document.createElement('style'); st.id='wsCss';
       st.textContent='.wsp{position:fixed;inset:0;z-index:100000002;display:flex;flex-direction:column;background:var(--bg,#0b1020);color:var(--text,#eee);padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}'+
       '.wsp-bar{display:flex;gap:8px;padding:10px}.wsp-bar input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);color:inherit;font-size:1rem}'+
-      '.wsp button,.wsp a{cursor:pointer;color:inherit}.wsp-mode{margin-bottom:8px}#wsEng{padding:8px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);color:inherit}.wsp-f{display:flex;gap:8px;padding:0 10px;flex-wrap:wrap}#wsEpBox{gap:8px}#wsEpBox input{width:70px;padding:8px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);color:inherit}.wsp-f button.on{border-color:#60a5fa;background:rgba(96,165,250,.2)}.wsp-f button,.wsp-bar button,#wsActs button{padding:9px 14px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);text-decoration:none}'+
+      '.wsp button,.wsp a{cursor:pointer;color:inherit}.wsp-mode{margin-bottom:8px}#wsEng,#wsSrc{padding:8px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);color:inherit}.wsp-f{display:flex;gap:8px;padding:0 10px;flex-wrap:wrap}#wsEpBox{gap:8px}#wsEpBox input{width:70px;padding:8px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);color:inherit}.wsp-f button.on{border-color:#60a5fa;background:rgba(96,165,250,.2)}.wsp-f button,.wsp-bar button,#wsActs button{padding:9px 14px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);text-decoration:none}'+
       '.wsp video{display:none;width:100%;max-height:48vh;background:#000;flex-shrink:0}'+
       '#wsMsg{padding:8px 12px;font-size:.82rem;color:var(--text-muted,#9ca3af);word-break:break-word}'+
       '#wsList{flex:1;overflow:auto;padding:0 10px 10px}'+
@@ -72290,13 +72334,15 @@ setInterval(tick,500);
       document.head.appendChild(st);
     }
     var o=document.createElement('div'); o.id='wsPlayer'; o.className='wsp';
-    o.innerHTML='<div class="wsp-bar"><input id="wsQ" type="search" aria-label="Hledat na Webshare"><button type="button" id="wsGo">🔍</button><button type="button" id="wsX" aria-label="Zavřít">✕</button></div>'+
+    o.innerHTML='<div class="wsp-bar"><input id="wsQ" type="search" aria-label="Hledat video"><button type="button" id="wsGo">🔍</button><button type="button" id="wsX" aria-label="Zavřít">✕</button></div>'+
       '<div class="wsp-f wsp-mode"><button type="button" id="wsOwn">▶️ Sinator player</button><button type="button" id="wsExtVlc">🔶 VLC</button><select id="wsEng" aria-label="Přehrávač"><option value="web">Webový</option><option value="exo">ExoPlayer</option><option value="vlc">libVLC</option></select></div>'+
       '<div class="wsp-f"><button type="button" id="wsMovie">🎬 Film</button><button type="button" id="wsTv">📺 Seriál</button><span id="wsEpBox"><input id="wsS" type="number" min="1" inputmode="numeric" placeholder="Série" aria-label="Série"><input id="wsE" type="number" min="1" inputmode="numeric" placeholder="Díl" aria-label="Díl"></span></div>'+
-      '<video id="wsVideo" controls playsinline></video><div id="wsMsg"></div><div id="wsActs" style="display:none;gap:8px;padding:0 10px;flex-wrap:wrap"><button type="button" id="wsStart">▶️ Přehrát</button><button type="button" id="wsShare">📤 Sdílet odkaz</button></div><div id="wsList"></div>';
+      '<video id="wsVideo" controls playsinline></video><div id="wsMsg"></div><div id="wsActs" style="display:flex;gap:8px;padding:0 10px;flex-wrap:wrap"><button type="button" id="wsStart" style="display:none">▶️ Přehrát</button><button type="button" id="wsShare" style="display:none">📤 Sdílet odkaz</button><select id="wsSrc" aria-label="Zdroj hledání"><option value="ws">WS</option><option value="hs">Hellspy</option><option value="both">WS + Hellspy</option></select></div><div id="wsList"></div>';
     document.body.appendChild(o);
     ctx=context(q); $('wsQ').value=ctx.title; $('wsS').value=ctx.s; $('wsE').value=ctx.e; setType(ctx.tv);
     current=null; mode();
+    $('wsSrc').value=pref('sinator_ws_src','both');
+    $('wsSrc').onchange=function(){setPref('sinator_ws_src',this.value); seq++; current=null; stopWeb(); acts(false); search()};
     $('wsOwn').onclick=function(){setPref('sinator_ws_open','own'); mode()};
     $('wsExtVlc').onclick=function(){setPref('sinator_ws_open','vlc'); stopWeb(); mode()};
     $('wsEng').onchange=function(){setPref('sinator_ws_engine',this.value); stopWeb()};
