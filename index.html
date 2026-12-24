@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-24c">
+<meta name="sinator-version" content="2026-12-24d">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8528,6 +8528,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-24d', date: '24. 12. 2026', items: [
+        { text: '📺 Živá TV v APK: v přehrávači seznam kanálů, přepínání ⏮ ⏭ a program (EPG)' }
+    ]},
     { version: '2026-12-24c', date: '24. 12. 2026', items: [
         { text: '📺 Živá TV: ▶ Sinator player funguje i v prohlížeči / PWA (jen https kanály, které prohlížeč zvládne)' }
     ]},
@@ -49221,9 +49224,37 @@ async function tvWebPlay(url, name) {
 }
 window.tvWebClose = tvWebClose;
 
+/* Seznam kanálů (ze stejné záložky jako spuštěný) s programem na nejbližší hodiny pro nativní přehrávač */
+function tvNativeList(url) {
+    const adult = window._store.getItem('sinator_adult_content') === 'true';
+    let list = tvState.channels || [];
+    if (!list.some(c => c.url === url)) {
+        const other = (window._tvSrcAllLists ? window._tvSrcAllLists(false) : []).find(L => (L.list || []).some(c => c && c.url === url));
+        if (other) list = other.list;
+    } else {
+        const group = TV_GROUPS.find(g => g.id === tvState.activeGroup);
+        const inGroup = group ? list.filter(c => group.match(c)) : [];
+        if (inGroup.some(c => c.url === url)) list = inGroup;
+    }
+    list = tvSortChannels(list.filter(c => c && /^https?:\/\//i.test(c.url || '') && (adult || !isAdultChannel(c))));
+    const epg = tvState.epgData || {}, now = Date.now();
+    return list.slice(0, 800).map(c => {
+        let progs = null;
+        try {
+            progs = _tvEpgCzSk(epg, c) || (_tvEpgBlock(c) ? null : (epg[c.id] || epg[c.name]));
+            const buckets = tvState._epgNormBuckets;
+            if (!progs && !_tvEpgBlock(c) && buckets) progs = buckets[_tvEpgNormalizeName(c.id || '')] || buckets[_tvEpgNormalizeName(c.name || '')];
+        } catch (e) {}
+        const e = (progs || []).filter(p => +p.end > now && +p.start < now + 12 * 3600000)
+            .sort((a, b) => a.start - b.start).slice(0, 8).map(p => [+p.start, +p.end, String(p.title || '')]);
+        return { n: c.name, u: c.url, e };
+    });
+}
+
 function _openInVlcRaw(url, forceVlc) {
     try { if (window.sinTvSaveResume) window.sinTvSaveResume(true); } catch (e) {}
     if (!forceVlc && tvPlayerMode() === 'sinator' && /^https?:\/\//i.test(url)) {
+        if (tvCanLive() && window.SinBridge.setLiveList) { try { window.SinBridge.setLiveList(JSON.stringify(tvNativeList(url))); } catch (e) { console.warn('live list', e); } }
         if (tvCanLive()) { try { window.SinBridge.playLive(url, window._tvPlayName || 'Živá TV'); return; } catch (e) {} }
         tvWebPlay(url, window._tvPlayName || 'Živá TV'); return;
     }
