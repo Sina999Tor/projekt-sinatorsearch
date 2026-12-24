@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-23n">
+<meta name="sinator-version" content="2026-12-24a">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8528,6 +8528,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-24a', date: '24. 12. 2026', items: [
+        { text: '🟨 Sinator player: naposledy spuštěný stream má žlutý rámeček' }
+    ]},
     { version: '2026-12-23n', date: '23. 12. 2026', items: [
         { text: '👹 Sinator player: hledání i na Hellspy, přepínač WS / Hellspy / WS + Hellspy vedle Sdílet odkaz' }
     ]},
@@ -72152,6 +72155,7 @@ setInterval(tick,500);
   }
   function start(){
     var c=current; if(!c) return;
+    remember(playSel);
     if(pref('sinator_ws_open','own')==='vlc'){ stopWeb(); toVlc(c.url,c.name); return; }
     var eng=$('wsEng').value;
     if(eng!=='web'&&hasNative()){ stopWeb(); try{ window.SinBridge.playNative(c.url,c.name,eng); }catch(e){ msg('❌ Nativní přehrávač se nespustil.'); } return; }
@@ -72265,12 +72269,28 @@ setInterval(tick,500);
       })(auQueue.shift());
     }
   }
+  /* 🟨 naposledy spuštěný stream: z nalezených dostane rámeček ten, který se pouštěl nejpozději */
+  var playSel='';
+  function played(){try{return JSON.parse(pref('sinator_ws_played','[]'))}catch(x){return []}}
+  function markLast(){
+    var h=played(), best=null, at=h.length;
+    document.querySelectorAll('#wsList .wsp-row[data-id]').forEach(function(b){
+      b.classList.remove('last'); var n=h.indexOf(b.dataset.id); if(n>=0&&n<at){at=n; best=b}
+    });
+    if(best) best.classList.add('last');
+  }
+  function remember(id){
+    if(!id) return;
+    setPref('sinator_ws_played',JSON.stringify([id].concat(played().filter(function(x){return x!==id})).slice(0,300)));
+    markLast();
+  }
   function row(list,i){
-    var b=document.createElement('button'); b.type='button'; b.className='wsp-row';
+    var b=document.createElement('button'); b.type='button'; b.className='wsp-row'; b.dataset.id=i.id;
     b.innerHTML='<span>'+(i.ai?'🤖 ':'')+esc(i.name)+'</span><small>'+meta(i)+'</small>';
     if(i.src!=='hs'){ auQueue.push({i:i,el:b.querySelector('small')}); setTimeout(auNext,0); }
     b.onclick=function(){ list.querySelectorAll('.on').forEach(function(x){x.classList.remove('on')}); b.classList.add('on'); play(i); };
     list.appendChild(b);
+    setTimeout(markLast,0);
   }
   async function rank(my,good,all,c,hit){
     if(typeof window._aiAskForTitles!=='function') return;
@@ -72299,7 +72319,7 @@ setInterval(tick,500);
   }
   async function play(i){
     var ident=i.id, name=i.name, my=++seq;
-    current=null; stopWeb(); acts(false); msg('Připravuji odkaz…');
+    current=null; playSel=ident; stopWeb(); acts(false); msg('Připravuji odkaz…');
     try{
       if(i.src==='hs'){
         var h=await hsLink(i);
@@ -72330,7 +72350,7 @@ setInterval(tick,500);
       '#wsMsg{padding:8px 12px;font-size:.82rem;color:var(--text-muted,#9ca3af);word-break:break-word}'+
       '#wsList{flex:1;overflow:auto;padding:0 10px 10px}'+
       '.wsp-row{display:block;width:100%;text-align:left;padding:11px 12px;margin-top:6px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);word-break:break-word}'+
-      '.wsp-row small b{display:inline-block;margin-right:6px;color:var(--text,#eee)}.wsp-row small{display:block;margin-top:3px;color:var(--text-muted,#9ca3af)}.wsp-row.on{border-color:#60a5fa}';
+      '.wsp-row small b{display:inline-block;margin-right:6px;color:var(--text,#eee)}.wsp-row small{display:block;margin-top:3px;color:var(--text-muted,#9ca3af)}.wsp-row.on{border-color:#60a5fa}.wsp-row.last{border:2px solid #facc15}';
       document.head.appendChild(st);
     }
     var o=document.createElement('div'); o.id='wsPlayer'; o.className='wsp';
