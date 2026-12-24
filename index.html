@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-24a">
+<meta name="sinator-version" content="2026-12-24c">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8528,6 +8528,12 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-24c', date: '24. 12. 2026', items: [
+        { text: '📺 Živá TV: ▶ Sinator player funguje i v prohlížeči / PWA (jen https kanály, které prohlížeč zvládne)' }
+    ]},
+    { version: '2026-12-24b', date: '24. 12. 2026', items: [
+        { text: '📺 Živá TV: v aplikaci jde kanály pouštět přímo v Sinator playeru (přepínač ▶ VLC / Výběr / Sinator)' }
+    ]},
     { version: '2026-12-24a', date: '24. 12. 2026', items: [
         { text: '🟨 Sinator player: naposledy spuštěný stream má žlutý rámeček' }
     ]},
@@ -49115,12 +49121,14 @@ function openInVlcUrl(url, explicit) {
             }
         }
     } catch (e) { console.warn('src pref', e); }
+    try { window._tvPlayName = tvSrcNameForUrl(url) || ''; } catch (e) { window._tvPlayName = ''; }
     _openInVlcRaw(url);
 }
 window.openInVlcUrl = openInVlcUrl;
 
-function tvPlayerMode() { try { return localStorage.getItem('sinator_tv_player') === 'any' ? 'any' : 'vlc'; } catch (e) { return 'vlc'; } }
-function tvPlayerBtnUpdate() { const b = document.getElementById('tvPlayerBtn'); if (b) b.textContent = tvPlayerMode() === 'any' ? '▶ Výběr' : '▶ VLC'; }
+function tvCanLive() { return !!(window.SinBridge && typeof window.SinBridge.playLive === 'function'); }
+function tvPlayerMode() { try { const m = localStorage.getItem('sinator_tv_player'); return m === 'any' || m === 'sinator' ? m : 'vlc'; } catch (e) { return 'vlc'; } }
+function tvPlayerBtnUpdate() { const b = document.getElementById('tvPlayerBtn'); if (b) b.textContent = { any: '▶ Výběr', sinator: '▶ Sinator', vlc: '▶ VLC' }[tvPlayerMode()]; }
 function tvHdrMode() { try { return localStorage.getItem('sinator_tv_hdr') === 'on' ? 'on' : 'off'; } catch (e) { return 'off'; } }
 function tvHdrBtnUpdate() { const b = document.getElementById('tvHdrBtn'); if (b) b.textContent = tvHdrMode() === 'on' ? '🧩 UA zap' : '🧩 UA vyp'; }
 function tvToggleHdr() {
@@ -49133,17 +49141,92 @@ window.tvToggleHdr = tvToggleHdr;
 document.addEventListener('DOMContentLoaded', tvHdrBtnUpdate);
 setTimeout(tvHdrBtnUpdate, 0);
 function tvTogglePlayer() {
-    const n = tvPlayerMode() === 'any' ? 'vlc' : 'any';
+    const m = tvPlayerMode();
+    const n = m === 'vlc' ? 'sinator' : m === 'sinator' ? 'any' : 'vlc';
     try { localStorage.setItem('sinator_tv_player', n); } catch (e) {}
     tvPlayerBtnUpdate();
-    try { showToast(n === 'any' ? '▶ Přehrávač: výběr — Android nabídne dostupné přehrávače (MX Player, Just Player…)' : '▶ Přehrávač: VLC'); } catch (e) {}
+    try { showToast(n === 'any' ? '▶ Přehrávač: výběr — Android nabídne dostupné přehrávače (MX Player, Just Player…)' : n === 'sinator' ? '▶ Přehrávač: Sinator player (přímo v aplikaci)' : '▶ Přehrávač: VLC'); } catch (e) {}
 }
 window.tvTogglePlayer = tvTogglePlayer;
 document.addEventListener('DOMContentLoaded', tvPlayerBtnUpdate);
 setTimeout(tvPlayerBtnUpdate, 0);
 
-function _openInVlcRaw(url) {
+/* Živá TV přímo v prohlížeči / PWA: HLS přes hls.js, MPEG-TS přes mpegts.js, ostatní nativně */
+function tvLoadJs(src) {
+    return new Promise((ok, no) => {
+        if (document.querySelector('script[data-tvjs="' + src + '"][data-ready]')) return ok();
+        const s = document.createElement('script');
+        s.src = src; s.dataset.tvjs = src;
+        s.onload = () => { s.dataset.ready = '1'; ok(); };
+        s.onerror = () => { s.remove(); no(new Error('load')); };
+        document.head.appendChild(s);
+    });
+}
+let _tvWeb = null;
+function tvWebClose() {
+    const w = _tvWeb; if (!w) return;
+    _tvWeb = null; clearTimeout(w.timer);
+    try { if (w.lib) w.lib.destroy(); } catch (e) {}
+    try { w.video.pause(); w.video.removeAttribute('src'); w.video.load(); } catch (e) {}
+    w.box.remove();
+}
+async function tvWebPlay(url, name) {
+    tvWebClose();
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#000;display:flex;flex-direction:column;';
+    box.innerHTML = '<div style="display:flex;gap:8px;align-items:center;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;color:#fff;">'
+        + '<b style="flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;"></b>'
+        + '<button type="button" data-a="pip">⧉ PiP</button><button type="button" data-a="vlc">VLC</button><button type="button" data-a="x">✕</button></div>'
+        + '<div data-a="msg" style="color:#fbbf24;text-align:center;font-size:0.85rem;padding:0 10px;">Načítám…</div>'
+        + '<video controls autoplay playsinline style="flex:1;min-height:0;width:100%;"></video>';
+    box.querySelectorAll('button').forEach(b => b.style.cssText = 'background:#222;color:#fff;border:1px solid #555;border-radius:8px;padding:8px 12px;');
+    box.querySelector('b').textContent = name;
+    document.body.appendChild(box);
+    const video = box.querySelector('video'), msg = box.querySelector('[data-a="msg"]');
+    const w = _tvWeb = { box, video, lib: null, timer: 0 };
+    const fail = () => { if (_tvWeb === w) msg.textContent = '❌ Tenhle kanál prohlížeč nepřehraje. Klepni na VLC.'; };
+    box.querySelector('[data-a="x"]').onclick = tvWebClose;
+    box.querySelector('[data-a="pip"]').onclick = () => { if (video.requestPictureInPicture) video.requestPictureInPicture().catch(() => {}); };
+    box.querySelector('[data-a="vlc"]').onclick = () => {
+        tvWebClose();
+        // jen pro tentokrát přes VLC, volba přehrávače zůstane
+        _openInVlcRaw(url, true);
+    };
+    video.onplaying = () => { msg.textContent = ''; clearTimeout(w.timer); };
+    if (location.protocol === 'https:' && url.startsWith('http://')) { msg.textContent = '❌ Kanál je jen přes http, ten prohlížeč nepustí. Klepni na VLC.'; return; }
+    w.timer = setTimeout(fail, 20000);
+    const native = () => { video.onerror = fail; video.src = url; video.play().catch(() => {}); };
+    try {
+        if (/\.ts(\?|$)/i.test(url)) {
+            await tvLoadJs('https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.js');
+            if (_tvWeb !== w) return;
+            const m = window.mpegts.createPlayer({ type: 'mpegts', isLive: true, url });
+            w.lib = m; m.on(window.mpegts.Events.ERROR, fail); m.attachMediaElement(video); m.load(); m.play();
+        } else if (/\.(mp4|webm)(\?|$)/i.test(url)) {
+            native();
+        } else {
+            await tvLoadJs('https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js');
+            if (_tvWeb !== w) return;
+            if (!window.Hls.isSupported()) return native();
+            const h = new window.Hls();
+            w.lib = h;
+            h.on(window.Hls.Events.ERROR, (ev, data) => {
+                if (!data.fatal || _tvWeb !== w) return;
+                // bez CORS hls.js nic nenačte; některé prohlížeče ale HLS umí samy
+                h.destroy(); w.lib = null; native();
+            });
+            h.loadSource(url); h.attachMedia(video);
+        }
+    } catch (e) { native(); }
+}
+window.tvWebClose = tvWebClose;
+
+function _openInVlcRaw(url, forceVlc) {
     try { if (window.sinTvSaveResume) window.sinTvSaveResume(true); } catch (e) {}
+    if (!forceVlc && tvPlayerMode() === 'sinator' && /^https?:\/\//i.test(url)) {
+        if (tvCanLive()) { try { window.SinBridge.playLive(url, window._tvPlayName || 'Živá TV'); return; } catch (e) {} }
+        tvWebPlay(url, window._tvPlayName || 'Živá TV'); return;
+    }
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
     if (isIOS) {
         const encoded = encodeURIComponent(url);
@@ -49172,7 +49255,7 @@ function _openInVlcRaw(url) {
         // type=video/* nutí Android párovat podle MIME typu, ne podle přípony souboru v cestě -
         // díky tomu fungují i Stalker/Xtream linky typu line.iptventes.site/.../774034 bez přípony.
         // (component= na konkrétní Activity nešel použít - novější VLC ji neexportuje pro cizí appky.)
-        const pkg = tvPlayerMode() === 'any' ? '' : 'package=org.videolan.vlc;';
+        const pkg = !forceVlc && tvPlayerMode() === 'any' ? '' : 'package=org.videolan.vlc;';
         window.location.href = `intent://${urlNoScheme}#Intent;scheme=${scheme};${pkg}action=android.intent.action.VIEW;category=android.intent.category.DEFAULT;type=video/*;end`;
     }
 }
