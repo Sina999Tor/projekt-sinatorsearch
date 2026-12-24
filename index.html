@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-24d">
+<meta name="sinator-version" content="2026-12-24e">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8528,6 +8528,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-24e', date: '24. 12. 2026', items: [
+        { text: '📺 Seznam kanálů v přehrávači odpovídá dlaždicím (bez duplicit, vypnutých a nefunkčních); při chybě zkusí jiný zdroj' }
+    ]},
     { version: '2026-12-24d', date: '24. 12. 2026', items: [
         { text: '📺 Živá TV v APK: v přehrávači seznam kanálů, přepínání ⏮ ⏭ a program (EPG)' }
     ]},
@@ -49236,9 +49239,18 @@ function tvNativeList(url) {
         const inGroup = group ? list.filter(c => group.match(c)) : [];
         if (inGroup.some(c => c.url === url)) list = inGroup;
     }
-    list = tvSortChannels(list.filter(c => c && /^https?:\/\//i.test(c.url || '') && (adult || !isAdultChannel(c))));
+    // stejné seskupení jako dlaždice: jeden kanál = jedna položka, bez vypnutých a nefunkčních
+    const usable = list.filter(c => c && /^https?:\/\//i.test(c.url || '') && (adult || !isAdultChannel(c)));
+    const grouped = tvGroupChannels(tvSortChannels(usable));
+    const entries = grouped.shown.concat(grouped.noLogo);
     const epg = tvState.epgData || {}, now = Date.now();
-    return list.slice(0, 800).map(c => {
+    return entries.slice(0, 800).map(entry => {
+        const c = entry.ch;
+        const urls = [c].concat(entry.alts || []).filter(v => v && !tvUrlOff(v) && /^https?:\/\//i.test(v.url || '')).map(v => v.url);
+        const pref = tvSrcPrefGet(c.name);
+        if (pref && urls.includes(pref)) urls.unshift(pref);
+        if (urls.includes(url)) urls.unshift(url);   // právě spuštěný zdroj první
+        const sources = [...new Set(urls)];
         let progs = null;
         try {
             progs = _tvEpgCzSk(epg, c) || (_tvEpgBlock(c) ? null : (epg[c.id] || epg[c.name]));
@@ -49247,7 +49259,7 @@ function tvNativeList(url) {
         } catch (e) {}
         const e = (progs || []).filter(p => +p.end > now && +p.start < now + 12 * 3600000)
             .sort((a, b) => a.start - b.start).slice(0, 8).map(p => [+p.start, +p.end, String(p.title || '')]);
-        return { n: c.name, u: c.url, e };
+        return { n: tvDisplayName(c.name), u: sources[0] || c.url, a: sources.slice(1, 6), e };
     });
 }
 
