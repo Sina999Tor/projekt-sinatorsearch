@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-25b">
+<meta name="sinator-version" content="2026-12-25c">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8550,6 +8550,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-25c', date: '25. 12. 2026', items: [
+        { text: '🔄 Jedna aktualizace: když je i nová aplikace (APK), nejdřív se nainstaluje ona a index se pak načte sám' }
+    ]},
     { version: '2026-12-25b', date: '25. 12. 2026', items: [
         { text: '🇸🇰 Nastavení ve slovenštině: vrácené chybějící položky v menu (např. Téma a farby, Rozloženie, Kde sa to dá sledovať)' }
     ]},
@@ -10751,8 +10754,47 @@ window._tmdbShare = function (k) {
             return m ? m[1] : null;
         };
 
+        // ── Společná aktualizace aplikace (APK) a indexu ──
+        var _SIN_APK_KEY = 'sinator_apk_then';   // verze indexu, která se má načíst po instalaci APK
+        function _sinApkThen(v) { try { if (v === undefined) return localStorage.getItem(_SIN_APK_KEY) || ''; if (v) localStorage.setItem(_SIN_APK_KEY, v); else localStorage.removeItem(_SIN_APK_KEY); } catch (e) {} return ''; }
+        // číslo buildu, na který je potřeba aplikaci povýšit (0 = APK je v pořádku nebo appka běží v prohlížeči)
+        function _sinApkNeeded(rel) {
+            try {
+                var b = window.SinBridge;
+                if (!rel || rel.rollback || !rel.apk || !b || !b.appInfo || !b.installUpdate) return 0;
+                var i = JSON.parse(b.appInfo() || '{}'), need = Number(rel.apk[i.kind]) || 0;
+                return need > (Number(i.versionCode) || 0) && i.versionCode ? need : 0;
+            } catch (e) { return 0; }
+        }
+        // správce: k odesílané verzi přibalí nejnovější buildy obou APK
+        window._sinWithApk = async function (obj) {
+            if (!obj || obj.rollback) return obj;
+            var apk = {};
+            await Promise.all(['mobile', 'tv'].map(async function (kind) {
+                try {
+                    var res = await fetch('https://api.github.com/repos/Sina999Tor/projekt-sinatorsearch/releases/tags/' + kind + '-latest', { cache: 'no-store' });
+                    var j = await res.json(), m = /build[:\s]+(\d+)/i.exec(j.body || '') || /build[:\s]+(\d+)/i.exec(j.name || '');
+                    if (m) apk[kind] = Number(m[1]);
+                } catch (e) {}
+            }));
+            return Object.assign({}, obj, { apk: apk });
+        };
+        function _sinInstallApk(ver) {
+            var nb = document.getElementById('sinUpdNow'), msg = document.getElementById('sinUpdMsg'), A = window.sinApk;
+            if (!A) { if (msg) msg.textContent = 'Aktualizaci aplikace spusť v Nastavení.'; return; }
+            _sinApkThen(ver);
+            A.msg = '';
+            if (!A.busy) A.install();
+            var timer = setInterval(function () {
+                if (!document.getElementById('sinUpdatePrompt')) return clearInterval(timer);
+                if (!A.busy && A.pct !== 0 && !A.msg) A.install();   // doběhla tichá kontrola na pozadí
+                msg.textContent = A.pct >= 0 ? 'Stahuji aplikaci… ' + A.pct + ' %' : (A.msg || 'Kontroluji…');
+                nb.disabled = !!A.busy;
+            }, 500);
+        }
+
         // ── Okno „Nová verze: Aktualizovat / Odložit“ ──
-        window._sinShowUpdatePrompt = function (ver, isRollback) {
+        window._sinShowUpdatePrompt = function (ver, isRollback, needApk) {
             if (document.getElementById('sinUpdatePrompt')) return;
             var o = document.createElement('div');
             o.id = 'sinUpdatePrompt'; o.className = 'show';
@@ -10767,8 +10809,10 @@ window._tmdbShare = function (k) {
                 + '</div><div id="sinUpdMsg" style="font-size:0.78rem;color:#f5a623;margin-top:10px;min-height:1em;"></div></div>';
             document.body.appendChild(o);
             o._ver = ver;
+            if (needApk) o.querySelector('p').innerHTML = 'Je nová verze <b style="color:#fff;">aplikace</b> (build ' + needApk + ').<br>Nejdřív se nainstaluje ona, po otevření appky se sám načte i nový obsah.<br><span style="font-size:0.78rem;">Odložením se zeptám znovu při dalším spuštění.</span>';
             document.getElementById('sinUpdLater').onclick = function () { window._sinSnoozeUpdate(); };
             document.getElementById('sinUpdNow').onclick = async function () {
+                if (needApk) return _sinInstallApk(ver);
                 var nb = document.getElementById('sinUpdNow'), lb = document.getElementById('sinUpdLater'), msg = document.getElementById('sinUpdMsg');
                 nb.disabled = true; lb.disabled = true; nb.textContent = 'Stahuji…';
                 var r = await window._sinApplyUpdate(ver);
@@ -10807,6 +10851,24 @@ window._tmdbShare = function (k) {
         function _sinEvalRelease() {
             var rel = window._sinRelEff !== undefined ? window._sinRelEff : window._sinRelease; if (!rel || !rel.version) return;
             var v = String(rel.version);
+            var needApk = _sinApkNeeded(rel);
+            if (needApk) {
+                if (_sinIsAdmin2() && !rel.to) return;
+                if (_sinHandled[v + ':apk']) return;
+                if (_sinBusy()) { setTimeout(_sinEvalRelease, 4000); return; }
+                _sinHandled[v + ':apk'] = true;
+                window._sinShowUpdatePrompt(v, false, needApk);
+                return;
+            }
+            if (_sinApkThen() === v) {   // aplikace se právě nainstalovala → index bez dalšího ptaní
+                _sinApkThen('');
+                _sinHandled[v] = true;
+                if (v !== window.SIN_VERSION) window._sinApplyUpdate(v).then(function (x) {
+                    if (x && x.ok) { _sinSetPending(''); try { sessionStorage.setItem('sin_upd_reloaded', '1'); } catch (e) {} location.reload(); }
+                    else window._sinShowUpdatePrompt(v, false);
+                });
+                return;
+            }
             if (v === window.SIN_VERSION) { if (_sinPending()) { _sinSetPending(''); window._sinRenderVersion(); } return; }
             if (_sinIsAdmin2() && !rel.to) return;      // Admin level 2 si aktualizuje sám v Admin → Aktualizace; přijme jen odeslání určené přímo jemu
             var _fv = ''; try { _fv = localStorage.getItem('sinator_fresh_version') || ''; } catch (e) {}
@@ -56409,9 +56471,9 @@ window._fbFb = {
 (function initSharedRelease() {
   const relRef = ref(rtdb, 'presence/_release');
   const relToRef = ref(rtdb, 'presence/_release_to');
-  window._fbSetRelease = function(obj) { return set(relRef, obj).catch(() => {}); };
+  window._fbSetRelease = async function(obj) { return set(relRef, window._sinWithApk ? await window._sinWithApk(obj) : obj).catch(() => {}); };
   // Test na jednom uživateli: presence/_release_to/<klíč přezdívky> = { version, at, by, to }. Ostatní to nevidí; po odeslání všem (novější _release) se to ignoruje.
-  window._fbSetReleaseTo = function(key, obj) { try { return set(ref(rtdb, 'presence/_release_to/' + key), obj).catch(() => {}); } catch (e) {} };
+  window._fbSetReleaseTo = async function(key, obj) { try { return await set(ref(rtdb, 'presence/_release_to/' + key), window._sinWithApk ? await window._sinWithApk(obj) : obj).catch(() => {}); } catch (e) {} };
   window._fbClearReleaseTo = function() { return set(relToRef, null).catch(() => {}); };
   let _relG = null, _relTo = {};
   function _relEff() {
