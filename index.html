@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-25a">
+<meta name="sinator-version" content="2026-12-25b">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -210,7 +210,7 @@ body.app-locked #sinWizardBox{display:none!important}
   var done = new WeakMap();
   function tText(n) {
     var d = n.data; if (done.get(n) === d) return;
-    var o = tr(d); if (o !== d) n.data = o; done.set(n, n.data);
+    var o = tr(d); if (o !== d) { n.__cs = d; n.data = o; } else delete n.__cs; done.set(n, n.data);
   }
   var ATTR = ['placeholder', 'title', 'aria-label', 'alt'];
   function tAttrs(el) {
@@ -8550,6 +8550,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-25b', date: '25. 12. 2026', items: [
+        { text: '🇸🇰 Nastavení ve slovenštině: vrácené chybějící položky v menu (např. Téma a farby, Rozloženie, Kde sa to dá sledovať)' }
+    ]},
     { version: '2026-12-25a', date: '25. 12. 2026', items: [
         { text: '🔑 Admin level 2: u uživatele jde zapnout/vypnout sdílení TMDB klíče' }
     ]},
@@ -61174,11 +61177,16 @@ window.addEventListener('load', function() {
   var _holder=null, _prepared=false;
   function getHolder(){ if(!_holder){ _holder=document.createElement('div'); _holder.id='swSubHolder'; _holder.style.display='none'; document.body.appendChild(_holder); } return _holder; }
   function _norm(x){ return String(x||'').toLowerCase(); }
+  // původní (český) text prvku, i když už je přeložený do slovenštiny
+  function _csText(n){
+    if(n.nodeType===3) return n.__cs!==undefined ? n.__cs : n.data;
+    var s=''; for(var c=n.firstChild;c;c=c.nextSibling) s+=_csText(c); return s;
+  }
   function findEl(spec, cont){
     if(spec.id) return $(spec.id);
     if(spec.label && cont){
       var want=_norm(spec.label), ks=cont.children;
-      for(var i=0;i<ks.length;i++){ var k=ks[i]; if(k.classList.contains('settings-divider')) continue; var l=k.querySelector('.settings-label'); if(l && _norm(l.textContent).indexOf(want)>=0) return k; }
+      for(var i=0;i<ks.length;i++){ var k=ks[i]; if(k.classList.contains('settings-divider')) continue; var l=k.querySelector('.settings-label'); if(l && (_norm(_csText(l)).indexOf(want)>=0 || _norm(l.textContent).indexOf(want)>=0)) return k; }
     }
     return null;
   }
