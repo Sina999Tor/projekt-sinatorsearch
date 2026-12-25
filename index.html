@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-24f">
+<meta name="sinator-version" content="2026-12-25a">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -3510,6 +3510,28 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
         if (typeof showToast === 'function') showToast(msg); else alert(msg);
     };
     let tmdbApiKey = _store.getItem('sinator_tmdb_api_key') || '';
+
+/* 🔑 TMDB klíč zapůjčený správcem (k = klíč, prázdné = sdílení vypnuté) */
+window._tmdbShare = function (k) {
+    const cur = _store.getItem('sinator_tmdb_api_key') || '';
+    const shared = _store.getItem('sinator_tmdb_shared') || '';
+    if (k) {
+        if (cur === k) { _store.setItem('sinator_tmdb_shared', k); return; }
+        if (cur && cur !== shared) _store.setItem('sinator_tmdb_own', cur);   // vlastní klíč si schovat
+        _store.setItem('sinator_tmdb_shared', k);
+        _store.setItem('sinator_tmdb_api_key', k);
+        tmdbApiKey = k;
+        setTimeout(() => location.reload(), 300);   // ať se s klíčem rovnou načte obsah
+    } else if (shared) {
+        const own = _store.getItem('sinator_tmdb_own') || '';
+        _store.removeItem('sinator_tmdb_shared');
+        _store.removeItem('sinator_tmdb_own');
+        if (cur !== shared) return;                                           // mezitím si zadal vlastní
+        if (own) _store.setItem('sinator_tmdb_api_key', own); else _store.removeItem('sinator_tmdb_api_key');
+        tmdbApiKey = own;
+        setTimeout(() => location.reload(), 300);
+    }
+};
     let geminiApiKey = _store.getItem('sinator_gemini_api_key') || '';
     let groqApiKey = _store.getItem('sinator_groq_api_key') || '';
     let openRouterKey = _store.getItem('sinator_openrouter_key') || '';
@@ -8528,6 +8550,9 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-25a', date: '25. 12. 2026', items: [
+        { text: '🔑 Admin level 2: u uživatele jde zapnout/vypnout sdílení TMDB klíče' }
+    ]},
     { version: '2026-12-24f', date: '24. 12. 2026', items: [
         { text: '📺 Seznam kanálů v přehrávači: loga a menším písmem právě běžící pořad' }
     ]},
@@ -24950,7 +24975,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 // i na content:// kde localStorage nemusí být dostupné)
                 // Přezdívka a identita zařízení se nikdy nepřepisují: pokud už zařízení svou přezdívku má, import ji nechá být
                 const _hasOwnNick = !!(_store.getItem('sinator_user_nick') || _store.getItem('sinator_d_nick'));
-                const _IDENT = /^sinator_(user_nick|d_nick|nick_locked|nick_rename|access_nick|access_granted|access_revoked|iptv_allowed|device_id)$/;
+                const _IDENT = /^sinator_(user_nick|d_nick|nick_locked|nick_rename|access_nick|access_granted|access_revoked|iptv_allowed|device_id|tmdb_shared|tmdb_own)$/;
                 if(d.raw && typeof d.raw === 'object') {
                     Object.entries(d.raw).forEach(([k, v]) => {
                         if(_hasOwnNick && _IDENT.test(k)) return;
@@ -25077,7 +25102,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
     }
     // Balíček pro přenos = stejná struktura jako „Plná záloha“, ale bez cache a bez nastavení TV režimu / profilů daného zařízení
     // Identita zařízení se při párování NIKDY nepřenáší: každé zařízení si drží vlastní název, ID, přístup a admin režim
-    const _PAIR_SKIP = /^(sinator_(user_nick|d_nick|nick_locked|nick_rename|access_granted|access_revoked|iptv_allowed|access_nick|app_unlocked|auth_token|device_id|pair_links?|a2_autoclean|a2_clean_ver|a2_srv_ver|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
+    const _PAIR_SKIP = /^(sinator_(user_nick|d_nick|nick_locked|nick_rename|access_granted|access_revoked|iptv_allowed|tmdb_shared|tmdb_own|access_nick|app_unlocked|auth_token|device_id|pair_links?|a2_autoclean|a2_clean_ver|a2_srv_ver|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
     function _pairSanitize(d) {
         if (d && d.raw && typeof d.raw === 'object') Object.keys(d.raw).forEach(k => { if (_PAIR_SKIP.test(k)) delete d.raw[k]; });
         if (d && d.settings) d.settings.nick = '';
@@ -57179,6 +57204,11 @@ function _startUserPresenceHeartbeat(nick) {
       const v = s.exists() ? s.val() : null;
       if (typeof window._iptvSet === 'function') window._iptvSet(!!(v && v.on));
     });
+    if (window.__sinTmdbUnsub) { try { window.__sinTmdbUnsub(); } catch (e) {} window.__sinTmdbUnsub = null; }
+    window.__sinTmdbUnsub = onValue(ref(rtdb, 'presence/_tmdb_' + key), (s) => {
+      const v = s.exists() ? s.val() : null;
+      if (typeof window._tmdbShare === 'function') window._tmdbShare((v && v.k) || '');
+    });
     const cmdRef = ref(rtdb, 'presence/_cmd_' + key);
     _ownCommandsUnsub = onValue(cmdRef, (snap) => {
       if (!snap.exists()) return;
@@ -57845,6 +57875,16 @@ function attachAdminUsersListener() {
           .catch(err => alert('❌ Změna se nezdařila: ' + (err && err.message || err)));
         return;
       }
+      const tmdbBtn = e.target.closest('.admin-tmdb-user-btn');
+      if (tmdbBtn) {
+        if (!window._isAdminLevel2()) return;
+        const key = tmdbBtn.getAttribute('data-key'), on = tmdbBtn.getAttribute('data-on') === '1';
+        const mine = (localStorage.getItem('sinator_tmdb_api_key') || '').trim();
+        if (!on && !mine) { alert('⚠️ Nejdřív si v Nastavení ulož svůj TMDB klíč.'); return; }
+        (on ? remove(ref(rtdb, 'presence/_tmdb_' + key)) : set(ref(rtdb, 'presence/_tmdb_' + key), { k: mine, ts: Date.now() }))
+          .catch(err => alert('❌ Změna se nezdařila: ' + (err && err.message || err)));
+        return;
+      }
       const noAccessBtn = e.target.closest('.admin-noaccess-user-btn');
       if (noAccessBtn) {
         if (!window._isAdminLevel2()) return;
@@ -57938,6 +57978,9 @@ function attachAdminUsersListener() {
           { const ion = !!(all['_iptv_' + u.key] && all['_iptv_' + u.key].on);
             const ib = chip('admin-iptv-user-btn', u.key, u.nick, ion ? 'IPTV živé vysílání je zapnuté, klepnutím vypneš' : 'IPTV živé vysílání je vypnuté, klepnutím zapneš', ion ? '📺 IPTV: zapnuto ✅' : '📺 IPTV: vypnuto', ion ? '#22c55e' : '#999');
             btns.push(ib.replace('<button ', '<button data-on="' + (ion ? 1 : 0) + '" ')); }
+          { const kon = !!(all['_tmdb_' + u.key] && all['_tmdb_' + u.key].k);
+            const kb = chip('admin-tmdb-user-btn', u.key, u.nick, kon ? 'Uživatel používá tvůj TMDB klíč, klepnutím vypneš' : 'Poskytnout uživateli tvůj TMDB klíč', kon ? '🔑 TMDB klíč: zapnuto ✅' : '🔑 TMDB klíč: vypnuto', kon ? '#22c55e' : '#999');
+            btns.push(kb.replace('<button ', '<button data-on="' + (kon ? 1 : 0) + '" ')); }
           btns.push(chip('admin-reset-user-btn', u.key, u.nick, 'Resetovat appku na dálku (heslo + jméno znovu, admin práva beze změny)', '🔄 Reset', '#ffaa00'));
           btns.push(chip('admin-noaccess-user-btn', u.key, u.nick, 'Odebrat přístup do appky (zamknout + smazat jméno)', '⛔ Odebrat přístup', '#ff6b6b'));
           if (!u.pendingFirst) btns.push(chip('admin-del-user-btn', u.key, u.nick, 'Smazat uživatele (bude si muset znovu zadat jméno)', '🗑️ Smazat', '#ff6b6b'));
