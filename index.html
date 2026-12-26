@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-25c">
+<meta name="sinator-version" content="2026-12-26a">
 <script>(function(){
 // Ukončení appky: jen prázdná černá obrazovka (bez obrázku a textu), zavření proběhne hned. Používá ji potvrzení ukončení i stránka ?sinexit=1.
 var IMG='';
@@ -8550,6 +8550,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-26a', date: '26. 12. 2026', items: [
+        { text: '⏻ Ukončení v APK appku opravdu vypne (nezůstane na pozadí s černou obrazovkou)' }
+    ]},
     { version: '2026-12-25c', date: '25. 12. 2026', items: [
         { text: '🔄 Jedna aktualizace: když je i nová aplikace (APK), nejdřív se nainstaluje ona a index se pak načte sám' }
     ]},
@@ -55193,6 +55196,12 @@ document.addEventListener('DOMContentLoaded', function() {
         try { var _pv = localStorage.getItem('sinator_update_pending'); if (_pv && window._sinApplyUpdate) window._sinApplyUpdate(_pv); } catch (e) {}
         try { localStorage.removeItem('sinator_app_unlocked'); } catch(e) {}
         window._sinExiting = true;   // popstate při odchodu nesmí znovu vyvolat dotaz
+        if (window.SinBridge && typeof window.SinBridge.exitApp === 'function') {
+            // APK: zavřít celou appku; s odloženou aktualizací dát chvíli na její stažení
+            var wait = 100; try { if (localStorage.getItem('sinator_update_pending')) wait = 2500; } catch (e) {}
+            setTimeout(function () { try { window.SinBridge.exitApp(); } catch (e) {} }, wait);
+            return;
+        }
         window._sinExitT = Date.now();
         _sinShutdown();
         var pre = history.length - 1 - _depth;   // záznamy před appkou (0 = appka je v okně sama)
