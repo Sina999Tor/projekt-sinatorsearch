@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-26i">
+<meta name="sinator-version" content="2026-12-26j">
 <script>/* Jednorázově všem: Sinator player + Nové rozvržení (pak jde změnit v Nastavení) */
 try{if(!localStorage.getItem('sinator_defaults_2026_12')){localStorage.setItem('sinator_play_source','sinplayer');localStorage.setItem('sinator_layout_mode','new');localStorage.setItem('sinator_defaults_2026_12','1');}}catch(e){}
 </script>
@@ -8556,6 +8556,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-26j', date: '26. 12. 2026', items: [
+        { text: '📡 „Na TV“ umí i televizi bez aplikace: Chromecast / Google TV, případně přes jinou appku (Web Video Caster)' }
+    ]},
     { version: '2026-12-26i', date: '26. 12. 2026', items: [
         { text: '📺 Sinator player: tlačítko „Na TV“ pošle video na spárovanou TV (appka na TV musí být otevřená a aktualizovaná)' }
     ]},
@@ -25276,7 +25279,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         // 📺 Poslání videa z přehrávače na spárovanou TV (šifrováno klíčem ze spárování)
         tvLinks() {
             const a = _linksGet().filter(l => l.key), tv = a.filter(l => /TV/i.test((l.peerDev || '') + ' ' + (l.label || '')));
-            return tv.length ? tv : a;
+            return tv;
         },
         async castSend(id, url, name) {
             const l = _linkGet(id); if (!l || !l.key || !window._pairNet) throw new Error('spárování nebo úložiště není dostupné');
@@ -72776,23 +72779,43 @@ setInterval(tick,500);
   }
   function acts(on){ $('wsStart').style.display=$('wsShare').style.display=$('wsCast').style.display=on?'':'none'; }
   function ready(url,name,web,note){
-    current={url:url,name:name,web:web}; acts(true); mode();
+    current={url:url,name:name,web:web}; acts(true); mode(); loadCast();
     $('wsStart').onclick=start;
     $('wsShare').onclick=function(){share(url,name)};
     $('wsCast').onclick=function(){castTv(url,name)};
     msg(name+(note||''));
   }
+  function loadCast(){
+    if(window.SinBridge||window.__sinCastLoad) return;
+    window.__sinCastLoad=1;
+    window.__onGCastApiAvailable=function(ok){
+      if(!ok) return;
+      try{ cast.framework.CastContext.getInstance().setOptions({receiverApplicationId:chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,autoJoinPolicy:chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED}); window.__sinCastOk=1; }catch(e){}
+    };
+    var s=document.createElement('script'); s.src='https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+    s.onerror=function(){ window.__sinCastLoad=0; }; document.head.appendChild(s);
+  }
+  function chromecast(src,name){
+    if(!window.__sinCastOk){ loadCast(); msg('📡 Chromecast tady není dostupný (zkus PWA v Chromu a klepni znovu), nebo použij „Jiná appka“.'); return; }
+    var ctxC=cast.framework.CastContext.getInstance();
+    ctxC.requestSession().then(function(){
+      var type=/\.m3u8(\?|$)/i.test(src)?'application/x-mpegURL':/\.webm(\?|$)/i.test(src)?'video/webm':'video/mp4';
+      var info=new chrome.cast.media.MediaInfo(src,type); info.metadata=new chrome.cast.media.GenericMediaMetadata(); info.metadata.title=name;
+      return ctxC.getCurrentSession().loadMedia(new chrome.cast.media.LoadRequest(info));
+    }).then(function(){ var v=$('wsVideo'); if(v) v.pause(); msg('✅ Posláno na Chromecast / Google TV.'); })
+      .catch(function(e){ var c=String((e&&e.code)||e); if(c!=='cancel') msg('❌ TV video nepřijala ('+c+'). Zkus jiný soubor (MP4) nebo „Jiná appka“.'); });
+  }
   function castTv(url,name){
-    var sp=window.sinPair, ls=sp&&sp.tvLinks?sp.tvLinks():[];
-    if(!ls.length){ msg('📺 Nejdřív spáruj TV: Nastavení → Aplikace → Spárovat.'); return; }
-    function send(l){
+    var sp=window.sinPair, ls=sp&&sp.tvLinks?sp.tvLinks():[], src=(current&&current.web)||url;
+    var box=$('wsMsg'); box.textContent='📺 Kam poslat?';
+    function add(label,fn){ var b=document.createElement('button'); b.type='button'; b.className='wsp-row'; b.textContent=label; b.onclick=fn; box.appendChild(b); }
+    ls.forEach(function(l){ add('📺 '+sp.linkName(l)+(l.peerNick?' · '+l.peerNick:'')+' (Sinator TV)',function(){
       msg('📺 Posílám na TV…');
       sp.castSend(l.id,url,name).then(function(){ var v=$('wsVideo'); if(v) v.pause(); msg('✅ Posláno na „'+sp.linkName(l)+'“. Appka na TV musí být otevřená.'); })
         .catch(function(e){ msg('❌ Nepodařilo se poslat: '+((e&&e.message)||e)); });
-    }
-    if(ls.length===1) return send(ls[0]);
-    var box=$('wsMsg'); box.textContent='📺 Kam poslat?';
-    ls.forEach(function(l){ var b=document.createElement('button'); b.type='button'; b.className='wsp-row'; b.textContent=sp.linkName(l)+(l.peerNick?' · '+l.peerNick:''); b.onclick=function(){send(l)}; box.appendChild(b); });
+    }); });
+    if(!window.SinBridge) add('📡 Chromecast / Google TV (bez aplikace)',function(){ chromecast(src,name); });
+    add('📤 Jiná appka – Web Video Caster (Samsung, LG…)',function(){ share(src,name); });
   }
   async function play(i){
     var ident=i.id, name=i.name, my=++seq;
