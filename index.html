@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-26h">
+<meta name="sinator-version" content="2026-12-26i">
 <script>/* Jednorázově všem: Sinator player + Nové rozvržení (pak jde změnit v Nastavení) */
 try{if(!localStorage.getItem('sinator_defaults_2026_12')){localStorage.setItem('sinator_play_source','sinplayer');localStorage.setItem('sinator_layout_mode','new');localStorage.setItem('sinator_defaults_2026_12','1');}}catch(e){}
 </script>
@@ -8556,6 +8556,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-26i', date: '26. 12. 2026', items: [
+        { text: '📺 Sinator player: tlačítko „Na TV“ pošle video na spárovanou TV (appka na TV musí být otevřená a aktualizovaná)' }
+    ]},
     { version: '2026-12-26h', date: '26. 12. 2026', items: [
         { text: '📺 Rozkoukané: ✅ u seriálu se zeptá na celý seriál, řadu nebo díl' }
     ]},
@@ -25270,6 +25273,30 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         _linksSet(a);
     }
     window.sinPair = {
+        // 📺 Poslání videa z přehrávače na spárovanou TV (šifrováno klíčem ze spárování)
+        tvLinks() {
+            const a = _linksGet().filter(l => l.key), tv = a.filter(l => /TV/i.test((l.peerDev || '') + ' ' + (l.label || '')));
+            return tv.length ? tv : a;
+        },
+        async castSend(id, url, name) {
+            const l = _linkGet(id); if (!l || !l.key || !window._pairNet) throw new Error('spárování nebo úložiště není dostupné');
+            const env = await _pairEncrypt(l.key, { url, name });
+            await window._pairNet.put('C' + await _pairId('cast:' + l.id + ':' + l.role), Object.assign({ t: Date.now() }, env));
+        },
+        async castListen(seen, play) {
+            if (!window._pairNet) return;
+            for (const l of _linksGet()) {
+                if (!l.key || seen[l.id]) continue;
+                seen[l.id] = 1;
+                const node = 'C' + await _pairId('cast:' + l.id + ':' + (l.role === 's' ? 'r' : 's'));
+                window._pairNet.watch(node, async val => {
+                    if (!val || !val.c || !_linkGet(l.id)) return;
+                    try { await window._pairNet.remove(node); } catch (e) {}
+                    if (Math.abs(Date.now() - val.t) > 600000) return;
+                    try { const d = await _pairDecrypt(l.key, val); if (d && /^https?:\/\//i.test(d.url)) play(d.url, d.name || 'Video'); } catch (e) { console.warn('cast', e); }
+                });
+            }
+        },
         // Přijímač: vytvoří kód a čeká, až ho druhé zařízení zadá a pošle data
         async receive(ui) {
             if (!window.crypto || !crypto.subtle) { ui.status('Párování vyžaduje zabezpečené připojení (https).', 'err'); return { cancel() {} }; }
@@ -61192,6 +61219,18 @@ window.addEventListener('load', function() {
   };
 })();
 </script>
+<script>
+/* 📺 TV appka: čeká na video poslané ze spárovaného telefonu / PWA */
+(function(){
+  if(!/SinatorTV/i.test(navigator.userAgent)) return;
+  var seen={};
+  function play(url,name){
+    try{ window.SinBridge.playNative(url,name,'exo'); }
+    catch(e){ try{ window.SinBridge.playStream(url,'','',true); }catch(x){ alert('❌ Video z telefonu se nepodařilo spustit.'); } }
+  }
+  setInterval(function(){ if(window.sinPair&&window.sinPair.castListen) window.sinPair.castListen(seen,play).catch(function(){}); },5000);
+})();
+</script>
 <script id="playSrcCfg">
 (function(){
   var KS='sinator_play_source', KF='sinator_play_float';
@@ -72735,12 +72774,25 @@ setInterval(tick,500);
       msg('🤖 AI potvrdila '+pick.length+' z '+good.length+' výsledků, jsou nahoře.');
     }catch(e){}
   }
-  function acts(on){ $('wsStart').style.display=$('wsShare').style.display=on?'':'none'; }
+  function acts(on){ $('wsStart').style.display=$('wsShare').style.display=$('wsCast').style.display=on?'':'none'; }
   function ready(url,name,web,note){
     current={url:url,name:name,web:web}; acts(true); mode();
     $('wsStart').onclick=start;
     $('wsShare').onclick=function(){share(url,name)};
+    $('wsCast').onclick=function(){castTv(url,name)};
     msg(name+(note||''));
+  }
+  function castTv(url,name){
+    var sp=window.sinPair, ls=sp&&sp.tvLinks?sp.tvLinks():[];
+    if(!ls.length){ msg('📺 Nejdřív spáruj TV: Nastavení → Aplikace → Spárovat.'); return; }
+    function send(l){
+      msg('📺 Posílám na TV…');
+      sp.castSend(l.id,url,name).then(function(){ var v=$('wsVideo'); if(v) v.pause(); msg('✅ Posláno na „'+sp.linkName(l)+'“. Appka na TV musí být otevřená.'); })
+        .catch(function(e){ msg('❌ Nepodařilo se poslat: '+((e&&e.message)||e)); });
+    }
+    if(ls.length===1) return send(ls[0]);
+    var box=$('wsMsg'); box.textContent='📺 Kam poslat?';
+    ls.forEach(function(l){ var b=document.createElement('button'); b.type='button'; b.className='wsp-row'; b.textContent=sp.linkName(l)+(l.peerNick?' · '+l.peerNick:''); b.onclick=function(){send(l)}; box.appendChild(b); });
   }
   async function play(i){
     var ident=i.id, name=i.name, my=++seq;
@@ -72782,7 +72834,7 @@ setInterval(tick,500);
     o.innerHTML='<div class="wsp-bar"><input id="wsQ" type="search" aria-label="Hledat video"><button type="button" id="wsGo">🔍</button><button type="button" id="wsX" aria-label="Zavřít">✕</button></div>'+
       '<div class="wsp-f wsp-mode"><button type="button" id="wsOwn">▶️ Sinator player</button><button type="button" id="wsExtVlc">🔶 VLC</button><select id="wsEng" aria-label="Přehrávač"><option value="web">Webový</option><option value="exo">ExoPlayer</option><option value="vlc">libVLC</option></select></div>'+
       '<div class="wsp-f"><button type="button" id="wsMovie">🎬 Film</button><button type="button" id="wsTv">📺 Seriál</button><span id="wsEpBox"><input id="wsS" type="number" min="1" inputmode="numeric" placeholder="Série" aria-label="Série"><input id="wsE" type="number" min="1" inputmode="numeric" placeholder="Díl" aria-label="Díl"></span></div>'+
-      '<video id="wsVideo" controls playsinline></video><div id="wsMsg"></div><div id="wsActs" style="display:flex;gap:8px;padding:0 10px;flex-wrap:wrap"><button type="button" id="wsStart" style="display:none">▶️ Přehrát</button><button type="button" id="wsShare" style="display:none">📤 Sdílet odkaz</button><select id="wsSrc" aria-label="Zdroj hledání"><option value="ws">WS</option><option value="hs">Hellspy</option><option value="both">WS + Hellspy</option></select></div><div id="wsList"></div>';
+      '<video id="wsVideo" controls playsinline></video><div id="wsMsg"></div><div id="wsActs" style="display:flex;gap:8px;padding:0 10px;flex-wrap:wrap"><button type="button" id="wsStart" style="display:none">▶️ Přehrát</button><button type="button" id="wsShare" style="display:none">📤 Sdílet odkaz</button><button type="button" id="wsCast" style="display:none">📺 Na TV</button><select id="wsSrc" aria-label="Zdroj hledání"><option value="ws">WS</option><option value="hs">Hellspy</option><option value="both">WS + Hellspy</option></select></div><div id="wsList"></div>';
     document.body.appendChild(o);
     ctx=context(q); $('wsQ').value=ctx.title; $('wsS').value=ctx.s; $('wsE').value=ctx.e; setType(ctx.tv);
     current=null; mode();
