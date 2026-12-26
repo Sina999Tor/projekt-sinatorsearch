@@ -2,7 +2,10 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-26n">
+<meta name="sinator-version" content="2026-12-26o">
+<script>/* Cizí text do innerHTML jen přes escapeHtml (už zapsané entity nezdvojí) */
+function escapeHtml(v){return String(v==null?'':v).replace(/&(?!#?\w+;)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+</script>
 <script>/* Jednorázově všem: Sinator player + Nové rozvržení (pak jde změnit v Nastavení) */
 try{if(!localStorage.getItem('sinator_defaults_2026_12')){localStorage.setItem('sinator_play_source','sinplayer');localStorage.setItem('sinator_layout_mode','new');localStorage.setItem('sinator_defaults_2026_12','1');}}catch(e){}
 </script>
@@ -7873,7 +7876,7 @@ window._tmdbShare = function (k) {
         overlay.id = 'myBackendListPickerOverlay';
         overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:flex-end;justify-content:center;';
         overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
-        const listBtns = lists.map(l => `<button id="myListPickBtn_${l.id}" data-in-list="0" onclick="myBackendToggleListItem('${l.id}',${id},'${type}',this,'${jsq(l.name)}')" style="display:block;width:100%;text-align:left;padding:12px 16px;margin-bottom:8px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;color:#fff;cursor:pointer;">📁 ${l.name} (${l.item_count || 0})</button>`).join('');
+        const listBtns = lists.map(l => `<button id="myListPickBtn_${l.id}" data-in-list="0" onclick="myBackendToggleListItem('${l.id}',${id},'${type}',this,'${jsq(l.name)}')" style="display:block;width:100%;text-align:left;padding:12px 16px;margin-bottom:8px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;color:#fff;cursor:pointer;">📁 ${escapeHtml(l.name)} (${l.item_count || 0})</button>`).join('');
         overlay.innerHTML = `<div style="background:var(--bg-card);border-radius:16px 16px 0 0;padding:20px;width:100%;max-width:480px;max-height:70vh;overflow-y:auto;">
             <div style="font-weight:700;margin-bottom:14px;color:#6090ff;">📁 Seznamy (Sinator) — zeleně = už tam je, klikni pro odebrání</div>
             ${listBtns || '<div style="color:var(--text-muted);margin-bottom:12px;">Zatím nemáš žádné seznamy.</div>'}
@@ -8556,6 +8559,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-26o', date: '26. 12. 2026', items: [
+        { text: '🔒 Bezpečnost: názvy, popisy a jména z internetu se zobrazují jen jako text' }
+    ]},
     { version: '2026-12-26n', date: '26. 12. 2026', items: [
         { text: '⚡ Starší historie změn se načítá až při otevření' }
     ]},
@@ -9846,7 +9852,7 @@ window._tmdbShare = function (k) {
         const cg = String(state.collGenre || '');
         const list = (TMDB_GENRES.movie || []).filter(g => typeof g.id === 'number');
         dd.innerHTML = `<button class="tab-sort-opt${!cg?' active':''}" onclick="applyCollGenre('')">🎭 Všechny žánry</button>`
-            + list.map(g => `<button class="tab-sort-opt${cg===String(g.id)?' active':''}" onclick="applyCollGenre('${g.id}')">${g.name}</button>`).join('')
+            + list.map(g => `<button class="tab-sort-opt${cg===String(g.id)?' active':''}" onclick="applyCollGenre('${g.id}')">${escapeHtml(g.name)}</button>`).join('')
             + `<button class="tab-sort-opt" onclick="event.stopPropagation();renderSortOptions()">← Zpět</button>`;
     };
     function _collCloseSortDd() { const dd = $('tabSortDropdown'); if (dd) dd.style.display = 'none'; $('globalSortBtn')?.classList.remove('active'); }
@@ -12759,7 +12765,7 @@ window._tmdbShare = function (k) {
                     `<div class="card" style="display:flex;flex-direction:row;align-items:center;gap:12px;padding:11px 13px;margin-bottom:7px;cursor:pointer;" onclick="window.mdbOpenTraktList(${i})">
                         <div style="font-size:1.6rem;flex-shrink:0;width:38px;height:38px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1db95440,#0a0a0a);border-radius:9px;">📋</div>
                         <div style="flex:1;min-width:0;">
-                            <div style="font-weight:600;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${l.name}</div>
+                            <div style="font-weight:600;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(l.name)}</div>
                             <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">${l.item_count || 0} položek</div>
                         </div>
                         <div style="color:var(--text-muted);font-size:1rem;">›</div>
@@ -12802,7 +12808,7 @@ window._tmdbShare = function (k) {
             const img = it.poster_path ? `<img class="card-image" src="${IMG}w500${it.poster_path}" loading="lazy">` : `<div class="card-placeholder">${it.type==='tv'?'📺':'🎬'}</div>`;
             const watched = isWatched(it.id, it.type);
             const liked = state.favs.some(f => Number(f.id) === Number(it.id));
-            return `<div class="card${watched?' is-watched':''}" data-mdb-id="${it.id}" data-mdb-type="${it.type}" onclick="window.openDetailFromMdb(${it.id},'${it.type}')">${img}<div class="card-badge">${it.type==='tv'?'📺':''}</div><button class="card-fav ${liked?'liked':''}" onclick="window.toggleFav(${it.id},'${jsq(it.title||'')}','${it.year}',${it.vote_average||0},'${it.type}','${it.poster_path||''}',event)">${liked?'❤️':'🤍'}</button><div class="card-info"><div class="card-title">${it.title}</div><div class="card-meta"><span>${it.year||'—'}</span></div></div></div>`;
+            return `<div class="card${watched?' is-watched':''}" data-mdb-id="${it.id}" data-mdb-type="${it.type}" onclick="window.openDetailFromMdb(${it.id},'${it.type}')">${img}<div class="card-badge">${it.type==='tv'?'📺':''}</div><button class="card-fav ${liked?'liked':''}" onclick="window.toggleFav(${it.id},'${jsq(it.title||'')}','${it.year}',${it.vote_average||0},'${it.type}','${it.poster_path||''}',event)">${liked?'❤️':'🤍'}</button><div class="card-info"><div class="card-title">${escapeHtml(it.title)}</div><div class="card-meta"><span>${it.year||'—'}</span></div></div></div>`;
         }).join('');
     }
 
@@ -12889,7 +12895,7 @@ window._tmdbShare = function (k) {
             if (!allItems.length) { c.innerHTML = `<div style="margin-bottom:12px;"><button class="modal-back-btn" onclick="loadMdblistLists('trakt')">← Zpět</button></div><div class="empty">Seznam je prázdný.</div>`; return; }
             const mapped = allItems.map(it => { const m = it.movie || it.show; if (!m || !m.ids?.tmdb) return null; return { id: m.ids.tmdb, type: it.type === 'movie' ? 'movie' : 'tv', title: m.title||'?', year: m.year||'', poster_path: null, vote_average: 0 }; }).filter(Boolean);
             if (!mapped.length) { c.innerHTML = `<div style="margin-bottom:12px;"><button class="modal-back-btn" onclick="loadMdblistLists('trakt')">← Zpět</button></div><div class="empty">Prázdný seznam nebo bez TMDB ID.</div>`; return; }
-            c.innerHTML = `<div style="margin-bottom:12px;"><button class="modal-back-btn" onclick="loadMdblistLists('trakt')">← Zpět na seznamy</button></div><div style="font-size:1rem;font-weight:700;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);">${listObj.name}</div><div id="mdbListGrid" class="results" style="grid-template-columns:repeat(2,1fr);gap:6px;"></div>`;
+            c.innerHTML = `<div style="margin-bottom:12px;"><button class="modal-back-btn" onclick="loadMdblistLists('trakt')">← Zpět na seznamy</button></div><div style="font-size:1rem;font-weight:700;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);">${escapeHtml(listObj.name)}</div><div id="mdbListGrid" class="results" style="grid-template-columns:repeat(2,1fr);gap:6px;"></div>`;
             _renderMdbGrid('mdbListGrid', mapped, listObj.name);
             setTimeout(() => _fetchMdbPosters('mdbListGrid'), 100);
         } catch(e) { c.innerHTML = `<div style="margin-bottom:12px;"><button class="modal-back-btn" onclick="loadMdblistLists('trakt')">← Zpět</button></div><div class="empty">Chyba: ${e.message}</div>`; }
@@ -13618,7 +13624,7 @@ window._tmdbShare = function (k) {
         const tabsEl = $('simklListTabs');
         if (tabsEl) {
             tabsEl.innerHTML = lists.map((l,i) =>
-                `<button id="simklTab-${i}" onclick="window.simklOpenIdx(${i})" style="flex-shrink:0;padding:7px 16px;border-radius:20px;border:1px solid var(--border);background:var(--bg-elevated);color:var(--text-muted);cursor:pointer;font-size:0.82rem;font-weight:500;white-space:nowrap;transition:0.2s;">${l.icon||'📋'} ${l.name} <span style="opacity:0.6;font-size:0.72rem;">(${l.count||0})</span></button>`
+                `<button id="simklTab-${i}" onclick="window.simklOpenIdx(${i})" style="flex-shrink:0;padding:7px 16px;border-radius:20px;border:1px solid var(--border);background:var(--bg-elevated);color:var(--text-muted);cursor:pointer;font-size:0.82rem;font-weight:500;white-space:nowrap;transition:0.2s;">${l.icon||'📋'} ${escapeHtml(l.name)} <span style="opacity:0.6;font-size:0.72rem;">(${l.count||0})</span></button>`
             ).join('');
         }
         if (tabsWrap) tabsWrap.style.display = 'block';
@@ -13690,7 +13696,7 @@ window._tmdbShare = function (k) {
             const img = it.poster_path ? `<img class="card-image" src="${IMG}w500${it.poster_path}" loading="lazy">` : `<div class="card-placeholder">${it.type==='tv'?'📺':'🎬'}</div>`;
             const liked = state.favs.some(f => f.id === it.id);
             const watched = isWatched(it.id, it.type);
-            return `<div class="card${watched?' is-watched':''}" onclick="window.openDetailFromSimkl(${it.id}, '${it.type}')">${img}<div class="card-badge">${it.type==='tv'?'📺':''}</div><button class="card-fav ${liked?'liked':''}" onclick="toggleFav(${it.id},'${jsq(it.title)}','${it.year}',${it.vote_average||0},'${it.type}','${it.poster_path||''}',event)">${liked?'❤️':'🤍'}</button><div class="card-info"><div class="card-title">${it.title}</div><div class="card-meta"><span>${it.year||'—'}</span><span class="card-rating">★ ${it.vote_average?it.vote_average.toFixed(1):'—'}</span></div></div></div>`;
+            return `<div class="card${watched?' is-watched':''}" onclick="window.openDetailFromSimkl(${it.id}, '${it.type}')">${img}<div class="card-badge">${it.type==='tv'?'📺':''}</div><button class="card-fav ${liked?'liked':''}" onclick="toggleFav(${it.id},'${jsq(it.title)}','${it.year}',${it.vote_average||0},'${it.type}','${it.poster_path||''}',event)">${liked?'❤️':'🤍'}</button><div class="card-info"><div class="card-title">${escapeHtml(it.title)}</div><div class="card-meta"><span>${it.year||'—'}</span><span class="card-rating">★ ${it.vote_average?it.vote_average.toFixed(1):'—'}</span></div></div></div>`;
         }).join('')}</div>`;
         $('simklResultsContainer').innerHTML = count + grid;
     }
@@ -13915,7 +13921,7 @@ window._tmdbShare = function (k) {
         const sel = $('genre-select');
         if (sel) {
             sel.innerHTML = '<option value="">Všechny žánry</option>' +
-                genres.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+                genres.map(g => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('');
         }
         // Reset selected genre to avoid stale ID from previous type
         state.filters.genreId = '';
@@ -15985,7 +15991,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
         const _sb = $('globalSortBtn'); if (_sb) _sb.style.display = '';
         try { closeFiltersOverlay(); } catch(e) {}
         document.getElementById('aiLoadMoreBtn')?.remove();
-        if (statusEl) statusEl.innerHTML = `<span style="font-size:0.7rem;opacity:0.7;">🎭 Kolekce s hercem: ${pr.name}</span>`;
+        if (statusEl) statusEl.innerHTML = `<span style="font-size:0.7rem;opacity:0.7;">🎭 Kolekce s hercem: ${escapeHtml(pr.name)}</span>`;
         startCollectionsFeed();
     }
     // Vrací true, pokud dotaz obsloužil (zobrazil kolekce); false = pokračovat běžným AI hledáním
@@ -18288,7 +18294,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
             const isDir = isDirectorsView || a.known_for_department === 'Directing' || a.media_type === 'director';
             const badge = isDir ? '🎥' : '👥';
             const deptLabel = isDir ? 'Režisér' : (a.known_for_department === 'Acting' ? 'Herec/Herečka' : (a.known_for_department || 'Herec'));
-            return `<div class="card" onclick="openPersonDetail(${a.id})"${cardStyle}>${img}<div class="card-badge">${badge}</div><button class="card-fav ${liked?'liked':''}" onclick="toggleActorFav(${a.id},'${jsq(a.name)}','${a.profile_path||''}',event)">${liked?'❤️':'🤍'}</button><div class="card-info"><div class="card-title">${a.name}</div><div class="card-meta"><span>${deptLabel}</span></div></div></div>`;
+            return `<div class="card" onclick="openPersonDetail(${a.id})"${cardStyle}>${img}<div class="card-badge">${badge}</div><button class="card-fav ${liked?'liked':''}" onclick="toggleActorFav(${a.id},'${jsq(a.name)}','${a.profile_path||''}',event)">${liked?'❤️':'🤍'}</button><div class="card-info"><div class="card-title">${escapeHtml(a.name)}</div><div class="card-meta"><span>${deptLabel}</span></div></div></div>`;
         }).join('');
         if (isFirstPage) resultsEl.innerHTML = newHtml;
         else resultsEl.insertAdjacentHTML('beforeend', newHtml);
@@ -18588,7 +18594,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
         resultsEl.innerHTML = actors.map(a=>{
             const img = a.profile_path ? `<img class="card-image" src="${IMG}w185${a.profile_path}" loading="lazy"${imgStyle}>` : `<div class="card-placeholder">👤</div>`;
             const liked = state.actorFavs.some(f=>f.id===a.id);
-            return `<div class="card" onclick="openPersonDetail(${a.id})"${cardStyle}>${img}<button class="card-fav ${liked?'liked':''}" onclick="toggleActorFav(${a.id},'${jsq(a.name)}','${a.profile_path||''}',event)">${liked?'❤️':'🤍'}</button><div class="card-info"><div class="card-title">${a.name}</div><div class="card-meta"><span>${a.known_for_department||'Herec'}</span></div></div></div>`;
+            return `<div class="card" onclick="openPersonDetail(${a.id})"${cardStyle}>${img}<button class="card-fav ${liked?'liked':''}" onclick="toggleActorFav(${a.id},'${jsq(a.name)}','${a.profile_path||''}',event)">${liked?'❤️':'🤍'}</button><div class="card-info"><div class="card-title">${escapeHtml(a.name)}</div><div class="card-meta"><span>${a.known_for_department||'Herec'}</span></div></div></div>`;
         }).join('');
     }
 
@@ -20012,7 +20018,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
         if (tabsEl) {
             tabsEl.innerHTML = lists.map((l,i) => {
                 const icon = l.isRatings ? '⭐' : (l.isHistory ? '🕓' : '📋');
-                return `<button id="traktTab-${i}" onclick="window.traktOpenIdx(${i})" style="flex-shrink:0;padding:7px 16px;border-radius:20px;border:1px solid var(--border);background:var(--bg-elevated);color:var(--text-muted);cursor:pointer;font-size:0.82rem;font-weight:500;white-space:nowrap;transition:0.2s;">${icon} ${l.name} <span style="opacity:0.6;font-size:0.72rem;">(${l.item_count||0})</span></button>`;
+                return `<button id="traktTab-${i}" onclick="window.traktOpenIdx(${i})" style="flex-shrink:0;padding:7px 16px;border-radius:20px;border:1px solid var(--border);background:var(--bg-elevated);color:var(--text-muted);cursor:pointer;font-size:0.82rem;font-weight:500;white-space:nowrap;transition:0.2s;">${icon} ${escapeHtml(l.name)} <span style="opacity:0.6;font-size:0.72rem;">(${l.item_count||0})</span></button>`;
             }).join('');
         }
         if (tabsWrap) tabsWrap.style.display = 'block';
@@ -20271,7 +20277,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
             const liked = state.favs.some(f=>Number(f.id)===Number(it.id));
             const watched = isWatched(it.id, it.type);
             const userRatingBadge = it.userRating ? `<span class="card-rating" style="color:#ffcc33;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;" title="Najít filmy/seriály se stejným hodnocením" onclick="event.stopPropagation();window.findSameTraktRating(${it.userRating},'${it.type}')">👤 ${it.userRating}/10</span>` : '';
-            return `<div class="card${watched?' is-watched':''}" onclick="window.openDetailFromTrakt(${it.id}, '${it.type}')">${img}<div class="card-badge">${it.type==='tv'?'📺':''}</div><button class="card-fav ${liked?'liked':''}" onclick="window.toggleFav(${it.id},'${jsq(it.title)}','${it.year}',${it.vote_average||0},'${it.type}','${it.poster_path||''}',event)">${liked?'❤️':'🤍'}</button><div class="card-info"><div class="card-title">${it.title}</div><div class="card-meta"><span>${it.year||'—'}</span><span class="card-rating">★ ${it.vote_average?it.vote_average.toFixed(1):'—'}</span>${userRatingBadge}</div></div></div>`;
+            return `<div class="card${watched?' is-watched':''}" onclick="window.openDetailFromTrakt(${it.id}, '${it.type}')">${img}<div class="card-badge">${it.type==='tv'?'📺':''}</div><button class="card-fav ${liked?'liked':''}" onclick="window.toggleFav(${it.id},'${jsq(it.title)}','${it.year}',${it.vote_average||0},'${it.type}','${it.poster_path||''}',event)">${liked?'❤️':'🤍'}</button><div class="card-info"><div class="card-title">${escapeHtml(it.title)}</div><div class="card-meta"><span>${it.year||'—'}</span><span class="card-rating">★ ${it.vote_average?it.vote_average.toFixed(1):'—'}</span>${userRatingBadge}</div></div></div>`;
         }).join('')}</div>`;
         $('traktResultsContainer').innerHTML = count + grid;
     }
@@ -20477,7 +20483,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
             if(parts.length === 0) { bodyEl.innerHTML = '<div class="empty">😕 Kolekce je prázdná</div>'; return; }
             parts.sort((a, b) => new Date(a.release_date).getTime() - new Date(b.release_date).getTime());
             window._collParts = parts.map(p => ({ id: p.id, title: p.title || p.original_title || '', year: String(p.release_date || '').slice(0, 4), poster: p.poster_path || '' }));
-            const grid = parts.map(p => { const img = p.poster_path ? `<img class="card-image" src="${IMG}w500${p.poster_path}">` : `<div class="card-placeholder">🎬</div>`; const watched = isWatched(p.id, 'movie'); return `<div class="card${watched?' is-watched':''}" onclick="window._collBackInfo={id:${collectionId},name:'${jsq(collectionName)}'};document.getElementById('collectionOverlay')?.remove();document.body.style.overflow='';state._backTo='collection';openDetail(${p.id}, 'movie')">${img}<div class="card-info"><div class="card-title">${p.title}</div><div class="card-meta"><span>${(p.release_date||'').slice(0,4)||'—'}</span></div></div></div>`; }).join('');
+            const grid = parts.map(p => { const img = p.poster_path ? `<img class="card-image" src="${IMG}w500${p.poster_path}">` : `<div class="card-placeholder">🎬</div>`; const watched = isWatched(p.id, 'movie'); return `<div class="card${watched?' is-watched':''}" onclick="window._collBackInfo={id:${collectionId},name:'${jsq(collectionName)}'};document.getElementById('collectionOverlay')?.remove();document.body.style.overflow='';state._backTo='collection';openDetail(${p.id}, 'movie')">${img}<div class="card-info"><div class="card-title">${escapeHtml(p.title)}</div><div class="card-meta"><span>${(p.release_date||'').slice(0,4)||'—'}</span></div></div></div>`; }).join('');
             bodyEl.innerHTML = `<p style="color:var(--text-muted); margin-bottom:20px;">${parts.length} filmů v kolekci (řazeno od nejstaršího)</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin:-8px 0 16px;"><button onclick="collectionAddWatchlist(this)" style="padding:9px 14px;border-radius:10px;border:1px solid #6090ff;background:rgba(96,144,255,0.15);color:#6090ff;cursor:pointer;font-size:0.85rem;font-weight:600;">🔖 Vše do watchlistu</button><button onclick="collectionAddToList(this)" style="padding:9px 14px;border-radius:10px;border:1px solid #6090ff;background:rgba(96,144,255,0.15);color:#6090ff;cursor:pointer;font-size:0.85rem;font-weight:600;">📁 Vše do seznamu</button>${(window.histraReadyPublic && window.histraReadyPublic()) ? `<button onclick="collectionAddToHistra(this)" style="padding:9px 14px;border-radius:10px;border:1px solid #a78bfa;background:rgba(167,139,250,0.15);color:#a78bfa;cursor:pointer;font-size:0.85rem;font-weight:600;">🟣 Vše do Histra seznamu</button>` : ''}</div><div class="person-grid">${grid}</div>`;
         } catch(e) {
             bodyEl.innerHTML = '<div class="empty">⚠️ Chyba načtení kolekce</div>';
@@ -20500,7 +20506,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
             if(parts.length === 0) { $('modalScrollBody').innerHTML = '<div class="empty">😕 Kolekce je prázdná</div>'; return; }
             parts.sort((a, b) => new Date(a.release_date).getTime() - new Date(b.release_date).getTime());
             window._collParts = parts.map(p => ({ id: p.id, title: p.title || p.original_title || '', year: String(p.release_date || '').slice(0, 4), poster: p.poster_path || '' }));
-            const grid = parts.map(p => { const img = p.poster_path ? `<img class="card-image" src="${IMG}w500${p.poster_path}">` : `<div class="card-placeholder">🎬</div>`; const watched = isWatched(p.id, 'movie'); return `<div class="card${watched?' is-watched':''}" onclick="openDetail(${p.id}, 'movie')">${img}<div class="card-info"><div class="card-title">${p.title}</div><div class="card-meta"><span>${(p.release_date||'').slice(0,4)||'—'}</span></div></div></div>`; }).join('');
+            const grid = parts.map(p => { const img = p.poster_path ? `<img class="card-image" src="${IMG}w500${p.poster_path}">` : `<div class="card-placeholder">🎬</div>`; const watched = isWatched(p.id, 'movie'); return `<div class="card${watched?' is-watched':''}" onclick="openDetail(${p.id}, 'movie')">${img}<div class="card-info"><div class="card-title">${escapeHtml(p.title)}</div><div class="card-meta"><span>${(p.release_date||'').slice(0,4)||'—'}</span></div></div></div>`; }).join('');
             const isFavedColl = isCollFav(collectionId);
             const collFavNavBtn = `<button class="modal-fav-btn ${isFavedColl?'liked':''}" onclick="toggleCollFavInModal(${collectionId},'${collectionName.replace(/'/g,"\'")}')">${isFavedColl?'❤️':'🤍'}</button>`;
             $('modalScrollBody').innerHTML = `${modalNav(collectionName, hasBack, collFavNavBtn)}<div class="modal-body"><h2 class="modal-title" onclick="$('modalScrollBody').scrollTop=0" style="cursor:pointer;" title="Zpět nahoru">${collectionName} ↑</h2><p style="color:var(--text-muted); margin-bottom:20px;">${parts.length} filmů v kolekci (řazeno od nejstaršího)</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin:-8px 0 16px;"><button onclick="collectionAddWatchlist(this)" style="padding:9px 14px;border-radius:10px;border:1px solid #6090ff;background:rgba(96,144,255,0.15);color:#6090ff;cursor:pointer;font-size:0.85rem;font-weight:600;">🔖 Vše do watchlistu</button><button onclick="collectionAddToList(this)" style="padding:9px 14px;border-radius:10px;border:1px solid #6090ff;background:rgba(96,144,255,0.15);color:#6090ff;cursor:pointer;font-size:0.85rem;font-weight:600;">📁 Vše do seznamu</button>${(window.histraReadyPublic && window.histraReadyPublic()) ? `<button onclick="collectionAddToHistra(this)" style="padding:9px 14px;border-radius:10px;border:1px solid #a78bfa;background:rgba(167,139,250,0.15);color:#a78bfa;cursor:pointer;font-size:0.85rem;font-weight:600;">🟣 Vše do Histra seznamu</button>` : ''}</div><div class="person-grid">${grid}</div></div>`;
@@ -20747,7 +20753,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
                         ${ep.still_path ? `<img src="${IMG}w300${ep.still_path}" style="width:120px;height:68px;object-fit:cover;border-radius:4px;${watched?'border:3px solid #1db954;':''}" loading="lazy">` : `<div style="width:120px;height:68px;background:var(--bg-elevated);border-radius:4px;display:grid;place-items:center;color:var(--text-muted);${watched?'border:3px solid #1db954;':''}">🎬</div>`}
                     </div>
                     <div style="flex:1;min-width:160px;">
-                        <div style="font-weight:600;margin-bottom:4px;cursor:pointer;" onclick="openEpisodeDetail(${tvId}, ${seasonNumber}, ${ep.episode_number}, '${epName}')">${ep.episode_number}. ${ep.name || 'Neznámá epizoda'}</div>
+                        <div style="font-weight:600;margin-bottom:4px;cursor:pointer;" onclick="openEpisodeDetail(${tvId}, ${seasonNumber}, ${ep.episode_number}, '${epName}')">${ep.episode_number}. ${escapeHtml(ep.name || 'Neznámá epizoda')}</div>
                         <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:6px;">
                             ${ep.air_date ? `📅 ${ep.air_date}` : ''}${ep.runtime ? ` • ⏱ ${ep.runtime} min` : ''}${ep.vote_average ? ` • ★ ${ep.vote_average.toFixed(1)}` : ''}
                         </div>
@@ -21036,7 +21042,7 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
                     <h2 class="modal-title">${safeSeriesTitle}</h2>
                     <p style="color:var(--accent);font-size:1.1rem;margin-bottom:8px;">📺 S${seasonNumber}E${episodeNumber}: ${safeTitle}</p>
                     <div class="modal-chips">${airDate ? `<div class="modal-chip"><b>📅 Premiéra:</b> <strong>${airDate}</strong></div>` : ''}${runtime ? `<div class="modal-chip"><b>⏱</b> ${runtime} min</div>` : ''}<div class="modal-chip"><b>★</b> ${rating}/10</div><button id="epWatchedBtn_${tvId}_${seasonNumber}_${episodeNumber}" class="modal-chip" style="cursor:pointer;border:1px solid ${epDetailWatched?'#1db954':'var(--border)'};background:${epDetailWatched?'rgba(29,185,84,0.15)':'transparent'};color:${epDetailWatched?'#1db954':'var(--text-muted)'};font-weight:600;" onclick="window.toggleEpWatchedInModal(${tvId},${seasonNumber},${episodeNumber},'${titleJs}',this)">${epDetailWatched?`✅ Shlédnuto${epDetailCountLabel}`:'☐ Shlédnuto'}</button></div>
-                    <p class="modal-overview">${ep.overview || 'Popis není dostupný.'}</p>
+                    <p class="modal-overview">${escapeHtml(ep.overview || 'Popis není dostupný.')}</p>
                     <div class="rating-display"><div class="rating-item tmdb" onclick="window.open('https://www.themoviedb.org/tv/${tvId}','_blank')" style="cursor:pointer;" title="Otevřít na TMDB"><span class="rating-value">★ ${rating}</span><span class="rating-source">TMDB ↗</span></div><div class="rating-item csfd" id="csfdRating_ep_${tvId}" style="cursor:pointer;" title="Načítám..."><span class="rating-value" id="csfdRatingVal_ep_${tvId}">…</span><span class="rating-source">Trakt</span></div></div>
                     <div id="mySinatorEpWatchHistorySlot_${tvId}_${seasonNumber}_${episodeNumber}"></div>
                     <button class="action-btn-modal" style="background:rgba(30,60,110,0.35);border-color:#3a6ea5;color:#9cc4f0;font-size:1.5em;font-weight:700;padding:18px;width:100%;margin:14px 0;display:block;" onclick="window.openHellspy('https://www.hellspy.to/?query='+encodeURIComponent('${seriesTitleJs} S${String(seasonNumber).padStart(2,'0')}E${String(episodeNumber).padStart(2,'0')}'))">▶️ Přehrát</button>
@@ -21188,8 +21194,8 @@ Countries (with_origin_country): CZ=Česko,SK=Slovensko,US=USA,GB=Velká Britán
             const czTvName = tvTranslations ? (tvTranslations.translations||[]).find(t=>t.iso_639_1==='cs' && t.data && t.data.name)?.data.name : '';
             const rating = d.vote_average?d.vote_average.toFixed(1):'—';
             const bg = d.backdrop_path?`<div class="modal-backdrop-wrap" id="modalBackdropWrap_${id}" style="position:relative;overflow:hidden;touch-action:pan-y;"><img class="modal-backdrop" id="modalBackdropImg_${id}" src="${IMG}original${d.backdrop_path}"><div class="modal-backdrop-dots" id="modalBackdropDots_${id}" style="position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:5px;pointer-events:none;"></div></div>`:'';
-            const genres = (d.genres||[]).map(g=>`<span class="modal-genre" style="cursor:pointer;" onclick="openGenreBrowse(${g.id},'${jsq(g.name)}','${type}')" title="Procházet žánr: ${g.name}">${g.name}</span>`).join('');
-            const cast = (credits.cast||[]).slice(0,8).map(c=>`<div class="cast-item" onclick="openPersonDetail(${c.id})"><img src="${c.profile_path?IMG+'w185'+c.profile_path:'https://via.placeholder.com/50'}"><div class="name">${c.name}</div><div class="role">${c.character}</div></div>`).join('');
+            const genres = (d.genres||[]).map(g=>`<span class="modal-genre" style="cursor:pointer;" onclick="openGenreBrowse(${g.id},'${jsq(g.name)}','${type}')" title="Procházet žánr: ${escapeHtml(g.name)}">${escapeHtml(g.name)}</span>`).join('');
+            const cast = (credits.cast||[]).slice(0,8).map(c=>`<div class="cast-item" onclick="openPersonDetail(${c.id})"><img src="${c.profile_path?IMG+'w185'+c.profile_path:'https://via.placeholder.com/50'}"><div class="name">${escapeHtml(c.name)}</div><div class="role">${escapeHtml(c.character)}</div></div>`).join('');
             // Režiséři z crew (u seriálů z aggregate_credits, protože běžné credits u TV režiséry většinou neobsahují)
             let directors = (credits.crew||[]).filter(c=>c.job==='Director');
             if (type === 'tv') {
@@ -21344,7 +21350,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             const extraBtns = '';
             const moreToggle = `<button class="action-btn-modal btn-main3d" style="margin:14px 0 6px;" onclick="(function(b){const n=b.nextElementSibling;n.style.display=n.style.display==='grid'?'none':'grid';})(this)">⚙️ Další možnosti ▾</button>`;
             const actionBtns = coreBtns + extraBtns;
-            $('modalScrollBody').innerHTML=`${modalNav(title, hasBack, `<button class="modal-fav-btn ${isLiked ? 'liked' : ''}" onclick="toggleFavInModalCurrent()">${isLiked ? '❤️' : '🤍'}</button>`)}${bg}<div class="modal-body"><h2 class="modal-title">${title}</h2>${d.tagline?`<p class="modal-tagline">"${d.tagline}"</p>`:''}${genres?`<div class="modal-genres">${genres}</div>`:''}<p class="modal-overview">${d.overview || 'Popis není dostupný.'}</p>${playBtn}${externalPlayBtn}${window.sinRzBtn({id:id,type:type,title:title,poster:posterPath,year:year})}<div style="display:flex;gap:8px;margin-bottom:8px;">${((typeof myBackendReady==='function'&&myBackendReady())||(typeof histraReady==='function'&&histraReady()))?'':`<button style="flex:1;cursor:pointer;border:1px solid ${isWatched(id,type)?'#1db954':'var(--border)'};background:${isWatched(id,type)?'rgba(29,185,84,0.15)':'transparent'};color:${isWatched(id,type)?'#1db954':'var(--text-muted)'};padding:12px;border-radius:8px;font-size:0.95rem;font-weight:700;" onclick="toggleWatched(${id},'${type}','${jsq(title)}',${year?`'${year}'`:'\'\''},'${posterPath}',this)">${isWatched(id,type)?'✅ Shlédnuto':'☐ Shlédnuto'}</button>`}<button id="mySinatorWatchedBadge_${id}" style="flex:1;display:none;cursor:pointer;padding:12px;border-radius:8px;font-size:0.95rem;font-weight:700;" onclick="toggleMySinatorWatched(${id},'${type}','${jsq(title)}',${year?`'${year}'`:'\'\''},'${posterPath}',this)">🧩 …</button></div><div style="display:flex;gap:8px;margin-bottom:8px;"><button id="histraWatchedBadge_${id}" style="flex:1;display:none;cursor:pointer;padding:12px;border-radius:8px;font-size:0.95rem;font-weight:700;" onclick="toggleHistraWatched(${id},'${type}','${jsq(title)}',${year?`'${year}'`:'\'\''},'${posterPath}',this,${d.number_of_episodes||0})">🟣 …</button></div><div class="modal-chips"><div class="modal-chip" style="cursor:pointer;" title="Najít filmy/seriály se stejným hodnocením" onclick="openRatingBrowse(${d.vote_average||0},'${type}')"><b>★</b> ${rating}/10</div>${releaseDateChip}${releaseTypeChip}${certChip}${seriesStatusChip}</div><button class="action-btn-modal btn-main3d" style="margin:14px 0 6px;" onclick="(function(b){const n=b.nextElementSibling;n.style.display=n.style.display==='grid'?'none':'grid';})(this)">ℹ️ Info o ${type==='tv'?'seriálu':'filmu'} ▾</button><div class="modal-chips" style="display:none;margin-top:8px;"><button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:rgba(255,0,0,0.15);border:1px solid #ff0000;color:#ff5555;" onclick="openYouTube('${safeTitle}')" title="Přehrát trailer">▶️ Trailer</button><button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="openSoundtrack('${safeTitle}')" title="Soundtrack">🎵 Soundtrack</button><button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="showSimilarInModal(${id},'${type}',this)" title="Podobné tituly">🎯 Podobné tituly</button><button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="window._dPrefill={tmdbId:${id},type:'${type}',title:'${safeTitle}',year:${year},poster:'${d.poster_path||''}'};openAddDoporuceni()" title="Doporučit">⭐ Doporučit</button><button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="showMediaGallery(${id}, '${type}', '${safeTitle}')" title="Galerie">🖼️ Galerie</button>${(cast || directors.length) ? `<button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="showCastCrewChooser(${id},'${type}',${cast?'true':'false'},${directors.length?'true':'false'},'${safeTitle}',${year||0})" title="Herci a režie">🎭 Herci a režie</button>` : ''}${d.belongs_to_collection ? `<button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="showCollectionOverlay(${d.belongs_to_collection.id}, '${jsq(d.belongs_to_collection.name)}')" title="Kolekce">📦 Kolekce</button>` : ''}</div>${moreToggle}${actionBtns}${providersHtml}<div class="rating-display"><div class="rating-item tmdb" onclick="window.open('https://www.themoviedb.org/${type}/${id}','_blank')" style="cursor:pointer;" title="Otevřít na TMDB"><span class="rating-value">★ ${rating}</span><span class="rating-source">TMDB ↗</span></div><div class="rating-item csfd" id="csfdRating_${id}" style="cursor:pointer;" title="Načítám ČSFD..."><span class="rating-value" id="csfdRatingVal_${id}">…</span><span class="rating-source">ČSFD</span></div></div><div id="traktUserRatingSlot_${id}"></div><div id="mySinatorRatingSlot_${id}"></div><div id="histraRatingSlot_${id}"></div><div id="traktWatchHistorySlot_${id}"></div><div id="mySinatorWatchHistorySlot_${id}"></div><div id="histraWatchHistorySlot_${id}"></div></div></div>`;
+            $('modalScrollBody').innerHTML=`${modalNav(title, hasBack, `<button class="modal-fav-btn ${isLiked ? 'liked' : ''}" onclick="toggleFavInModalCurrent()">${isLiked ? '❤️' : '🤍'}</button>`)}${bg}<div class="modal-body"><h2 class="modal-title">${title}</h2>${d.tagline?`<p class="modal-tagline">"${escapeHtml(d.tagline)}"</p>`:''}${genres?`<div class="modal-genres">${genres}</div>`:''}<p class="modal-overview">${escapeHtml(d.overview || 'Popis není dostupný.')}</p>${playBtn}${externalPlayBtn}${window.sinRzBtn({id:id,type:type,title:title,poster:posterPath,year:year})}<div style="display:flex;gap:8px;margin-bottom:8px;">${((typeof myBackendReady==='function'&&myBackendReady())||(typeof histraReady==='function'&&histraReady()))?'':`<button style="flex:1;cursor:pointer;border:1px solid ${isWatched(id,type)?'#1db954':'var(--border)'};background:${isWatched(id,type)?'rgba(29,185,84,0.15)':'transparent'};color:${isWatched(id,type)?'#1db954':'var(--text-muted)'};padding:12px;border-radius:8px;font-size:0.95rem;font-weight:700;" onclick="toggleWatched(${id},'${type}','${jsq(title)}',${year?`'${year}'`:'\'\''},'${posterPath}',this)">${isWatched(id,type)?'✅ Shlédnuto':'☐ Shlédnuto'}</button>`}<button id="mySinatorWatchedBadge_${id}" style="flex:1;display:none;cursor:pointer;padding:12px;border-radius:8px;font-size:0.95rem;font-weight:700;" onclick="toggleMySinatorWatched(${id},'${type}','${jsq(title)}',${year?`'${year}'`:'\'\''},'${posterPath}',this)">🧩 …</button></div><div style="display:flex;gap:8px;margin-bottom:8px;"><button id="histraWatchedBadge_${id}" style="flex:1;display:none;cursor:pointer;padding:12px;border-radius:8px;font-size:0.95rem;font-weight:700;" onclick="toggleHistraWatched(${id},'${type}','${jsq(title)}',${year?`'${year}'`:'\'\''},'${posterPath}',this,${d.number_of_episodes||0})">🟣 …</button></div><div class="modal-chips"><div class="modal-chip" style="cursor:pointer;" title="Najít filmy/seriály se stejným hodnocením" onclick="openRatingBrowse(${d.vote_average||0},'${type}')"><b>★</b> ${rating}/10</div>${releaseDateChip}${releaseTypeChip}${certChip}${seriesStatusChip}</div><button class="action-btn-modal btn-main3d" style="margin:14px 0 6px;" onclick="(function(b){const n=b.nextElementSibling;n.style.display=n.style.display==='grid'?'none':'grid';})(this)">ℹ️ Info o ${type==='tv'?'seriálu':'filmu'} ▾</button><div class="modal-chips" style="display:none;margin-top:8px;"><button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:rgba(255,0,0,0.15);border:1px solid #ff0000;color:#ff5555;" onclick="openYouTube('${safeTitle}')" title="Přehrát trailer">▶️ Trailer</button><button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="openSoundtrack('${safeTitle}')" title="Soundtrack">🎵 Soundtrack</button><button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="showSimilarInModal(${id},'${type}',this)" title="Podobné tituly">🎯 Podobné tituly</button><button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="window._dPrefill={tmdbId:${id},type:'${type}',title:'${safeTitle}',year:${year},poster:'${d.poster_path||''}'};openAddDoporuceni()" title="Doporučit">⭐ Doporučit</button><button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="showMediaGallery(${id}, '${type}', '${safeTitle}')" title="Galerie">🖼️ Galerie</button>${(cast || directors.length) ? `<button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="showCastCrewChooser(${id},'${type}',${cast?'true':'false'},${directors.length?'true':'false'},'${safeTitle}',${year||0})" title="Herci a režie">🎭 Herci a režie</button>` : ''}${d.belongs_to_collection ? `<button class="modal-chip" style="cursor:pointer;padding:6px 12px;border-radius:6px;font-size:0.8rem;font-weight:600;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text);" onclick="showCollectionOverlay(${d.belongs_to_collection.id}, '${jsq(d.belongs_to_collection.name)}')" title="Kolekce">📦 Kolekce</button>` : ''}</div>${moreToggle}${actionBtns}${providersHtml}<div class="rating-display"><div class="rating-item tmdb" onclick="window.open('https://www.themoviedb.org/${type}/${id}','_blank')" style="cursor:pointer;" title="Otevřít na TMDB"><span class="rating-value">★ ${rating}</span><span class="rating-source">TMDB ↗</span></div><div class="rating-item csfd" id="csfdRating_${id}" style="cursor:pointer;" title="Načítám ČSFD..."><span class="rating-value" id="csfdRatingVal_${id}">…</span><span class="rating-source">ČSFD</span></div></div><div id="traktUserRatingSlot_${id}"></div><div id="mySinatorRatingSlot_${id}"></div><div id="histraRatingSlot_${id}"></div><div id="traktWatchHistorySlot_${id}"></div><div id="mySinatorWatchHistorySlot_${id}"></div><div id="histraWatchHistorySlot_${id}"></div></div></div>`;
             
             if(type === 'tv') {
                 $('modalScrollBody').insertAdjacentHTML('beforeend', `<div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border);"><h3 style="margin-bottom:16px;font-size:1.2rem;">📺 Sezóny a epizody</h3><div id="seasons-container"></div></div>`);
@@ -21449,7 +21455,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             return `<div onclick="document.getElementById('directorsOverlay').remove();document.body.style.overflow='';openPersonDetail(${d.id})" style="display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;cursor:pointer;transition:0.2s;" onmouseover="this.style.borderColor='#8a2be2'" onmouseout="this.style.borderColor='var(--border)'">
                 ${img}
                 <div>
-                    <div style="font-weight:700;font-size:1rem;">${d.name}</div>
+                    <div style="font-weight:700;font-size:1rem;">${escapeHtml(d.name)}</div>
                     <div style="color:#c084fc;font-size:0.8rem;margin-top:3px;">${d.isCreator ? '🎥 Tvůrce' : '🎥 Režisér'}</div>
                 </div>
                 <div style="margin-left:auto;color:#8a2be2;font-size:1.2rem;">›</div>
@@ -21494,8 +21500,8 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             return `<div onclick="document.getElementById('castOverlay').style.display='none';openPersonDetail(${c.id});if(navigationStack.length)navigationStack[navigationStack.length-1]._cast=1" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;cursor:pointer;transition:0.2s;" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
                 ${img}
                 <div style="min-width:0;">
-                    <div style="font-weight:700;font-size:0.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.name}</div>
-                    <div style="color:var(--text-muted);font-size:0.72rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.character||''}</div>
+                    <div style="font-weight:700;font-size:0.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.name)}</div>
+                    <div style="color:var(--text-muted);font-size:0.72rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.character||'')}</div>
                 </div>
             </div>`;
         }).join('');
@@ -22216,7 +22222,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             const mediaType = i.media_type || 'movie';
             const img = i.poster_path ? `<img class="card-image" src="${IMG}w342${i.poster_path}">` : `<div class="card-placeholder">🎬</div>`;
             const watched = isWatched(i.id, mediaType);
-            return `<div class="card${watched?' is-watched':''}" onclick="openDetail(${i.id}, '${mediaType}')">${img}<div class="card-badge">${mediaType==='tv'?'📺':''}</div><div class="card-info"><div class="card-title">${t}</div><div class="card-meta"><span>${y||'—'}</span><span class="card-rating" style="background:#444;font-size:0.65rem">${i.character||label}</span></div></div></div>`; 
+            return `<div class="card${watched?' is-watched':''}" onclick="openDetail(${i.id}, '${mediaType}')">${img}<div class="card-badge">${mediaType==='tv'?'📺':''}</div><div class="card-info"><div class="card-title">${t}</div><div class="card-meta"><span>${y||'—'}</span><span class="card-rating" style="background:#444;font-size:0.65rem">${escapeHtml(i.character||label)}</span></div></div></div>`; 
         }).join('')}</div>`;
     }
 
@@ -22513,7 +22519,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         const container = $('musicResultsContainer'); 
         let html = `
             <div style="margin-bottom:20px; padding:16px; background:var(--bg-elevated); border-radius:10px; border:1px solid var(--border);">
-                <div style="font-weight:600; margin-bottom:10px; color:var(--music);">🔍 Rychlé vyhledávání "${query}" v:</div>
+                <div style="font-weight:600; margin-bottom:10px; color:var(--music);">🔍 Rychlé vyhledávání "${escapeHtml(query)}" v:</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                     <button class="music-card-btn music-db-btn discogs" onclick="openDBSearch('discogs')">Discogs</button>
                     <button class="music-card-btn music-db-btn allmusic" onclick="openDBSearch('allmusic')">AllMusic</button>
@@ -22536,7 +22542,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 setTimeout(() => loadArtistThumb(a.id, a.name, imgId), 100);
                 return `<div class="music-card" onclick="openArtistDetail('${a.id}', '${safeName}')">
                     <div id="${imgId}" class="card-image-placeholder" style="background: linear-gradient(135deg, rgba(255,107,107,0.2), var(--bg-card)); overflow:hidden; position:relative;">🎤</div>
-                    <div class="music-card-info"><div class="music-card-title">${a.name}</div><div class="music-card-meta">${[type, country, lifeSpan].filter(Boolean).join(' • ')}</div></div>
+                    <div class="music-card-info"><div class="music-card-title">${escapeHtml(a.name)}</div><div class="music-card-meta">${[type, country, lifeSpan].filter(Boolean).join(' • ')}</div></div>
                     <div class="music-card-actions">
                         <button class="music-card-btn" onclick="event.stopPropagation();openArtistDetail('${a.id}', '${safeName}')">ℹ️ Detail</button>
                         <button class="music-card-btn" onclick="event.stopPropagation();openYouTubeChannel('${safeName}')">🔍 YouTube</button>
@@ -22555,7 +22561,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 const safeArtistsInline = jsq(artists);
                 return `<div class="music-card" onclick="playOnYouTube('${safeArtistsInline} - ${safeTitle}')">
                     <div class="card-image-placeholder" style="background: linear-gradient(135deg, rgba(245,197,24,0.2), var(--bg-card));">🎵</div>
-                    <div class="music-card-info"><div class="music-card-title">${r.title}</div><div class="music-card-meta">${artists} ${duration ? `• ${duration}` : ''}</div></div>
+                    <div class="music-card-info"><div class="music-card-title">${escapeHtml(r.title)}</div><div class="music-card-meta">${artists} ${duration ? `• ${duration}` : ''}</div></div>
                 </div>`;
             }).join('')}</div>`;
         }
@@ -22570,7 +22576,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 setTimeout(() => loadReleaseCover(r.id, imgId), 200);
                 return `<div class="music-card" onclick="playOnYouTube('${safeArtists} - ${safeTitle} album')">
                     <div id="${imgId}" class="card-image-placeholder" style="background: linear-gradient(135deg, rgba(102,126,234,0.2), var(--bg-card)); overflow:hidden; position:relative;">💿</div>
-                    <div class="music-card-info"><div class="music-card-title">${r.title}</div><div class="music-card-meta">${artists} ${date ? `• ${date}` : ''}</div></div>
+                    <div class="music-card-info"><div class="music-card-title">${escapeHtml(r.title)}</div><div class="music-card-meta">${artists} ${date ? `• ${date}` : ''}</div></div>
                     <div class="music-card-actions">
                         <button class="music-card-btn" onclick="event.stopPropagation();playOnYouTube('${safeArtists} - ${safeTitle} album')">▶️ YouTube</button>
                         <button class="music-card-btn" title="Přehrát v externí aplikaci" onclick="event.stopPropagation();playMusicExternal('${safeArtists} - ${safeTitle} album')">📱</button>
@@ -22841,14 +22847,14 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             const country = artistData.country ? `🌍 ${artistData.country}` : '';
             const type = artistData.type ? artistData.type.charAt(0).toUpperCase() + artistData.type.slice(1) : '';
             const lifeSpan = artistData.life_span ? `${artistData.life_span.begin || ''}${artistData.life_span.end ? ' – ' + artistData.life_span.end : ' – nyní'}` : '';
-            const tags = (artistData.tags || []).slice(0, 8).map(t => `<span class="modal-genre">${t.name}</span>`).join('');
+            const tags = (artistData.tags || []).slice(0, 8).map(t => `<span class="modal-genre">${escapeHtml(t.name)}</span>`).join('');
             const genresDiv = tags ? `<div class="modal-genres">${tags}</div>` : '';
             const chips = [type, country, lifeSpan].filter(Boolean).map(c => `<div class="modal-chip"><b>🎵</b> ${c}</div>`).join('');
             const isCzechBio = bioSource.includes('🇨🇿');
             
             container.innerHTML = `
                 <button class="modal-back-btn" onclick="searchMusic()" style="margin-bottom:20px;">← Zpět na výsledky</button>
-                <h2 style="font-family: 'Playfair Display', serif; font-size: 1.6rem; margin-bottom: 16px; background: linear-gradient(135deg, #fff, var(--music)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">${artistData.name}</h2>
+                <h2 style="font-family: 'Playfair Display', serif; font-size: 1.6rem; margin-bottom: 16px; background: linear-gradient(135deg, #fff, var(--music)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">${escapeHtml(artistData.name)}</h2>
                 <div class="modal-chips">${chips}</div>${genresDiv}
                 <div class="person-tabs" style="margin: 20px 0;">
                     <button class="person-tab active" data-tab="artist-bio" onclick="switchArtistTab('bio')">📖 Biografie</button>
@@ -22939,7 +22945,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             ${images.map((img, idx) => `
                 <div class="gallery-item" style="aspect-ratio: ${img.type === 'profile' ? '3/4' : '1/1'}; cursor: pointer;" onclick="openArtistImageFullscreen(${idx})">
                     <img src="${img.url}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=placeholder>📷</div>'">
-                    <div style="position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,0.8); padding:6px; font-size:0.7rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${img.title}</div>
+                    <div style="position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,0.8); padding:6px; font-size:0.7rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(img.title)}</div>
                 </div>
             `).join('')}
         </div>`;
@@ -22967,7 +22973,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                             return `<div style="background:var(--bg-card); border-radius:8px; border:1px solid var(--border); overflow:hidden;">
                                 <div id="${coverId}" style="width:100%; aspect-ratio:1/1; background:linear-gradient(135deg,rgba(102,126,234,0.2),var(--bg-card)); display:flex; align-items:center; justify-content:center; font-size:2rem; overflow:hidden; position:relative;">💿</div>
                                 <div style="padding:8px;">
-                                    <div style="font-weight:600; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:0.85rem;" title="${album.title}">${album.title}</div>
+                                    <div style="font-weight:600; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:0.85rem;" title="${escapeHtml(album.title)}">${escapeHtml(album.title)}</div>
                                     <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${artists}</div>
                                     <div style="display:flex; gap:4px; flex-wrap:wrap;">
                                         <button class="music-card-btn" style="flex:1; min-width:60px; font-size:0.72rem;" onclick="playOnYouTube('${safeArtists} - ${safeAlbum}')">▶️ YT</button>
@@ -23218,7 +23224,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 <button onclick="nextArtistImage()" style="padding:10px 16px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;color:#fff;cursor:pointer;font-size:1.2rem;">→</button>
             </div>
             <img src="${img.url}" style="max-width:90%;max-height:80%;object-fit:contain;border-radius:8px;" id="artistFullscreenImg">
-            <div style="color:#fff;font-size:1rem;text-align:center;">${img.title}</div>
+            <div style="color:#fff;font-size:1rem;text-align:center;">${escapeHtml(img.title)}</div>
         `;
         document.body.appendChild(overlay);
         document.body.style.overflow = 'hidden';
@@ -24947,7 +24953,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             return `<div style="display:flex;gap:12px;padding:12px;background:var(--bg-card);border:1px solid var(--border);border-radius:12px;align-items:flex-start;cursor:pointer;" onclick="openDetailFromWatching(${it.id},'tv')">
                 ${poster}
                 <div style="flex:1;min-width:0;">
-                    <div style="font-weight:700;font-size:0.95rem;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.title}</div>
+                    <div style="font-weight:700;font-size:0.95rem;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</div>
                     <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:4px;">${it.year||'—'} · <span style="color:${statusColor};">${st.label}</span> · ${it.totalSeasons} sezón</div>
                     ${progressBar}
                     ${newEpBadge}
@@ -25095,7 +25101,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 return `<div style="display:flex;gap:12px;padding:12px;background:var(--bg-card);border:1px solid var(--border);border-radius:12px;align-items:flex-start;" onclick="openDetailFromWatching(${it.id},'movie')" style="cursor:pointer;">
                     ${poster}
                     <div style="flex:1;min-width:0;cursor:pointer;" onclick="openDetailFromWatching(${it.id},'movie')">
-                        <div style="font-weight:700;font-size:0.95rem;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.title}</div>
+                        <div style="font-weight:700;font-size:0.95rem;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</div>
                         <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:6px;">${it.year||'—'}${dateStr?' · Naposledy: '+dateStr:''}</div>
                         <div style="background:rgba(255,255,255,0.1);border-radius:4px;height:6px;overflow:hidden;"><div style="background:${pctColor};height:100%;border-radius:4px;width:${it.pct}%;transition:width 0.3s;"></div></div>
                         <div style="font-size:0.7rem;color:${pctColor};font-weight:700;margin-top:4px;">${it.pct}% dokoukaného${timeStr?' · '+timeStr:''}</div>
@@ -26194,7 +26200,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             html += `<div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin:4px 0 12px;">🎨 Tematické výběry</div>`;
             html += curated.map(sec => `
             <div data-thematic-name="${(sec.name||'').replace(/\"/g,'&quot;')}" style="margin-bottom:22px;">
-                <div style="font-weight:700;font-size:0.95rem;margin-bottom:10px;color:#fb923c;">${sec.emoji} ${sec.name}</div>
+                <div style="font-weight:700;font-size:0.95rem;margin-bottom:10px;color:#fb923c;">${sec.emoji} ${escapeHtml(sec.name)}</div>
                 <div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch;">
                     ${sec.items.map(it => `<div style="flex:0 0 118px;width:118px;">${cardHtml(it)}</div>`).join('')}
                     <div onclick="openThematicThemeFull(${sec.themeIndex})" style="flex:0 0 118px;width:118px;height:222px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;border:1px dashed rgba(251,146,60,0.5);border-radius:10px;color:#fb923c;background:rgba(251,146,60,0.06);">
@@ -26376,7 +26382,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         if(right) right.innerHTML = `<button class="modal-close-btn" onclick="closeThematicThemeFull()" title="Zpět na tematické seznamy" style="width:auto;padding:0 12px;border-radius:17px;font-size:0.85rem;">← Tematické seznamy</button><button class="modal-close-btn" onclick="closeModal()" title="Zavřít">✕</button>`;
         const body = $('thematicListsBody');
         if(body) body.innerHTML = `
-            <div style="font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:700;margin-bottom:14px;color:#fff;">${theme.emoji} ${theme.name} ${_thExportBtn('f1')}</div>
+            <div style="font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:700;margin-bottom:14px;color:#fff;">${theme.emoji} ${escapeHtml(theme.name)} ${_thExportBtn('f1')}</div>
             <div id="thematicFullGrid" class="results" style="grid-template-columns:repeat(2,1fr);gap:4px;padding:0;width:100%;"></div>
             <div id="thematicFullStatus" style="text-align:center;padding:16px;color:var(--text-muted);font-size:0.85rem;"></div>`;
         const sb = $('modalScrollBody');
@@ -26711,7 +26717,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 ${CURATED_THEMATIC_THEMES_2.map((t, idx) => `
                 <button data-thematic2-name="${(t.name||'').replace(/\"/g,'&quot;')}" onclick="openThematicThemeFull2(${idx})" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;padding:12px 10px;cursor:pointer;display:flex;align-items:center;gap:8px;text-align:left;">
                     <span style="font-size:1.3rem;flex-shrink:0;">${t.emoji}</span>
-                    <span style="font-size:0.8rem;font-weight:600;color:var(--text);line-height:1.25;">${t.name}</span>
+                    <span style="font-size:0.8rem;font-weight:600;color:var(--text);line-height:1.25;">${escapeHtml(t.name)}</span>
                 </button>`).join('')}
             </div>
         </div>`;
@@ -26812,7 +26818,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         const right = $('modalNavRight');
         if (right) right.innerHTML = `<button class="modal-close-btn" onclick="closeThematicThemeFull2()" title="Zpět na Tematické seznamy 2" style="width:auto;padding:0 12px;border-radius:17px;font-size:0.85rem;">← Tematické seznamy 2</button><button class="modal-close-btn" onclick="closeModal()" title="Zavřít">✕</button>`;
         $('modalScrollBody').innerHTML = `<div style="padding:16px;">
-            <div style="font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:700;margin-bottom:14px;color:#fff;">${theme.emoji} ${theme.name} ${_thExportBtn('f2')}</div>
+            <div style="font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:700;margin-bottom:14px;color:#fff;">${theme.emoji} ${escapeHtml(theme.name)} ${_thExportBtn('f2')}</div>
             <div id="thematic2FullGrid" class="results" style="grid-template-columns:repeat(2,1fr);gap:4px;padding:0;width:100%;"></div>
             <div id="thematic2FullStatus" style="text-align:center;padding:16px;color:var(--text-muted);font-size:0.85rem;"></div>
         </div>`;
@@ -26840,7 +26846,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         const right = $('modalNavRight');
         if (right) right.innerHTML = `<button class="modal-close-btn" onclick="closeThematicThemeFull2()" title="Zpět na Tematické seznamy 2" style="width:auto;padding:0 12px;border-radius:17px;font-size:0.85rem;">← Tematické seznamy 2</button><button class="modal-close-btn" onclick="closeModal()" title="Zavřít">✕</button>`;
         $('modalScrollBody').innerHTML = `<div style="padding:16px;">
-            <div style="font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:700;margin-bottom:14px;color:#fff;">${st.theme.emoji} ${st.theme.name} ${_thExportBtn('f2')}</div>
+            <div style="font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:700;margin-bottom:14px;color:#fff;">${st.theme.emoji} ${escapeHtml(st.theme.name)} ${_thExportBtn('f2')}</div>
             <div id="thematic2FullGrid" class="results" style="grid-template-columns:repeat(2,1fr);gap:4px;padding:0;width:100%;">${st.items.map(it => theme2CardHtml(it)).join('')}</div>
             <div id="thematic2FullStatus" style="text-align:center;padding:16px;color:var(--text-muted);font-size:0.85rem;"></div>
         </div>`;
@@ -27093,11 +27099,11 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
         const left = $('modalNavLeft'); if (left) left.innerHTML = '';
         const right = $('modalNavRight');
         const logo = st.logoPath ? `<img src="${IMG}w185${st.logoPath}" style="width:28px;height:28px;border-radius:6px;object-fit:cover;vertical-align:middle;margin-right:8px;">` : '';
-        if (right) right.innerHTML = `<button class="modal-close-btn" onclick="openStreamingProviderPicker(${st.providerId},'${jsq(st.name)}','${st.logoPath||''}')" title="Zpět" style="width:auto;padding:0 12px;border-radius:17px;font-size:0.85rem;">← ${st.name}</button><button class="modal-close-btn" onclick="closeModal()" title="Zavřít">✕</button>`;
+        if (right) right.innerHTML = `<button class="modal-close-btn" onclick="openStreamingProviderPicker(${st.providerId},'${jsq(st.name)}','${st.logoPath||''}')" title="Zpět" style="width:auto;padding:0 12px;border-radius:17px;font-size:0.85rem;">← ${escapeHtml(st.name)}</button><button class="modal-close-btn" onclick="closeModal()" title="Zavřít">✕</button>`;
         const label = st.type === 'mixed' ? (st.originCountry === 'CZ' ? '🇨🇿 Česká tvorba' : '🇸🇰 Slovenská tvorba') : (st.type === 'movie' ? 'Filmy' : 'Seriály');
         $('modalScrollBody').innerHTML = `
             <div style="padding:16px;">
-                <div style="display:flex;align-items:center;font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:700;color:#fff;margin-bottom:14px;">${logo}${st.name} · ${label}</div>
+                <div style="display:flex;align-items:center;font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:700;color:#fff;margin-bottom:14px;">${logo}${escapeHtml(st.name)} · ${label}</div>
                 <div id="streamFullGrid" class="results" style="grid-template-columns:repeat(2,1fr);gap:4px;padding:0;width:100%;">${st.items.map(it => streamCardHtml(it)).join('')}</div>
                 <div id="streamFullStatus" style="text-align:center;padding:16px;color:var(--text-muted);font-size:0.85rem;"></div>
             </div>`;
@@ -27167,7 +27173,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             body.innerHTML = memberships.map(l => `
                 <div style="padding:12px;border-radius:8px;border:1px solid ${l.inList?'#1db954':'var(--border)'};margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;background:${l.inList?'rgba(29,185,84,0.08)':'transparent'};">
                     <div>
-                        <div style="font-weight:600;">${l.name}</div>
+                        <div style="font-weight:600;">${escapeHtml(l.name)}</div>
                         <div style="font-size:0.75rem;color:var(--text-muted);">${l.item_count||0} položek</div>
                     </div>
                     <button id="listBtn_${l.ids.trakt}" onclick="toggleTraktListItem('${l.ids.trakt}',${tmdbId},'${type}',${l.inList},this)" style="padding:6px 14px;border-radius:20px;border:1px solid ${l.inList?'var(--accent)':'#1db954'};background:${l.inList?'rgba(229,9,20,0.15)':'rgba(29,185,84,0.15)'};color:${l.inList?'var(--accent)':'#1db954'};cursor:pointer;font-size:0.8rem;font-weight:600;white-space:nowrap;">
@@ -27386,7 +27392,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
                 state.genres = data.genres || [];
                 const sel = $('genre-select');
                 if (sel) {
-                    sel.innerHTML = '<option value="">Všechny žánry</option>' + state.genres.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
+                    sel.innerHTML = '<option value="">Všechny žánry</option>' + state.genres.map(g=>`<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('');
                     sel.value = String(genreId);
                 }
             }).catch(() => {});
@@ -31312,7 +31318,7 @@ function _hockeyRender() {
     sections.forEach(sec => {
         const items = rows.map((r, i) => ({ r, i })).filter(x => sec.f(x.r));
         if (!items.length) return; any = true;
-        html += `<div style="font-weight:700;font-size:0.9rem;color:${sec.color};margin:14px 0 8px;">${sec.title} <span style="color:var(--text-muted);font-weight:400;font-size:0.75rem;">(${items.length})</span></div>`;
+        html += `<div style="font-weight:700;font-size:0.9rem;color:${sec.color};margin:14px 0 8px;">${escapeHtml(sec.title)} <span style="color:var(--text-muted);font-weight:400;font-size:0.75rem;">(${items.length})</span></div>`;
         items.forEach(({ r, i }) => {
             const live = r.st <= now;
             const tm = live ? 'do ' + t(r.en) : (r.st > endToday ? 'zítra ' : '') + t(r.st) + '–' + t(r.en);
@@ -36291,7 +36297,7 @@ function renderCollections(colls) {
                     ${img ? `<img src="${IMG}w342${img}" loading="lazy">` : `<div class="coll-item-ph">📦</div>`}
                     <button id="collFavBtn-${c.id}" class="coll-fav-btn" onclick="toggleCollFav(${c.id},'${safeName}','${img||''}',event)">${faved?'❤️':'🤍'}</button>
                     <div class="coll-item-info">
-                        <div class="coll-item-name">${c.name||'?'}</div>
+                        <div class="coll-item-name">${escapeHtml(c.name||'?')}</div>
                         ${count ? `<div class="coll-item-count">📦 ${count} filmů</div>` : ''}
                     </div>
                 </div>`;
@@ -36309,7 +36315,7 @@ function renderCollections(colls) {
                 ${img ? `<img src="${IMG}w342${img}" loading="lazy">` : `<div class="coll-item-ph">📦</div>`}
                 <button id="collFavBtn-${c.id}" class="coll-fav-btn" onclick="toggleCollFav(${c.id},'${safeName}','${img||''}',event)">${faved?'❤️':'🤍'}</button>
                 <div class="coll-item-info">
-                    <div class="coll-item-name">${c.name||'?'}</div>
+                    <div class="coll-item-name">${escapeHtml(c.name||'?')}</div>
                     ${count ? `<div class="coll-item-count">📦 ${count} filmů</div>` : ''}
                 </div>
             </div>`;
@@ -37948,7 +37954,7 @@ function renderRadioGrid() {
             ${radioIsFav(r) && radioState.country !== 'fav' ? '<span class="rp-star">⭐</span>' : ''}
             ${_radioBrokenMark(r) ? '<span style="position:absolute;top:4px;left:6px;font-size:14px;">' + _radioBrokenMark(r) + '</span>' : ''}
             <div class="radio-item-emoji">${r.emoji}</div>
-            <div class="radio-item-name">${r.name}</div>
+            <div class="radio-item-name">${escapeHtml(r.name)}</div>
             <div class="radio-item-genre">${r.genre}</div>
         </div>`).join('');
     _radioBindLongPress();
@@ -38839,7 +38845,7 @@ function renderIvysilaniTab(tab) {
             </div>
 
             <div style="padding-top:14px;border-top:1px solid var(--border);">
-                <a href="${cat.baseUrl}" target="_blank" class="ivysilani-sync-btn" style="text-decoration:none;display:inline-block;">🌐 Celý katalog ${cat.name} na iVysílání</a>
+                <a href="${cat.baseUrl}" target="_blank" class="ivysilani-sync-btn" style="text-decoration:none;display:inline-block;">🌐 Celý katalog ${escapeHtml(cat.name)} na iVysílání</a>
             </div>`;
         }
     }
@@ -39714,14 +39720,14 @@ function renderIprimaTab(tab) {
             </div>`;
 
             if (dbItems.length > 0) {
-                html += `<div class="iprima-section-title">📚 Populární ${cat.name}</div>`;
+                html += `<div class="iprima-section-title">📚 Populární ${escapeHtml(cat.name)}</div>`;
                 html += `<div class="iprima-grid">`;
                 dbItems.forEach(item => { html += _iprimaCard(item); });
                 html += `</div>`;
             }
 
             html += `<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
-                <a href="${cat.baseUrl}" target="_blank" class="iprima-sync-btn" style="text-decoration:none;display:inline-block;">🌐 Celý katalog ${cat.name} na iPrima</a>
+                <a href="${cat.baseUrl}" target="_blank" class="iprima-sync-btn" style="text-decoration:none;display:inline-block;">🌐 Celý katalog ${escapeHtml(cat.name)} na iPrima</a>
                 <button onclick="iprimaFetchLive('${tab}')" id="iprimaFetchBtn_${tab}" style="margin-left:8px;padding:9px 16px;background:rgba(227,6,19,0.15);border:1px solid rgba(255,32,48,0.4);border-radius:10px;color:#ff8080;cursor:pointer;font-size:0.82rem;font-weight:600;transition:0.2s;" onmouseover="this.style.background='rgba(227,6,19,0.3)'" onmouseout="this.style.background='rgba(227,6,19,0.15)'">🔄 Načíst aktuální z iPrima</button>
             </div>
             <div id="iprimaLiveResults_${tab}" style="margin-top:12px;"></div>`;
@@ -39795,7 +39801,7 @@ async function iprimaFetchLive(tab) {
         if (found.length === 0) {
             container.innerHTML = `<div style="padding:12px 0;font-size:0.82rem;color:var(--text-muted);text-align:center;">
                 ⚠️ Nepodařilo se automaticky načíst obsah (iPrima blokuje roboty).<br>
-                <a href="${targetUrl}" target="_blank" style="color:var(--iprima-light);text-decoration:none;margin-top:8px;display:inline-block;">→ Otevřít ${cat.name} přímo na iPrima</a>
+                <a href="${targetUrl}" target="_blank" style="color:var(--iprima-light);text-decoration:none;margin-top:8px;display:inline-block;">→ Otevřít ${escapeHtml(cat.name)} přímo na iPrima</a>
             </div>`;
         } else {
             container.innerHTML = `
@@ -41897,7 +41903,7 @@ function renderDList() {
       <div style="cursor:pointer;display:flex;gap:12px;flex:1;min-width:0;" onclick="window._openDetailFromD(${item.tmdbId},'${item.type}')">
         ${poster}
         <div style="flex:1;min-width:0;">
-          <div style="font-weight:700;font-size:0.95rem;margin-bottom:2px;">${item.title} <span style="color:var(--text-muted);font-weight:400;font-size:0.85rem;">(${item.year||''})</span></div>
+          <div style="font-weight:700;font-size:0.95rem;margin-bottom:2px;">${escapeHtml(item.title)} <span style="color:var(--text-muted);font-weight:400;font-size:0.85rem;">(${item.year||''})</span></div>
           ${item.comment ? `<div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:6px;line-height:1.4;">"${item.comment}"</div>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px;">${tags}</div>
           <div style="font-size:0.75rem;color:#666;">👤 ${item.nickname||'Anonym'} · ${date}</div>
@@ -41994,7 +42000,7 @@ window._editDoporuceni = function(docId) {
         <span style="font-weight:700;font-size:1rem;color:var(--gold);">✏️ Upravit doporučení</span>
         <button onclick="document.getElementById('_dEditOverlay').remove()" style="background:none;border:1px solid #444;color:#fff;width:30px;height:30px;border-radius:50%;cursor:pointer;">✕</button>
       </div>
-      <div style="font-size:0.85rem;color:#aaa;margin-bottom:12px;">${item.title} (${item.year||''})</div>
+      <div style="font-size:0.85rem;color:#aaa;margin-bottom:12px;">${escapeHtml(item.title)} (${item.year||''})</div>
       <label style="font-size:0.78rem;color:#888;display:block;margin-bottom:4px;">Komentář</label>
       <input id="_dEditComment" value="${(item.comment||'').replace(/"/g,'&quot;')}" placeholder="Komentář…" style="width:100%;background:#2a2a2a;border:1px solid #444;border-radius:8px;color:#fff;padding:9px 12px;font-size:0.88rem;margin-bottom:12px;box-sizing:border-box;">
       <label style="font-size:0.78rem;color:#888;display:block;margin-bottom:4px;">Štítky (oddělené čárkou)</label>
@@ -44225,7 +44231,7 @@ Vrať POUZE validní JSON (žádný markdown):
         ${card(s2, d.title2||f2, 2)}
       </div>
       ${(d.categories||[]).map(c=>`<div style="background:#1a1a1a;border-radius:10px;padding:12px;margin-bottom:8px;border:1px solid #2a2a2a;">
-        <div style="font-weight:700;color:#fb7185;font-size:0.8rem;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">${c.name}</div>
+        <div style="font-weight:700;color:#fb7185;font-size:0.8rem;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">${escapeHtml(c.name)}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <div style="color:#ddd;font-size:0.8rem;line-height:1.4;">${c.v1}</div>
           <div style="color:#ddd;font-size:0.8rem;line-height:1.4;">${c.v2}</div>
@@ -44753,7 +44759,7 @@ function calRenderDayRow(e) {
   return `<div ${clickable ? `onclick="calOpenItemDetail('${openId}','${openType}')"` : ''} style="display:flex;gap:10px;align-items:center;padding:10px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;margin-bottom:8px;${clickable ? 'cursor:pointer;' : ''}">
     ${poster ? `<img src="${poster}" style="width:40px;height:60px;object-fit:cover;border-radius:6px;flex-shrink:0;">` : `<div style="width:40px;height:60px;background:#242424;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.1rem;">${e.kind === 'episode' ? '📺' : e.kind === 'show' ? '📺' : '🎬'}</div>`}
     <div style="flex:1;min-width:0;">
-      <div style="font-weight:600;font-size:0.9rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.title || 'Neznámý titul'}${e.year ? ` <span style="color:#666;font-weight:400;">(${e.year})</span>` : ''}</div>
+      <div style="font-weight:600;font-size:0.9rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(e.title || 'Neznámý titul')}${e.year ? ` <span style="color:#666;font-weight:400;">(${e.year})</span>` : ''}</div>
       ${epLabel}
       <div style="color:#666;font-size:0.7rem;margin-top:2px;">🕓 ${timeStr}</div>
     </div>
@@ -44953,7 +44959,7 @@ async function loadTentoDen() {
           <div style="font-weight:700;font-size:0.9rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${title}</div>
           <div style="font-size:0.75rem;color:#63cab7;margin-top:3px;">${year} ${ago}</div>
           <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">${isTv?'📺 Seriál':'🎬 Film'} &nbsp;⭐ ${rating}</div>
-          ${item.overview ? `<div style="font-size:0.75rem;color:#999;margin-top:5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${item.overview}</div>` : ''}
+          ${item.overview ? `<div style="font-size:0.75rem;color:#999;margin-top:5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(item.overview)}</div>` : ''}
         </div>
       </div>`;
     }).join('');
