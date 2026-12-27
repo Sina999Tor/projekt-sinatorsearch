@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-27i">
+<meta name="sinator-version" content="2026-12-27j">
 <script>/* Cizí text do innerHTML jen přes escapeHtml (už zapsané entity nezdvojí) */
 function escapeHtml(v){return String(v==null?'':v).replace(/&(?!#?\w+;)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 </script>
@@ -8604,6 +8604,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-27j', date: '27. 12. 2026', items: [
+        { text: '📺 Seznam kanálů v přehrávači pouští i zapamatovaný zdroj a už nezůstane prázdný' }
+    ]},
     { version: '2026-12-27i', date: '27. 12. 2026', items: [
         { text: '⏳ Přehrávač ukazuje načítání vyrovnávací paměti (v APK potřebuje nové sestavení)' }
     ]},
@@ -34678,25 +34681,32 @@ window.tvWebClose = tvWebClose;
 /* Seznam kanálů (ze stejné záložky jako spuštěný) s programem na nejbližší hodiny pro nativní přehrávač */
 function tvNativeList(url) {
     const adult = window._store.getItem('sinator_adult_content') === 'true';
-    let list = tvState.channels || [];
-    if (!list.some(c => c.url === url)) {
+    const prefOf = c => tvSrcPrefGet(c.name) || tvSrcPrefGet(tvDisplayName(c.name));
+    const own = tvState.channels || [];
+    let list = own;
+    // zapamatovaný zdroj může být z jiného seznamu, kanál ale patří do toho právě otevřeného
+    if (!list.some(c => c.url === url || prefOf(c) === url)) {
         const other = (window._tvSrcAllLists ? window._tvSrcAllLists(false) : []).find(L => (L.list || []).some(c => c && c.url === url));
         if (other) list = other.list;
     } else {
         const group = TV_GROUPS.find(g => g.id === tvState.activeGroup);
         const inGroup = group ? list.filter(c => group.match(c)) : [];
-        if (inGroup.some(c => c.url === url)) list = inGroup;
+        if (inGroup.some(c => c.url === url || prefOf(c) === url)) list = inGroup;
     }
     // stejné seskupení jako dlaždice: jeden kanál = jedna položka, bez vypnutých a nefunkčních
-    const usable = list.filter(c => c && /^https?:\/\//i.test(c.url || '') && (adult || !isAdultChannel(c)));
-    const grouped = tvGroupChannels(tvSortChannels(usable));
-    const entries = grouped.shown.concat(grouped.noLogo);
+    const build = l => {
+        const g = tvGroupChannels(tvSortChannels(l.filter(c => c && /^https?:\/\//i.test(c.url || '') && (adult || !isAdultChannel(c)))));
+        return g.shown.concat(g.noLogo);
+    };
+    let entries = build(list);
+    // zdroj ze skrytého / zablokovaného seznamu by dal prázdný seznam kanálů
+    if (!entries.length && list !== own) entries = build(own);
     const epg = tvState.epgData || {}, now = Date.now();
     return entries.slice(0, 800).map(entry => {
         const c = entry.ch;
         const urls = [c].concat(entry.alts || []).filter(v => v && !tvUrlOff(v) && /^https?:\/\//i.test(v.url || '')).map(v => v.url);
-        const pref = tvSrcPrefGet(c.name);
-        if (pref && urls.includes(pref)) urls.unshift(pref);
+        const pref = prefOf(c);
+        if (pref && /^https?:\/\//i.test(pref)) urls.unshift(pref);   // i stream z jiného kanálu, stejně jako dlaždice
         if (urls.includes(url)) urls.unshift(url);   // právě spuštěný zdroj první
         const sources = [...new Set(urls)];
         let progs = null;
@@ -34707,7 +34717,7 @@ function tvNativeList(url) {
         } catch (e) {}
         const e = (progs || []).filter(p => +p.end > now && +p.start < now + 12 * 3600000)
             .sort((a, b) => a.start - b.start).slice(0, 8).map(p => [+p.start, +p.end, String(p.title || '')]);
-        return { n: tvDisplayName(c.name), u: sources[0] || c.url, a: sources.slice(1, 6), l: String(entry._logo || c.logo || ''), e };
+        return { n: tvDisplayName(c.name), u: sources[0] || c.url, a: sources.slice(1, 12), l: String(entry._logo || c.logo || ''), e };
     });
 }
 
