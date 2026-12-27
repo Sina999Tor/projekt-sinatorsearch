@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-27p">
+<meta name="sinator-version" content="2026-12-27r">
 <script>/* Cizí text do innerHTML jen přes escapeHtml (už zapsané entity nezdvojí) */
 function escapeHtml(v){return String(v==null?'':v).replace(/&(?!#?\w+;)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 </script>
@@ -8604,6 +8604,13 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-27r', date: '27. 12. 2026', items: [
+        { text: '⚡ Přímé spuštění je nově zapnuté všem (PWA, web, mobil i TV), vypnout jde v nastavení „Tlačítko Přehrát“' }
+    ]},
+    { version: '2026-12-27q', date: '27. 12. 2026', items: [
+        { text: '🎯 Přímé spuštění vybírá stream podle rychlosti internetu a displeje zařízení' },
+        { text: '🐢 Když se video seká, přehrávač sám přejde na menší stream od stejného času (v APK potřebuje nové sestavení)' }
+    ]},
     { version: '2026-12-27p', date: '27. 12. 2026', items: [
         { text: '📊 Přehrávač ukazuje zásobu v paměti, rychlost stahování a kolik soubor potřebuje (potřebuje nové APK)' }
     ]},
@@ -46799,9 +46806,12 @@ window.addEventListener('load', function() {
     return {url:url,label:label};
   };
   // stahuje 8 s ze 3 spojení najednou; první 1,5 s (rozjezd) se nepočítá
-  async function measureSpeed(progress){
+  /* jednorázově zapne přímé spuštění všem; pozdější vypnutí už zůstane */
+  try{ if(!localStorage.getItem('sinator_ws_auto_all')){ localStorage.setItem('sinator_ws_auto','1'); localStorage.setItem('sinator_ws_auto_all','1'); } }catch(x){}
+  window.sinMeasureSpeed=measureSpeed;
+  async function measureSpeed(progress,dur){
     var ac=new AbortController(), t0=performance.now(), bytes=0, from=0, base=0, result=0;
-    var timer=setTimeout(function(){ac.abort()},8000);
+    var timer=setTimeout(function(){ac.abort()},dur||8000);
     async function pull(){
       while(!ac.signal.aborted){
         var r=await fetch('https://speed.cloudflare.com/__down?bytes=10000000&r='+Math.random(),{cache:'no-store',signal:ac.signal});
@@ -46829,8 +46839,9 @@ window.addEventListener('load', function() {
     h+='<div class="settings-section"><span class="settings-label">▶️ Tlačítko Přehrát</span>'+
        '<div style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;line-height:1.5;">Vyber zdroj, který se spustí tlačítkem <b>▶️ Přehrát</b> u filmu, seriálu i epizod. Vždy je zapnutý právě jeden — výchozí je Sinator player.</div>'+
        '<label style="display:flex;align-items:center;gap:10px;margin-top:12px;font-size:0.88rem;cursor:pointer;"><input type="checkbox" id="psFloatChk" style="width:20px;height:20px;flex-shrink:0;"'+(getFloat()?' checked':'')+'><span>🪟 Spustit v plovoucím okně</span></label>'+
-       '<label style="display:flex;align-items:center;gap:10px;margin:12px 0;font-size:0.88rem;cursor:pointer;"><input type="checkbox" id="psAutoChk" style="width:20px;height:20px;flex-shrink:0;"'+(localStorage.getItem('sinator_ws_auto')==='1'?' checked':'')+'><span>⚡ Přímé spuštění (sám vybere stream s CZ dabingem)</span></label>'+
+       '<label style="display:flex;align-items:center;gap:10px;margin:12px 0;font-size:0.88rem;cursor:pointer;"><input type="checkbox" id="psAutoChk" style="width:20px;height:20px;flex-shrink:0;"'+(localStorage.getItem('sinator_ws_auto')!=='0'?' checked':'')+'><span>⚡ Přímé spuštění (sám vybere stream s CZ dabingem)</span></label>'+
       '<div style="font-size:0.72rem;color:var(--text-muted);margin:-6px 0 8px;line-height:1.4;">Platí pro Sinator player: tlačítko Přehrát i povel „spusť“ pro AI agenta. Když CZ dabing nenajde, nechá výběr na tobě.</div>'+
+      '<label style="display:flex;align-items:center;gap:10px;margin:12px 0;font-size:0.88rem;cursor:pointer;"><input type="checkbox" id="psSmartChk" style="width:20px;height:20px;flex-shrink:0;"'+(localStorage.getItem('sinator_ws_smart')!=='0'?' checked':'')+'><span>🎯 Podle rychlosti a zařízení (při sekání přejde na menší stream)</span></label>'+
       '<label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.88rem;margin-bottom:10px;"><span>⭐ Preferovat streamy z</span><select id="psPref" style="padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:1rem;">'+[['hs','Hellspy (HS)'],['ws','Webshare (WS)'],['both','Obojí']].map(function(o){return '<option value="'+o[0]+'"'+((localStorage.getItem('sinator_ws_pref')||'hs')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>'+
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.88rem;margin-bottom:4px;"><span>📦 Max. velikost streamu (GB)</span><input type="text" inputmode="decimal" id="psMaxGb" placeholder="neomezené" value="'+esc(localStorage.getItem('sinator_ws_maxgb')||'')+'" style="width:110px;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:1rem;"><button type="button" class="settings-btn-small" id="psMaxAny">∞ Neomezené</button></div>'+
       '<button type="button" class="settings-btn-small" id="psSpeed" style="margin:4px 0 6px;">🚀 Změřit rychlost a nastavit limit</button><div id="psSpeedOut" style="font-size:0.8rem;margin-bottom:8px;line-height:1.4;"></div>'+
@@ -46854,6 +46865,7 @@ window.addEventListener('load', function() {
       };
     });
     $('psAutoChk').onchange=function(){try{localStorage.setItem('sinator_ws_auto',this.checked?'1':'0')}catch(x){} toast(this.checked?'⚡ Přímé spuštění zapnuto':'⚡ Přímé spuštění vypnuto');};
+    $('psSmartChk').onchange=function(){try{localStorage.setItem('sinator_ws_smart',this.checked?'1':'0')}catch(x){} toast(this.checked?'🎯 Výběr podle rychlosti zapnut':'🎯 Výběr podle rychlosti vypnut');};
     var saveMax=function(v){var n=parseFloat(String(v).replace(',','.'));n=n>0?String(n):'';try{localStorage.setItem('sinator_ws_maxgb',n); localStorage.removeItem('sinator_ws_maxauto')}catch(x){} $('psMaxGb').value=n; toast(n?'📦 Přímé spuštění: max '+n+' GB':'📦 Velikost neomezená');};
     $('psMaxGb').onchange=function(){saveMax(this.value)}; $('psMaxAny').onclick=function(){saveMax('')};
     $('psSpeed').onclick=async function(){
@@ -58282,11 +58294,11 @@ setInterval(tick,500);
     if(pref('sinator_ws_open','own')==='vlc'){ stopWeb(); toVlc(c.url,c.name); return; }
     var eng=$('wsEng').value;
     if(eng!=='web'&&hasNative()){ stopWeb(); try{
-      if(window.SinBridge.setSources) window.SinBridge.setSources(JSON.stringify(lastList.slice(0,40).map(function(i){ var au=auCache[i.id], l=au&&au.length?au:langs(i.name).dub; return {id:String(i.id),name:i.name,info:(i.src==='hs'?'Hellspy':'Webshare')+(l.length?' · '+l.join('/'):'')+' · '+size(i.size)}; })),String(playSel),String(Math.round(resumeMs)));
+      if(window.SinBridge.setSources) window.SinBridge.setSources(JSON.stringify(lastList.slice(0,40).map(function(i){ var au=auCache[i.id], l=au&&au.length?au:langs(i.name).dub; return {id:String(i.id),auto:smartOn(),name:i.name,info:(i.src==='hs'?'Hellspy':'Webshare')+(l.length?' · '+l.join('/'):'')+' · '+size(i.size)}; })),String(playSel),String(Math.round(resumeMs)));
       resumeMs=0; window.SinBridge.playNative(c.url,c.name,eng); }catch(e){ msg('❌ Nativní přehrávač se nespustil.'); } return; }
     if(!c.web&&/\.(avi|wmv|flv|mpe?g|m2ts|ts|vob|divx)$/i.test(c.name)){ msg(c.name+' — tenhle formát webový přehrávač neumí, přepni na VLC.'); return; }
     var v=$('wsVideo'), at=resumeMs/1000; resumeMs=0; v.style.display='block'; v.src=c.web||c.url; swapBtn(true);
-    if(at>0) v.addEventListener('loadedmetadata',function(){ v.currentTime=at; },{once:true}); if(window.sinIosControls) window.sinIosControls(v,c); v.play().catch(function(){});
+    if(at>0) v.addEventListener('loadedmetadata',function(){ v.currentTime=at; },{once:true}); if(window.sinIosControls) window.sinIosControls(v,c); v.play().catch(function(){ msg('▶️ Prohlížeč nepustil video sám, klepni na přehrát.'); });
   }
   function context(q){
     var m=/^(.*?)\s+S(\d{1,2})E(\d{1,3})\s*$/i.exec(q||''), base=m?m[1].trim():String(q||'').trim();
@@ -58297,6 +58309,43 @@ setInterval(tick,500);
     ctx.tv=tv; $('wsMovie').classList.toggle('on',!tv); $('wsTv').classList.toggle('on',tv);
     $('wsEpBox').style.display=tv?'flex':'none';
   }
+  /* 🎯 výběr podle sítě a zařízení */
+  function smartOn(){return pref('sinator_ws_smart','1')!=='0'}
+  function netType(){var c=navigator.connection; return (c&&c.type)||'?'}
+  function noteMbps(v){ if(v>0) setPref('sinator_net',JSON.stringify({v:v,t:Date.now(),k:netType()})); }
+  async function netMbps(){
+    try{ var o=JSON.parse(pref('sinator_net','null')); if(o&&o.k===netType()&&Date.now()-o.t<18e5) return o.v; }catch(e){}
+    if(!window.sinMeasureSpeed) return 0;
+    try{ var v=await window.sinMeasureSpeed(function(x){ msg('🚀 Měřím rychlost… '+x.toFixed(0)+' Mbit/s'); },4500); noteMbps(v); return v; }catch(e){ return 0; }
+  }
+  /* 4K / Dolby Vision jen na velkém displeji; AV1 jen když ho zařízení umí */
+  function devOk(name){
+    var n=norm(name), px=Math.max(screen.width,screen.height)*(window.devicePixelRatio||1);
+    if(px<3000&&/\b(2160p|4k|uhd|dv|dovi|dolby vision)\b/.test(n)) return false;
+    if(/\bav1\b/.test(n)&&!document.createElement('video').canPlayType('video/mp4; codecs="av01.0.08M.08"')) return false;
+    return true;
+  }
+  async function runtime(c){
+    var h=c.hit, key=(window._store&&window._store.getItem('sinator_tmdb_api_key'))||pref('sinator_tmdb_api_key',''), def=c.tv?2700:7200;
+    if(!h||!h.id||!key) return def;
+    try{
+      var r=await fetch('https://api.themoviedb.org/3/'+(c.tv?'tv/'+h.id+'/season/'+c.s+'/episode/'+c.e:'movie/'+h.id)+'?api_key='+encodeURIComponent(key),{signal:AbortSignal.timeout(4000)});
+      return ((await r.json()).runtime||0)*60||def;
+    }catch(e){ return def; }
+  }
+  function need(i,sec){return i.size*8/sec/1e6}
+  function isCz(i){var a=auCache[i.id]; return (a&&a.length?a:langs(i.name).dub).indexOf('CZ')>=0}
+  /* volá APK / webový přehrávač, když se video seká: menší stream od stejného času */
+  var slowBusy=false;
+  window.sinSlowStream=async function(id,ms,durMs,mbps){
+    var cur=lastList.filter(function(x){return String(x.id)===String(id)})[0]; if(!cur||!$('wsPlayer')||slowBusy) return;
+    slowBusy=true; noteMbps(mbps);
+    var ep=epKey(cur), cz=isCz(cur), sec=durMs/1000||7200;
+    var c=lastList.filter(function(i){return i.size>0&&i.size<cur.size*0.8&&epKey(i)===ep&&(!cz||isCz(i))&&devOk(i.name)}).sort(function(a,b){return b.size-a.size});
+    var i=c.filter(function(x){return need(x,sec)<=mbps*0.75})[0]||c[c.length-1]||cur;
+    if(i!==cur&&typeof showToast==='function') showToast('🐢 Pomalé připojení, přepínám na '+size(i.size));
+    try{ await window.sinSwitchStream(i.id,ms); }finally{ slowBusy=false; }
+  };
   /* ⚡ přímé spuštění: první přesný výsledek s CZ dabingem (zvukové stopy, jinak název souboru) */
   async function autoPick(my,good,c){
     if(!good.length) return;
@@ -58307,6 +58356,17 @@ setInterval(tick,500);
     var fav=pref('sinator_ws_pref','hs'), asked=0;   /* preferovaný zdroj jde první, ostatní jsou záloha */
     if(fav!=='both') good=good.filter(function(i){return (i.src==='hs')===(fav==='hs')}).concat(good.filter(function(i){return (i.src==='hs')!==(fav==='hs')}));
     var s0=seq, tries=0;
+    if(!hasNative()&&pref('sinator_ws_open','own')!=='vlc') good=good.filter(function(i){return i.src==='hs'||!/\.(avi|wmv|flv|mpe?g|m2ts|ts|vob|divx)$/i.test(i.name)});
+    if(smartOn()){
+      msg('🚀 Zjišťuji rychlost připojení…');
+      var both=await Promise.all([netMbps(),runtime(c)]);
+      if(my!==sseq||seq!==s0||!$('wsPlayer')) return;
+      var dev=good.filter(function(i){return devOk(i.name)}); if(dev.length) good=dev;
+      if(both[0]){
+        var fits=function(i){return i.size>0&&need(i,both[1])<=both[0]*0.65};
+        good=good.filter(fits).concat(good.filter(function(i){return !fits(i)}).sort(function(a,b){return (a.size||1e15)-(b.size||1e15)}));
+      }
+    }
     function gone(){ return my!==sseq||seq!==s0||!$('wsPlayer'); }
     msg('⚡ Vybírám stream s CZ dabingem…');
     for(var n=0;n<good.length&&tries<3;n++){
@@ -58329,7 +58389,7 @@ setInterval(tick,500);
     var q=$('wsQ').value.trim(), list=$('wsList'); if(!q) return;
     rzShow();
     var my=++sseq, hit=norm(q)===norm(ctx.title)?ctx.hit:null, pad=function(v){return ('0'+v).slice(-2)};
-    var c={tv:ctx.tv,s:+$('wsS').value||0,e:+$('wsE').value||0,year:hit&&+hit.year||0,
+    var c={hit:hit,tv:ctx.tv,s:+$('wsS').value||0,e:+$('wsE').value||0,year:hit&&+hit.year||0,
       names:[q].concat(hit?[hit.orig]:[]).filter(function(v,i,a){return v&&a.map(norm).indexOf(norm(v))===i})};
     var queries=[];
     c.names.forEach(function(n){
@@ -58365,7 +58425,7 @@ setInterval(tick,500);
         .sort(function(a,b){ return (c.tv?epKey(a)-epKey(b):0)||b.sc-a.sc||b.size-a.size });
       render(good,all);
       if(warn) $('wsMsg').textContent+=warn;
-      if(auto===true&&pref('sinator_ws_auto','0')==='1') await autoPick(my,good,c);
+      if(auto===true&&pref('sinator_ws_auto','1')==='1') await autoPick(my,good,c);
       else if(good.length>1) rank(my,good,all,c,hit);
     }catch(e){ if(my===sseq) msg('❌ '+e.message) }
   }
@@ -58585,7 +58645,16 @@ setInterval(tick,500);
     $('wsS').onchange=$('wsE').onchange=search; $('wsGo').onclick=search; $('wsX').onclick=close; $('wsSwap').onclick=pickStream;
     $('wsQ').onkeydown=function(e){if(e.key==='Enter')search()};
     (function(v){
-      var last='';
+      var last='', slowT=0;
+      v.addEventListener('playing',function(){ clearTimeout(slowT); slowT=0; });
+      v.addEventListener('emptied',function(){ clearTimeout(slowT); slowT=0; });
+      v.addEventListener('waiting',function(){
+        if(slowT||!smartOn()||v.currentTime<5) return;
+        slowT=setTimeout(function(){ slowT=0;
+          var cur=lastList.filter(function(x){return String(x.id)===String(playSel)})[0], d=v.duration;
+          if(cur&&d>0&&v.readyState<3&&!v.paused) window.sinSlowStream(cur.id,Math.round(v.currentTime*1000),d*1000,need(cur,d)*0.7);
+        },12000);
+      });
       function wait(){ var m=$('wsMsg'); if(!v.getAttribute('src')||!m||m.children.length) return; if(m.textContent.indexOf('⏳')!==0) last=m.textContent; msg('⏳ Načítám vyrovnávací paměť…'); }
       function done(){ var m=$('wsMsg'); if(m&&m.textContent.indexOf('⏳')===0) msg(last); }
       v.onloadstart=v.onwaiting=wait; v.onplaying=v.oncanplay=done;
