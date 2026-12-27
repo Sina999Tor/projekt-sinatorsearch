@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-27m">
+<meta name="sinator-version" content="2026-12-27n">
 <script>/* Cizí text do innerHTML jen přes escapeHtml (už zapsané entity nezdvojí) */
 function escapeHtml(v){return String(v==null?'':v).replace(/&(?!#?\w+;)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 </script>
@@ -8604,6 +8604,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-27n', date: '27. 12. 2026', items: [
+        { text: '⌨️ Menší TV klávesnice bez háčků a s přepínačem na speciální znaky' }
+    ]},
     { version: '2026-12-27m', date: '27. 12. 2026', items: [
         { text: '✅ V okně se streamy jde titul rovnou označit jako shlédnutý' }
     ]},
@@ -53792,14 +53795,21 @@ try{window.__sinFrApi={
 
   /* ---- Vlastní TV klávesnice (šipky + OK): funguje i tam, kde systémová klávesnice na TV nevyskočí ---- */
   var KB = null;
+  var KB_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'];
+  var KB_TOOLS = ['🎤', '␣', '🗑', '⌨️', 'OK'];
   var KB_ROWS = [
-    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'],
+    KB_DIGITS,
     ['q', 'w', 'e', 'r', 't', 'z', 'u', 'i', 'o', 'p'],
     ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
     ['y', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '-'],
-    ['á', 'č', 'ď', 'é', 'ě', 'í', 'ň', 'ó'],
-    ['ř', 'š', 'ť', 'ú', 'ů', 'ý', 'ž', '@'],
-    ['⇧', '🎤', '␣', '🗑', '⌨️', 'OK']
+    ['⇧', '#+='].concat(KB_TOOLS)
+  ];
+  var KB_SYM = [
+    KB_DIGITS,
+    ['!', '"', '#', '$', '%', '&', '/', '(', ')', '='],
+    ['?', '+', '*', ':', ';', '_', '@', '€', "'"],
+    ['<', '>', '[', ']', '{', '}', '\\', '|', '^', '~'],
+    ['abc'].concat(KB_TOOLS)
   ];
   function kbSubmit(el) {
     el._sinPass = 1;
@@ -53826,6 +53836,7 @@ try{window.__sinFrApi={
     else if (k === '␣') kbSet(v + ' ');
     else if (k === '🗑') kbSet('');
     else if (k === '⇧') { KB.caps = !KB.caps; kbCaps(); }
+    else if (k === '#+=' || k === 'abc') kbPage(k === '#+=');
     else if (k === '🎤') { kbClose(true); startVoice(function (t) { el.value = t; try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (er) {} kbSubmit(el); }); }
     else if (k === '⌨️') { kbClose(false); kbShow(el); }
     else if (k === 'OK') { kbClose(true); kbSubmit(el); }
@@ -53842,14 +53853,31 @@ try{window.__sinFrApi={
     }
     kbHi();
   }
+  function kbKeys(pad, layout, search) {
+    pad.textContent = '';
+    return layout.map(function (row) {
+      var rd = document.createElement('div'); rd.className = 'kr';
+      var arr = row.map(function (k) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'kk' + (k === '␣' ? ' w' : '') + (k === 'OK' ? ' ok' : ''); b.setAttribute('data-k', k);
+        b.textContent = k === '␣' ? 'mezerník' : (k === 'OK' ? (search ? '🔎 Hledat' : '✔ Hotovo') : k);
+        b.tabIndex = -1; rd.appendChild(b); return b;
+      });
+      pad.appendChild(rd); return arr;
+    });
+  }
+  // přepnutí písmena ↔ speciální znaky; výběr zůstane na přepínači
+  function kbPage(sym) {
+    KB.keys = kbKeys(KB.pad, sym ? KB_SYM : KB_ROWS, KB.search);
+    KB.r = KB.keys.length - 1; KB.c = sym ? 0 : 1; KB.caps = false; kbHi();
+  }
   function kbOpen(el) {
     if (KB) kbClose(false);
     if (!document.getElementById('sinTvKbCss')) {
       var st = document.createElement('style'); st.id = 'sinTvKbCss';
-      st.textContent = '#sinTvKb{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(10,14,30,.98);border-top:2px solid #7CC7FF;padding:.7em 1.2em .9em;font-size:clamp(11px,1.25vw,48px);color:#fff;box-sizing:border-box;font-family:inherit}' +
-        '#sinTvKb .kv{font-size:1.5em;padding:.3em .7em;margin-bottom:.5em;background:rgba(255,255,255,.08);border-radius:.5em;min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-        '#sinTvKb .kr{display:flex;gap:.4em;justify-content:center;margin-bottom:.4em}' +
-        '#sinTvKb .kk{flex:none;min-width:2.6em;height:2.5em;padding:0 .6em;font-size:1.25em;border-radius:.5em;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font-family:inherit;cursor:pointer}' +
+      st.textContent = '#sinTvKb{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(10,14,30,.98);border-top:2px solid #7CC7FF;padding:.45em 1em .55em;font-size:clamp(10px,.9vw,34px);color:#fff;box-sizing:border-box;font-family:inherit}' +
+        '#sinTvKb .kv{font-size:1.25em;padding:.2em .7em;margin-bottom:.35em;background:rgba(255,255,255,.08);border-radius:.5em;min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '#sinTvKb .kr{display:flex;gap:.3em;justify-content:center;margin-bottom:.3em}' +
+        '#sinTvKb .kk{flex:none;min-width:2.4em;height:2.05em;padding:0 .5em;font-size:1.15em;border-radius:.5em;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font-family:inherit;cursor:pointer}' +
         '#sinTvKb .kk.w{min-width:11em}#sinTvKb .kk.ok{min-width:5.5em;background:rgba(124,199,255,.25)}' +
         '#sinTvKb .kk.on{background:#fff;color:#0b1020;border-color:#7CC7FF;box-shadow:0 0 0 3px #7CC7FF}';
       document.head.appendChild(st);
@@ -53857,19 +53885,11 @@ try{window.__sinFrApi={
     var search = /^(sinTvQ|sinTvAI)$/.test(el.id || '');
     var root = document.createElement('div'); root.id = 'sinTvKb';
     var val = document.createElement('div'); val.className = 'kv'; root.appendChild(val);
-    var keys = [];
-    KB_ROWS.forEach(function (row) {
-      var rd = document.createElement('div'); rd.className = 'kr'; var arr = [];
-      row.forEach(function (k) {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'kk' + (k === '␣' ? ' w' : '') + (k === 'OK' ? ' ok' : ''); b.setAttribute('data-k', k);
-        b.textContent = k === '␣' ? 'mezerník' : (k === 'OK' ? (search ? '🔎 Hledat' : '✔ Hotovo') : k);
-        b.tabIndex = -1; rd.appendChild(b); arr.push(b);
-      });
-      root.appendChild(rd); keys.push(arr);
-    });
+    var pad = document.createElement('div'); root.appendChild(pad);
+    var keys = kbKeys(pad, KB_ROWS, search);
     root.style.setProperty('z-index', '2147483647', 'important');
     document.body.appendChild(root);
-    KB = { el: el, root: root, val: val, keys: keys, r: 1, c: 0, caps: false, t: Date.now() };
+    KB = { el: el, root: root, val: val, pad: pad, search: search, keys: keys, r: 1, c: 0, caps: false, t: Date.now() };
     setTimeout(function () {   // klávesnice musí být vidět: když ji překrývá okno, přesune se přímo do něj (potomek okna je vždy nad jeho obsahem)
       try {
         if (!KB || KB.root !== root) return;
@@ -53883,7 +53903,7 @@ try{window.__sinFrApi={
     root.addEventListener('mousedown', function (e) { e.preventDefault(); });
     root.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('.kk') : null; if (!b || !KB) return;
-      keys.forEach(function (row, ri) { row.forEach(function (x, ci) { if (x === b) { KB.r = ri; KB.c = ci; } }); });
+      KB.keys.forEach(function (row, ri) { row.forEach(function (x, ci) { if (x === b) { KB.r = ri; KB.c = ci; } }); });
       kbHi(); kbPress(b.getAttribute('data-k'));
     });
     kbHi(); kbShowVal();
