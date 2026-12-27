@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-26r">
+<meta name="sinator-version" content="2026-12-27a">
 <script>/* Cizí text do innerHTML jen přes escapeHtml (už zapsané entity nezdvojí) */
 function escapeHtml(v){return String(v==null?'':v).replace(/&(?!#?\w+;)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 </script>
@@ -8603,6 +8603,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-27a', date: '27. 12. 2026', items: [
+        { text: '📺 TV: tlačítko ▶ Přehrát přímo v detailu a hlasové „spusť“ rovnou přehraje' }
+    ]},
     { version: '2026-12-26r', date: '26. 12. 2026', items: [
         { text: '🧹 Drobný úklid kódu' }
     ]},
@@ -49540,6 +49543,10 @@ try{window.__sinFrApi={
     return {say:say||'👌',actions:acts};
   }
   function findDetailBtn(kind){
+    if(window.__sinTvClassicActive&&(kind==='play'||kind==='trailer')){   /* TV detail: tlačítko právě otevíraného titulu */
+      var pb=document.querySelector('#sinTv [data-fn="play"][data-mid="'+Number(window._sinTvWant)+'"]');
+      if(pb) return kind==='play'?pb:pb.parentNode.querySelector('[data-act="trailer"]');
+    }
     var sb=document.getElementById('modalScrollBody'); if(!sb) return null;
     var bs=[].slice.call(sb.querySelectorAll('button'));
     for(var i=0;i<bs.length;i++){
@@ -49669,7 +49676,7 @@ try{window.__sinFrApi={
       var r=await openRef(tv?'serial':'film',nmT,a.year?String(a.year):'',true);
       if(!r&&a.alt){ nmT=String(a.alt).trim(); r=await openRef(tv?'serial':'film',nmT,a.year?String(a.year):'',true); }
       if(!r) return '⚠️ „'+nmT+'“ jsem v databázi nenašel.';
-      await waitFor(function(){ var h=document.querySelector('#modalScrollBody .modal-title'); return h&&h!==old; },6000);
+      if(!window.__sinTvClassicActive) await waitFor(function(){ var h=document.querySelector('#modalScrollBody .modal-title'); return h&&h!==old; },6000);
       var st=await agentStep(a.then,a.when);
       return '🎬 Otevřeno: '+nmT+(st?'\n'+st:'');
     }
@@ -52154,14 +52161,14 @@ try{window.__sinFrApi={
       frame('<div class="dv"><div class="dp" style="' + (d.poster_path ? 'background-image:url(' + img(d.poster_path, 'w342') + ')' : 'background:' + tileColor(id)) + '"></div><div class="di">' +
         '<div class="dtt">' + esc(title) + '</div>' + ageHtml(d, type) + (d.tagline ? '<div class="dtag">„' + esc(d.tagline) + '“</div>' : '') +
         '<div class="dm">' + esc(meta) + '</div>' +
-        '<div class="dbtn"><button class="tvf pl on" data-act="fav">' + (isFav(id) ? '♥ V oblíbených' : '♡ Do oblíbených') + '</button>' +
+        '<div class="dbtn">' + (has(FN.play.ok) ? '<button class="tvf pl on" data-act="fn" data-fn="play" data-mid="' + id + '">▶ Přehrát</button>' : '') + '<button class="tvf pl" data-act="fav">' + (isFav(id) ? '♥ V oblíbených' : '♡ Do oblíbených') + '</button>' +
         '<button class="tvf pl" data-act="trailer">▶ Trailer</button><button class="tvf pl" data-act="gallery" data-fan="' + esc(JSON.stringify(fan)) + '" data-pos="' + esc(JSON.stringify(pos)) + '">🖼️ Galerie</button></div>' +
         '<div class="dov">' + esc(d.overview || 'Popis není k dispozici.') + '</div>' +
         ((dir || cast) ? '<div class="dcr">' + (dir ? 'Režie: ' + esc(dir) : '') + (dir && cast ? '<br>' : '') + (cast ? 'Hrají: ' + esc(cast) : '') + '</div>' : '') +
         '<div class="dpr">' + prov + '</div><div class="ms" id="sinTvMsg"></div>' + actionsHtml() + '</div></div>' + seHtml + dirHtml + actHtml + colHtml +
         (sim.length ? '<h2>Podobné</h2><div class="rw">' + sim.map(cardP).join('') + '</div>' : ''));
       if (bg) ov.insertAdjacentHTML('afterbegin', '<div class="dbg" style="background-image:linear-gradient(90deg,#090C17 28%,rgba(9,12,23,.72) 70%,rgba(9,12,23,.5)),linear-gradient(0deg,#090C17 4%,rgba(9,12,23,0) 40%),url(' + bg + ')"></div>');
-      focusFirst('.tvf[data-act="fav"]'); markSeen(); setTimeout(markSeen, 800);
+      focusFirst('.tvf[data-fn="play"], .tvf[data-act="fav"]'); markSeen(); setTimeout(markSeen, 800);
       if (coll) tmdb('/collection/' + coll.id, '').then(function (cd) {
         var box = ov.querySelector('#sinTvColl'); if (!box || !DCUR || DCUR.id !== id) return;
         var parts = (cd.parts || []).filter(function (x) { return x.poster_path && x.id !== id; }).sort(function (a, b) { return String(a.release_date || '9999').localeCompare(String(b.release_date || '9999')); });
@@ -54030,6 +54037,7 @@ try{window.__sinFrApi={
     if (window.__tvRawDetail || typeof rawOpenDetail !== 'function') return rawOpenDetail ? rawOpenDetail.apply(this, arguments) : undefined;
     var nid = Number(id), nt = (type === 'tv' || type === 'show' || type === 'shows') ? 'tv' : 'movie';
     if (!nid) return rawOpenDetail.apply(this, arguments);
+    window._sinTvWant = nid;
     try { openDetailFromClassic(nid, nt); } catch (er) { return rawOpenDetail.apply(this, arguments); }
   };
   setInterval(function () { if (document.hidden || Date.now() - lastKeyAt < 800) return; try { markSeen(); } catch (er) {} }, 2500);
