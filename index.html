@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-27n">
+<meta name="sinator-version" content="2026-12-27o">
 <script>/* Cizí text do innerHTML jen přes escapeHtml (už zapsané entity nezdvojí) */
 function escapeHtml(v){return String(v==null?'':v).replace(/&(?!#?\w+;)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 </script>
@@ -8604,6 +8604,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-27o', date: '27. 12. 2026', items: [
+        { text: '🚀 Změření rychlosti internetu v nastavení „Tlačítko Přehrát“ samo nastaví max. velikost streamu' }
+    ]},
     { version: '2026-12-27n', date: '27. 12. 2026', items: [
         { text: '⌨️ Menší TV klávesnice bez háčků a s přepínačem na speciální znaky' }
     ]},
@@ -46792,6 +46795,31 @@ window.addEventListener('load', function() {
     if(fl){ try{navigator.vibrate&&navigator.vibrate(12)}catch(x){} openFloat(label,url); return {float:true}; }
     return {url:url,label:label};
   };
+  // stahuje 8 s ze 3 spojení najednou; první 1,5 s (rozjezd) se nepočítá
+  async function measureSpeed(progress){
+    var ac=new AbortController(), t0=performance.now(), bytes=0, from=0, base=0, result=0;
+    var timer=setTimeout(function(){ac.abort()},8000);
+    async function pull(){
+      while(!ac.signal.aborted){
+        var r=await fetch('https://speed.cloudflare.com/__down?bytes=10000000&r='+Math.random(),{cache:'no-store',signal:ac.signal});
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        var rd=r.body.getReader();
+        for(;;){
+          var c=await rd.read(); if(c.done) break;
+          bytes+=c.value.length;
+          var now=performance.now();
+          if(now-t0<1500) continue;
+          if(!from){ from=now; base=bytes; }
+          else if(now-from>300){ result=(bytes-base)*8/((now-from)/1000)/1e6; progress(result); }
+        }
+      }
+    }
+    try{ await Promise.all([pull(),pull(),pull()]); }
+    catch(e){ if(!ac.signal.aborted) throw e; }
+    finally{ clearTimeout(timer); ac.abort(); }
+    if(!(result>0)) throw new Error('nic nestaženo');
+    return result;
+  }
   window.playSrcRender=function(){
     var host=$('swPageExpPlay'); if(!host) return; css();
     var cur=getSrc(), h='';
@@ -46802,6 +46830,7 @@ window.addEventListener('load', function() {
       '<div style="font-size:0.72rem;color:var(--text-muted);margin:-6px 0 8px;line-height:1.4;">Platí pro Sinator player: tlačítko Přehrát i povel „spusť“ pro AI agenta. Když CZ dabing nenajde, nechá výběr na tobě.</div>'+
       '<label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.88rem;margin-bottom:10px;"><span>⭐ Preferovat streamy z</span><select id="psPref" style="padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:1rem;">'+[['hs','Hellspy (HS)'],['ws','Webshare (WS)'],['both','Obojí']].map(function(o){return '<option value="'+o[0]+'"'+((localStorage.getItem('sinator_ws_pref')||'hs')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>'+
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.88rem;margin-bottom:4px;"><span>📦 Max. velikost streamu (GB)</span><input type="text" inputmode="decimal" id="psMaxGb" placeholder="neomezené" value="'+esc(localStorage.getItem('sinator_ws_maxgb')||'')+'" style="width:110px;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:1rem;"><button type="button" class="settings-btn-small" id="psMaxAny">∞ Neomezené</button></div>'+
+      '<button type="button" class="settings-btn-small" id="psSpeed" style="margin:4px 0 6px;">🚀 Změřit rychlost a nastavit limit</button><div id="psSpeedOut" style="font-size:0.8rem;margin-bottom:8px;line-height:1.4;"></div>'+
       '<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px;line-height:1.4;">Jen pro přímé spuštění. Prázdné pole = jakákoli velikost.</div>'+
       '<div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;line-height:1.4;">Zdroj se otevře v malém okně v appce (jde přetahovat). Weby, které vložení zakazují, se v okně nezobrazí — pak klepni na ↗ v okně.</div>';
     GRP.forEach(function(g){
@@ -46822,8 +46851,20 @@ window.addEventListener('load', function() {
       };
     });
     $('psAutoChk').onchange=function(){try{localStorage.setItem('sinator_ws_auto',this.checked?'1':'0')}catch(x){} toast(this.checked?'⚡ Přímé spuštění zapnuto':'⚡ Přímé spuštění vypnuto');};
-    var saveMax=function(v){var n=parseFloat(String(v).replace(',','.'));n=n>0?String(n):'';try{localStorage.setItem('sinator_ws_maxgb',n)}catch(x){} $('psMaxGb').value=n; toast(n?'📦 Přímé spuštění: max '+n+' GB':'📦 Velikost neomezená');};
+    var saveMax=function(v){var n=parseFloat(String(v).replace(',','.'));n=n>0?String(n):'';try{localStorage.setItem('sinator_ws_maxgb',n); localStorage.removeItem('sinator_ws_maxauto')}catch(x){} $('psMaxGb').value=n; toast(n?'📦 Přímé spuštění: max '+n+' GB':'📦 Velikost neomezená');};
     $('psMaxGb').onchange=function(){saveMax(this.value)}; $('psMaxAny').onclick=function(){saveMax('')};
+    $('psSpeed').onclick=async function(){
+      var b=this, out=$('psSpeedOut'); if(b.dataset.busy) return;
+      b.dataset.busy='1';
+      try{
+        var mbps=await measureSpeed(function(v){ out.textContent='⏳ Měřím… '+v.toFixed(0)+' Mbit/s'; });
+        // 2hodinový film, 70 % naměřené rychlosti jako rezerva na kolísání
+        var gb=Math.max(1,Math.floor(mbps*1e6*0.7/8*7200/1073741824));
+        saveMax(gb); try{localStorage.setItem('sinator_ws_maxauto','1')}catch(x){}
+        out.textContent='✅ '+mbps.toFixed(0)+' Mbit/s → filmy do '+gb+' GB, díly seriálů do '+Math.max(1,Math.floor(gb*0.4))+' GB.';
+      }catch(e){ out.textContent='❌ Rychlost se nepodařilo změřit. Zkontroluj připojení a zkus to znovu.'; }
+      delete b.dataset.busy;
+    };
     $('psPref').onchange=function(){try{localStorage.setItem('sinator_ws_pref',this.value)}catch(x){} toast('⭐ Preferovaný zdroj: '+this.options[this.selectedIndex].text)};
     $('psFloatChk').onchange=function(){setFloat(this.checked); toast(this.checked?'🪟 Plovoucí okno zapnuto':'🪟 Plovoucí okno vypnuto');};
     $('psTest').onclick=function(){ if(window.openHellspy) window.openHellspy('https://www.hellspy.to/?query='+encodeURIComponent('Avengers')); };
@@ -58258,6 +58299,7 @@ setInterval(tick,500);
     if(!good.length) return;
     if(c.tv&&!(c.s&&c.e)){ msg('⚡ U seriálu vyber díl — sám spouštím jen konkrétní epizodu.'); return; }
     var max=parseFloat(pref('sinator_ws_maxgb',''))||0;
+    if(c.tv&&pref('sinator_ws_maxauto','')==='1') max=Math.max(1,Math.floor(max*0.4));   /* limit z měření platí pro 2h film, díl je kratší */
     if(max){ good=good.filter(function(i){return i.size>0&&i.size<=max*1073741824}); if(!good.length){ msg('⚡ Žádný stream do '+max+' GB, vyber ručně.'); return; } }
     var fav=pref('sinator_ws_pref','hs'), asked=0;   /* preferovaný zdroj jde první, ostatní jsou záloha */
     if(fav!=='both') good=good.filter(function(i){return (i.src==='hs')===(fav==='hs')}).concat(good.filter(function(i){return (i.src==='hs')!==(fav==='hs')}));
