@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-27k">
+<meta name="sinator-version" content="2026-12-27l">
 <script>/* Cizí text do innerHTML jen přes escapeHtml (už zapsané entity nezdvojí) */
 function escapeHtml(v){return String(v==null?'':v).replace(/&(?!#?\w+;)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 </script>
@@ -8604,6 +8604,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-27l', date: '27. 12. 2026', items: [
+        { text: '⏯️ Ručně uložené Rozkoukané jsou na hlavní obrazovce TV v řadách seriálů a filmů, i bez Histry' }
+    ]},
     { version: '2026-12-27k', date: '27. 12. 2026', items: [
         { text: '🕒 Program v přehrávači ukazuje aktuální čas a vybraný pořad jde rovnou vyhledat a spustit (potřebuje nové APK)' }
     ]},
@@ -46402,12 +46405,12 @@ window.addEventListener('load', function() {
 (function(){
   var KEY='sinator_rozkoukane_manual', reg={}, tab='movie';
   function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||'[]')||[]; }catch(e){ return []; } }
-  function save(a){ try{ localStorage.setItem(KEY,JSON.stringify(a)); }catch(e){ alert('Nepodařilo se uložit (plné úložiště).'); } }
+  function save(a){ try{ localStorage.setItem(KEY,JSON.stringify(a)); window.dispatchEvent(new Event('sin-rz-change')); }catch(e){ alert('Nepodařilo se uložit (plné úložiště).'); } }
   function same(x,o){ return String(x.id)===String(o.id)&&x.type===o.type; }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   function ep(o){ return o.s!=null&&o.e!=null ? 'S'+String(o.s).padStart(2,'0')+'E'+String(o.e).padStart(2,'0') : ''; }
   function isOn(o){ return load().some(function(x){ return same(x,o)&&(o.e==null||(x.s==o.s&&x.e==o.e)); }); }
-  function label(o){ return (isOn(o)?'✅ V rozkoukaných':'⏯️ Označit jako rozkoukané')+(ep(o)?' ('+ep(o)+')':''); }
+  function label(o){ return (isOn(o)?'✅ V rozkoukaných':'▶️ Označit jako rozkoukané')+(ep(o)?' ('+ep(o)+')':''); }
   window.sinRzBtn=function(o){
     var k=o.type+'_'+o.id+'_'+ep(o); reg[k]=o;
     return '<button class="action-btn-modal" style="width:100%;display:block;margin:0 0 8px;padding:12px;font-weight:700;" onclick="sinRzToggle(\''+k+'\',this)">'+label(o)+'</button>';
@@ -52099,7 +52102,7 @@ try{window.__sinFrApi={
     view = v;
     var c = tabs[v];
     if (c && c.snap && c.pid === pk() && Date.now() - c.t < 600000) {
-      delete tabs[v]; attachDom(c.snap); renderedView = v; lastRenderAt = Date.now();
+      delete tabs[v]; attachDom(c.snap); renderedView = v; lastRenderAt = Date.now(); refreshCont();
       var s2 = ov.querySelector('#sinTvSc'); if (s2) s2.scrollTop = c.top || 0;
       var pill = ov.querySelector('.tvf[data-act="' + (TABACT[v] || v) + '"]'); if (pill) pill.focus({ preventScroll: true });
       return;
@@ -52128,7 +52131,7 @@ try{window.__sinFrApi={
     var e = stack.pop();
     if (!e) { if (fromClassic) { leaveClassicDetail(); return true; } if (view !== 'home') { view = 'home'; render(); return true; } return homeBack(); }
     view = e.view; dtl = e.dtl; lst = e.lst;
-    if (e.snap) { attachDom(e.snap); DCUR = e.dcur; renderedView = view; lastRenderAt = Date.now(); restoreAt(e); return; }   // bez nového načítání
+    if (e.snap) { attachDom(e.snap); DCUR = e.dcur; renderedView = view; lastRenderAt = Date.now(); refreshCont(); restoreAt(e); return; }   // bez nového načítání
     render();
     setTimeout(function () {
       var sc = ov.querySelector('#sinTvSc'); if (sc) sc.scrollTop = e.scroll || 0;
@@ -52448,24 +52451,51 @@ try{window.__sinFrApi={
     var el = ov.querySelector(sel); if (!el) return;
     function paint(items, fresh) {
       var e2 = ov.querySelector(sel); if (!e2 || view !== 'home') return;
-      items = items.filter(function (x) { return !isHidden(x.type, x.id); });
+      items = withOwn(items, key === 'pt' ? 'tv' : 'movie').filter(function (x) { return !isHidden(x.type, x.id); });
       e2.innerHTML = items.length ? items.slice(0, 20).map(cardP).join('') : '<div class="ms">' + (fresh ? 'Nic rozkoukaného.' : 'Načítám…') + '</div>';
       if (items.length) fillPosters(items.slice(0, 20), e2);
     }
     var cached = cacheGet(key); if (cached && cached.length) paint(cached.map(function (x) { return { id: x.id, type: x.type, title: x.title, poster: tmdbPoster(x.poster) }; }), false); else paint([], false);
-    loadListItems('h', key).then(function (items) { paint(items, true); cacheSet(key, items); }).catch(function () { if (!cached || !cached.length) { var e2 = ov.querySelector(sel); if (e2) e2.innerHTML = '<div class="ms">Histru se nepodařilo načíst.</div>'; } });
+    loadListItems('h', key).then(function (items) { paint(items, true); cacheSet(key, items); }).catch(function () { if (!cached || !cached.length) { if (ownRz(key === 'pt' ? 'tv' : 'movie').length) paint([], true); else { var e2 = ov.querySelector(sel); if (e2) e2.innerHTML = '<div class="ms">Histru se nepodařilo načíst.</div>'; } } });
   }
+  /* ručně uložené „Rozkoukané“ (bez Histry i s ní) */
+  function rzRaw() { try { return localStorage.getItem('sinator_rozkoukane_manual') || '[]'; } catch (e) { return '[]'; } }
+  function ownRz(type) {
+    var a; try { a = JSON.parse(rzRaw()) || []; } catch (e) { a = []; }
+    return a.filter(function (x) { return x.type === type; }).map(function (x) { return { id: Number(x.id), type: type, title: x.title || '', poster: tmdbPoster(x.poster) }; });
+  }
+  function withOwn(items, type) {
+    var have = {}; items.forEach(function (x) { have[x.id] = 1; });
+    return ownRz(type).filter(function (x) { return !have[x.id]; }).concat(items);
+  }
+  function refreshCont() { var c = ov.querySelector('#sinTvCont'); if (c && c.dataset.rz !== rzRaw()) homeContinue(c); }
+  window.addEventListener('sin-rz-change', function () { if (view === 'home') refreshCont(); });
   function homeContinue(cont) {
     var B = bridge();
+    cont.dataset.rz = rzRaw();
+    var rows = '<h2>Pokračujte ve sledování</h2><div class="sub">Rozkoukané seriály</div><div class="rw" id="sinTvPT"></div><div class="sub">Rozkoukané filmy</div><div class="rw" id="sinTvPM"></div>';
     if (B && B.histraReady()) {
-      cont.innerHTML = '<h2>Pokračujte ve sledování</h2><div class="sub">Rozkoukané seriály</div><div class="rw" id="sinTvPT"></div><div class="sub">Rozkoukané filmy</div><div class="rw" id="sinTvPM"></div>';
+      cont.innerHTML = rows;
       fillRow('#sinTvPT', 'pt'); fillRow('#sinTvPM', 'pm');
       return;
     }
+    function paintOwn(trakt) {
+      cont.innerHTML = rows;
+      [['#sinTvPT', 'tv'], ['#sinTvPM', 'movie']].forEach(function (r) {
+        var t = trakt.filter(function (x) { return x.type === r[1]; });
+        var list = withOwn(t, r[1]).filter(function (x) { return !isHidden(x.type, x.id); }).slice(0, 20);
+        var el = cont.querySelector(r[0]);
+        el.innerHTML = list.length ? list.map(function (x) { return x.pct != null ? cardL(x) : cardP(x); }).join('') : '<div class="ms">Nic rozkoukaného.</div>';
+        fillPosters(list.filter(function (x) { return x.pct == null; }), el);
+      });
+    }
+    var has = ownRz('tv').length + ownRz('movie').length;
+    if (has) paintOwn([]); else cont.innerHTML = '';
     loadContinue().then(function (r) {
-      if (r.items.length) cont.innerHTML = '<h2>Pokračujte ve sledování</h2><div class="rw">' + r.items.map(cardL).join('') + '</div>';
-      else if (r.noTrakt) cont.innerHTML = '<h2>Pokračujte ve sledování</h2><div class="ms">Propoj profil s Histrou nebo Traktem (Nastavení) – rozkoukané filmy a seriály se pak ukážou tady.</div>';
-    });
+      if (has) paintOwn(r.items);
+      else if (r.items.length) cont.innerHTML = '<h2>Pokračujte ve sledování</h2><div class="rw">' + r.items.map(cardL).join('') + '</div>';
+      else if (r.noTrakt) cont.innerHTML = '<h2>Pokračujte ve sledování</h2><div class="ms">Ulož si titul přes „Označit jako rozkoukané“, nebo propoj profil s Histrou či Traktem (Nastavení).</div>';
+    }).catch(function () {});
   }
   function allLists() {
     var B = bridge(), out = [], jobs = [];
@@ -53043,7 +53073,7 @@ try{window.__sinFrApi={
     try { if (typeof window.closeModal === 'function') window.closeModal(); } catch (e) {}
   }
   function show() { closeAppModals(); document.body.classList.add('sinTvOpen'); if (!/^(movie|tv|search|lists)$/.test(view)) { view = 'home'; stack = []; } ov.style.display = 'flex'; fab.style.display = 'none';
-    if (renderedView === view && view !== 'pair' && Date.now() - lastRenderAt < 300000 && ov.querySelector('#sinTvSc')) { var f0 = ov.querySelector('.tvf'); if (f0) f0.focus({ preventScroll: true }); return; }   // pohled je čerstvý → bez nového načítání
+    if (renderedView === view && view !== 'pair' && Date.now() - lastRenderAt < 300000 && ov.querySelector('#sinTvSc')) { refreshCont(); var f0 = ov.querySelector('.tvf'); if (f0) f0.focus({ preventScroll: true }); return; }   // pohled je čerstvý → bez nového načítání
     render(); }
   function hide() { if (pairCtl) { try { pairCtl.cancel(); } catch (e) {} pairCtl = null; } document.body.classList.remove('sinTvOpen'); ov.style.display = 'none'; fab.style.display = 'block'; try { if (typeof window.updatePwaBtn === 'function') window.updatePwaBtn(); } catch (e) {} }
   function setType(t) {
