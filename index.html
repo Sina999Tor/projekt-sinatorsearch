@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-27g">
+<meta name="sinator-version" content="2026-12-27h">
 <script>/* Cizí text do innerHTML jen přes escapeHtml (už zapsané entity nezdvojí) */
 function escapeHtml(v){return String(v==null?'':v).replace(/&(?!#?\w+;)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 </script>
@@ -8604,6 +8604,10 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-27h', date: '27. 12. 2026', items: [
+        { text: '⏯️ Tlačítko Rozkoukané je v okně se streamy vždy, i když jsi ho neotevřel z detailu' },
+        { text: '🔀 Tlačítko „Jiný stream“ v přehrávači pokračuje od stejného času (v APK potřebuje nové sestavení)' }
+    ]},
     { version: '2026-12-27g', date: '27. 12. 2026', items: [
         { text: '⏯️ Uložení do Rozkoukaných přímo v Sinator playeru' },
         { text: '⇄ Přepnutí na jiný stream během přehrávání od stejného času (potřebuje nové APK)' }
@@ -58070,7 +58074,46 @@ setInterval(tick,500);
   function pref(k,d){try{return localStorage.getItem(k)||d}catch(x){return d}}
   function setPref(k,v){try{localStorage.setItem(k,v)}catch(x){}}
   function hasNative(){return !!(window.SinBridge&&typeof window.SinBridge.playNative==='function')}
-  function stopWeb(){var v=$('wsVideo'); v.pause(); v.removeAttribute('src'); v.load(); v.style.display='none';}
+  function stopWeb(){swapBtn(false); var v=$('wsVideo'); v.pause(); v.removeAttribute('src'); v.load(); v.style.display='none';}
+  function swapBtn(on){ var b=$('wsSwap'); if(b) b.style.display=on&&lastList.length>1?'':'none'; }
+  /* 🔀 webový přehrávač: nabídka ostatních streamů, pokračuje od aktuálního času */
+  function pickStream(){
+    var v=$('wsVideo'), at=Math.round(v.currentTime*1000)||1;
+    var o=document.createElement('div'); o.style.cssText='position:absolute;inset:0;z-index:2;background:var(--bg,#0b1020);overflow:auto;padding:10px';
+    function add(html,cls,fn){ var b=document.createElement('button'); b.type='button'; b.className='wsp-row'+cls; b.innerHTML=html; b.onclick=fn; o.appendChild(b); }
+    add('✕ Zavřít','',function(){ o.remove(); });
+    lastList.slice(0,40).forEach(function(i){ add('<span>'+esc(i.name)+'</span><small>'+meta(i)+'</small>',String(i.id)===String(playSel)?' on':'',function(){
+      o.remove(); if(String(i.id)!==String(playSel)) window.sinSwitchStream(i.id,at); }); });
+    $('wsPlayer').appendChild(o);
+  }
+  /* ⏯️ Rozkoukané v okně se streamy: titul z detailu, z uloženého seznamu, jinak dohledaný na TMDB */
+  var rzSeq=0, rzCache={};
+  async function rzFind(q,tv){
+    var type=tv?'tv':'movie', ym=/^(.*?)[\s(]+((?:19|20)\d\d)\)?$/.exec(q), name=ym?ym[1]:q, n=norm(name), k=type+'|'+n+'|'+(ym?ym[2]:'');
+    if(k in rzCache) return rzCache[k];
+    try{
+      var own=JSON.parse(pref('sinator_rozkoukane_manual','[]')).filter(function(x){return x.type===type&&norm(x.title)===n})[0];
+      if(own) return {id:own.id,title:own.title,poster:own.poster,year:own.year};
+      var key=(window._store&&window._store.getItem('sinator_tmdb_api_key'))||pref('sinator_tmdb_api_key','');
+      if(!key) return null;
+      var r=await fetch('https://api.themoviedb.org/3/search/'+type+'?api_key='+encodeURIComponent(key)+'&language=cs-CZ&query='+encodeURIComponent(name)+(ym?'&'+(tv?'first_air_date_year':'year')+'='+ym[2]:''));
+      if(!r.ok) return null;
+      var res=(await r.json()).results||[];
+      var x=res.filter(function(d){return norm(d.title||d.name)===n||norm(d.original_title||d.original_name)===n})[0]||res[0];
+      return rzCache[k]=x?{id:x.id,title:x.title||x.name,poster:x.poster_path||'',year:String(x.release_date||x.first_air_date||'').slice(0,4)}:null;
+    }catch(e){ return null; }
+  }
+  async function rzShow(){
+    var box=$('wsRz'); if(!box||!window.sinRzBtn) return;
+    var q=$('wsQ').value.trim(), tv=ctx.tv, my=++rzSeq, d=ctx.hit;
+    box.innerHTML='';
+    if(!q) return;
+    var h=d&&d.id&&(d.type==='tv')===tv&&norm(q)===norm(ctx.title)?d:await rzFind(q,tv);
+    if(my!==rzSeq||!h||!box.isConnected) return;
+    var s=+$('wsS').value||0, e=+$('wsE').value||0;
+    box.innerHTML=window.sinRzBtn({id:h.id,type:tv?'tv':'movie',title:h.title,poster:h.poster||'',year:tv?'':(h.year||''),s:tv&&s&&e?s:null,e:tv&&s&&e?e:null})+
+      '<div style="font-size:.75rem;opacity:.6;margin:-4px 0 4px">'+esc(h.title)+(h.year?' ('+esc(h.year)+')':'')+'</div>';
+  }
   function mode(){
     var m=pref('sinator_ws_open','own');
     $('wsOwn').classList.toggle('on',m!=='vlc'); $('wsExtVlc').classList.toggle('on',m==='vlc');
@@ -58088,7 +58131,8 @@ setInterval(tick,500);
       if(window.SinBridge.setSources) window.SinBridge.setSources(JSON.stringify(lastList.slice(0,40).map(function(i){ var au=auCache[i.id], l=au&&au.length?au:langs(i.name).dub; return {id:String(i.id),name:i.name,info:(i.src==='hs'?'Hellspy':'Webshare')+(l.length?' · '+l.join('/'):'')+' · '+size(i.size)}; })),String(playSel),String(Math.round(resumeMs)));
       resumeMs=0; window.SinBridge.playNative(c.url,c.name,eng); }catch(e){ msg('❌ Nativní přehrávač se nespustil.'); } return; }
     if(!c.web&&/\.(avi|wmv|flv|mpe?g|m2ts|ts|vob|divx)$/i.test(c.name)){ msg(c.name+' — tenhle formát webový přehrávač neumí, přepni na VLC.'); return; }
-    var v=$('wsVideo'); v.style.display='block'; v.src=c.web||c.url; if(window.sinIosControls) window.sinIosControls(v,c); v.play().catch(function(){});
+    var v=$('wsVideo'), at=resumeMs/1000; resumeMs=0; v.style.display='block'; v.src=c.web||c.url; swapBtn(true);
+    if(at>0) v.addEventListener('loadedmetadata',function(){ v.currentTime=at; },{once:true}); if(window.sinIosControls) window.sinIosControls(v,c); v.play().catch(function(){});
   }
   function context(q){
     var m=/^(.*?)\s+S(\d{1,2})E(\d{1,3})\s*$/i.exec(q||''), base=m?m[1].trim():String(q||'').trim();
@@ -58128,6 +58172,7 @@ setInterval(tick,500);
   }
   async function search(auto){
     var q=$('wsQ').value.trim(), list=$('wsList'); if(!q) return;
+    rzShow();
     var my=++sseq, hit=norm(q)===norm(ctx.title)?ctx.hit:null, pad=function(v){return ('0'+v).slice(-2)};
     var c={tv:ctx.tv,s:+$('wsS').value||0,e:+$('wsE').value||0,year:hit&&+hit.year||0,
       names:[q].concat(hit?[hit.orig]:[]).filter(function(v,i,a){return v&&a.map(norm).indexOf(norm(v))===i})};
@@ -58358,19 +58403,17 @@ setInterval(tick,500);
     o.innerHTML='<div class="wsp-bar"><input id="wsQ" type="search" aria-label="Hledat video"><button type="button" id="wsGo">🔍</button><button type="button" id="wsX" aria-label="Zavřít">✕</button></div>'+
       '<div class="wsp-f wsp-mode"><button type="button" id="wsOwn">▶️ Sinator player</button><button type="button" id="wsExtVlc">🔶 VLC</button><select id="wsEng" aria-label="Přehrávač"><option value="web">Webový</option><option value="exo">ExoPlayer</option><option value="vlc">libVLC</option></select></div>'+
       '<div class="wsp-f"><button type="button" id="wsMovie">🎬 Film</button><button type="button" id="wsTv">📺 Seriál</button><span id="wsEpBox"><input id="wsS" type="number" min="1" inputmode="numeric" placeholder="Série" aria-label="Série"><input id="wsE" type="number" min="1" inputmode="numeric" placeholder="Díl" aria-label="Díl"></span></div>'+
-      '<div id="wsRz" style="padding:8px 10px 0"></div><video id="wsVideo" controls playsinline></video><div id="wsMsg"></div><div id="wsActs" style="display:flex;gap:8px;padding:0 10px;flex-wrap:wrap"><button type="button" id="wsStart" style="display:none">▶️ Přehrát</button><button type="button" id="wsShare" style="display:none">📤 Sdílet odkaz</button><button type="button" id="wsCast" style="display:none">📺 Na TV</button><select id="wsSrc" aria-label="Zdroj hledání"><option value="ws">WS</option><option value="hs">Hellspy</option><option value="both">WS + Hellspy</option></select></div><div id="wsList"></div>';
+      '<div id="wsRz" style="padding:8px 10px 0"></div><video id="wsVideo" controls playsinline></video><div id="wsMsg"></div><div id="wsActs" style="display:flex;gap:8px;padding:0 10px;flex-wrap:wrap"><button type="button" id="wsStart" style="display:none">▶️ Přehrát</button><button type="button" id="wsShare" style="display:none">📤 Sdílet odkaz</button><button type="button" id="wsCast" style="display:none">📺 Na TV</button><button type="button" id="wsSwap" style="display:none">🔀 Jiný stream</button><select id="wsSrc" aria-label="Zdroj hledání"><option value="ws">WS</option><option value="hs">Hellspy</option><option value="both">WS + Hellspy</option></select></div><div id="wsList"></div>';
     document.body.appendChild(o);
     ctx=context(q); $('wsQ').value=ctx.title; $('wsS').value=ctx.s; $('wsE').value=ctx.e; setType(ctx.tv);
     current=null; mode();
-    var h=ctx.hit;
-    if(h&&h.id&&window.sinRzBtn) $('wsRz').innerHTML=window.sinRzBtn({id:h.id,type:ctx.tv?'tv':'movie',title:h.title,poster:h.poster||'',year:ctx.tv?'':(h.year||''),s:ctx.tv&&ctx.s?ctx.s:null,e:ctx.tv&&ctx.e?ctx.e:null});
     $('wsSrc').value=pref('sinator_ws_src','both');
     $('wsSrc').onchange=function(){setPref('sinator_ws_src',this.value); seq++; current=null; stopWeb(); acts(false); search()};
     $('wsOwn').onclick=function(){setPref('sinator_ws_open','own'); mode()};
     $('wsExtVlc').onclick=function(){setPref('sinator_ws_open','vlc'); stopWeb(); mode()};
     $('wsEng').onchange=function(){setPref('sinator_ws_engine',this.value); stopWeb()};
     $('wsMovie').onclick=function(){setType(false);search()}; $('wsTv').onclick=function(){setType(true);search()};
-    $('wsS').onchange=$('wsE').onchange=search; $('wsGo').onclick=search; $('wsX').onclick=close;
+    $('wsS').onchange=$('wsE').onchange=search; $('wsGo').onclick=search; $('wsX').onclick=close; $('wsSwap').onclick=pickStream;
     $('wsQ').onkeydown=function(e){if(e.key==='Enter')search()};
     $('wsVideo').onerror=function(){ if(this.getAttribute('src')) msg('Tenhle soubor appka nepřehraje — pusť ho ve VLC.'); };
     search(true);
