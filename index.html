@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-27r">
+<meta name="sinator-version" content="2026-12-27s">
 <script>/* Cizí text do innerHTML jen přes escapeHtml (už zapsané entity nezdvojí) */
 function escapeHtml(v){return String(v==null?'':v).replace(/&(?!#?\w+;)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 </script>
@@ -8604,6 +8604,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-27s', date: '27. 12. 2026', items: [
+        { text: '📋 Při přímém spuštění jsou streamy schované pod tlačítkem „Všechny streamy“' }
+    ]},
     { version: '2026-12-27r', date: '27. 12. 2026', items: [
         { text: '⚡ Přímé spuštění je nově zapnuté všem (PWA, web, mobil i TV), vypnout jde v nastavení „Tlačítko Přehrát“' }
     ]},
@@ -58425,14 +58428,30 @@ setInterval(tick,500);
         .sort(function(a,b){ return (c.tv?epKey(a)-epKey(b):0)||b.sc-a.sc||b.size-a.size });
       render(good,all);
       if(warn) $('wsMsg').textContent+=warn;
-      if(auto===true&&pref('sinator_ws_auto','1')==='1') await autoPick(my,good,c);
+      if(auto===true&&pref('sinator_ws_auto','1')==='1'&&good.length){
+        fold(true); await autoPick(my,good,c);
+        if(my===sseq&&!current) fold(false);
+      }
       else if(good.length>1) rank(my,good,all,c,hit);
     }catch(e){ if(my===sseq) msg('❌ '+e.message) }
+  }
+  /* 📋 při přímém spuštění je seznam streamů schovaný pod tlačítkem */
+  function fold(on){
+    var list=$('wsList'); if(!list) return;
+    var b=$('wsAll'); if(b) b.remove();
+    list.style.display=on?'none':'';
+    if(!on) return;
+    b=document.createElement('button'); b.type='button'; b.id='wsAll'; b.className='wsp-row';
+    b.style.cssText='width:calc(100% - 20px);margin:10px 10px 0;text-align:center';
+    function label(){ b.textContent=(list.style.display==='none'?'📋 Všechny streamy':'▲ Skrýt streamy')+' ('+lastList.length+')'; }
+    b.onclick=function(){ list.style.display=list.style.display==='none'?'':'none'; label(); };
+    label(); list.parentNode.insertBefore(b,list);
   }
   function epKey(i){var e=epOf(norm(i.name));return e?e.s*1000+e.e:0}
   var lastList=[], resumeMs=0;
   function render(good,all){
     lastList=good;
+    fold(false);
     var list=$('wsList'); list.innerHTML='';
     msg(good.length?'Přesné výsledky: '+good.length:'Přesná shoda nenalezena.');
     good.forEach(function(i){row(list,i)});
