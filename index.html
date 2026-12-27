@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-27j">
+<meta name="sinator-version" content="2026-12-27k">
 <script>/* Cizí text do innerHTML jen přes escapeHtml (už zapsané entity nezdvojí) */
 function escapeHtml(v){return String(v==null?'':v).replace(/&(?!#?\w+;)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 </script>
@@ -8604,6 +8604,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-27k', date: '27. 12. 2026', items: [
+        { text: '🕒 Program v přehrávači ukazuje aktuální čas a vybraný pořad jde rovnou vyhledat a spustit (potřebuje nové APK)' }
+    ]},
     { version: '2026-12-27j', date: '27. 12. 2026', items: [
         { text: '📺 Seznam kanálů v přehrávači pouští i zapamatovaný zdroj a už nezůstane prázdný' }
     ]},
@@ -58397,6 +58400,20 @@ setInterval(tick,500);
     $('wsList').querySelectorAll('.wsp-row').forEach(function(b){ b.classList.toggle('on',b.dataset.id===String(i.id)); });
     await play(i);
     if(current&&String(playSel)===String(i.id)){ resumeMs=ms; start(); }
+  };
+  /* volá APK po výběru pořadu z programu v přehrávači: vyhledat, při přímém spuštění i přehrát */
+  window.sinPlayProgram=async function(name){
+    var n=norm(name), hit=null;
+    try{
+      var key=(window._store&&window._store.getItem('sinator_tmdb_api_key'))||pref('sinator_tmdb_api_key','');
+      if(key){
+        var r=await fetch('https://api.themoviedb.org/3/search/multi?api_key='+encodeURIComponent(key)+'&language=cs-CZ&query='+encodeURIComponent(name),{signal:AbortSignal.timeout(6000)});
+        var d=((await r.json()).results||[]).filter(function(x){return (x.media_type==='movie'||x.media_type==='tv')&&[norm(x.title||x.name),norm(x.original_title||x.original_name)].indexOf(n)>=0})[0];
+        if(d) hit={id:d.id,type:d.media_type,title:name,orig:d.original_title||d.original_name||'',year:String(d.release_date||d.first_air_date||'').slice(0,4),poster:d.poster_path||'',overview:d.overview||''};
+      }
+    }catch(e){ console.warn('program', e); }
+    window.sinWsCtx=hit;
+    window.sinatorWebsharePlay(name);
   };
   window.sinatorWebsharePlay=function(q){
     close();
