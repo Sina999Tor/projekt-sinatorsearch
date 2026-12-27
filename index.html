@@ -2,7 +2,26 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-28a">
+<meta name="sinator-version" content="2026-12-28b">
+<script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
+(function(){
+  try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
+  try{ window.SinBridge=undefined; }catch(e){}
+  if(window.SinBridge){ try{ Object.defineProperty(window,'SinBridge',{value:undefined,configurable:true}); }catch(e){} }
+  if(window.SinBridge) return;
+  window.sinAsPwa=true;
+  var ua=navigator.userAgent.replace(/\s*Sinator(App|TV)\/[\d.]+( \(Android TV\))?/g,'').replace('; wv','');
+  try{ Object.defineProperty(navigator,'userAgent',{get:function(){return ua},configurable:true}); }catch(e){}
+  var mm=window.matchMedia.bind(window);
+  window.matchMedia=function(q){ return mm(/display-mode:\s*standalone/.test(q)?'all':q); };
+  document.addEventListener('DOMContentLoaded',function(){
+    var b=document.createElement('button'); b.type='button'; b.textContent='📲 PWA režim · Ukončit';
+    b.style.cssText='position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:100000010;padding:6px 10px;border-radius:999px;border:1px solid #ffb347;background:#241f18;color:#ffb347;font-size:.72rem;opacity:.9';
+    b.onclick=function(){ sessionStorage.removeItem('sinator_as_pwa'); location.reload(); };
+    document.body.appendChild(b);
+  });
+})();
+</script>
 <script>/* Cizí text do innerHTML jen přes escapeHtml (už zapsané entity nezdvojí) */
 function escapeHtml(v){return String(v==null?'':v).replace(/&(?!#?\w+;)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 </script>
@@ -3033,6 +3052,25 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                     </select>
                     <button onclick="if(window.sinTvRecover)sinTvRecover();else alert('Záchrana teď není k dispozici.')" style="width:100%;margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid #333;background:#1c1c1c;color:#fff;font-size:0.9rem;cursor:pointer;">♻️ Zachránit oblíbené (po přepnutí profilu)</button>
                 </div>
+                <div id="asPwaBox" style="display:none;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,179,71,0.25);">
+                    <span class="settings-label" style="color:#ffb347;">📲 APK jako PWA</span>
+                    <div style="font-size:0.72rem;color:var(--text-muted);margin:4px 0 8px;line-height:1.4;">
+                        Appka se znovu načte a chová se jako PWA (bez nativních funkcí APK). Nastavení zůstává stejné. Po úplném zavření a novém spuštění je to zase normální APK.
+                    </div>
+                    <button type="button" id="asPwaBtn" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #333;background:#1c1c1c;color:#fff;font-size:0.9rem;cursor:pointer;"></button>
+                </div>
+                <script>
+                (function(){
+                  if(!window.SinBridge && !window.sinAsPwa) return;
+                  var box=document.getElementById('asPwaBox'), b=document.getElementById('asPwaBtn');
+                  box.style.display='block';
+                  b.textContent=window.sinAsPwa?'↩️ Vrátit normální APK':'📲 Zapnout jako PWA';
+                  b.onclick=function(){
+                    try{ if(window.sinAsPwa) sessionStorage.removeItem('sinator_as_pwa'); else sessionStorage.setItem('sinator_as_pwa','1'); }catch(e){ alert('Přepnutí se nepodařilo.'); return; }
+                    location.reload();
+                  };
+                })();
+                </script>
             </div>
             <div class="settings-section" id="tvBrokenSettingsBox" style="display:none;background:rgba(229,9,20,0.06);border:1px solid rgba(229,9,20,0.2);border-radius:12px;padding:14px 16px;">
                 <span class="settings-label" style="color:#ff6b6b;">🚫 Značení nefunkčních TV streamů</span>
@@ -8604,6 +8642,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-28b', date: '28. 12. 2026', items: [
+        { text: '🧪 TEST: APK jde dočasně přepnout do režimu PWA' }
+    ]},
     { version: '2026-12-28a', date: '28. 12. 2026', items: [
         { text: '🚫 Tlačítko Sdílet odkaz zrušené i v mobilní a TV appce' }
     ]},
