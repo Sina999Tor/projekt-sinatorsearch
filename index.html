@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-28i">
+<meta name="sinator-version" content="2026-12-28l">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8697,6 +8697,15 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-28l', date: '28. 12. 2026', items: [
+        { text: '📺 IPTV: TV program se načítá na pozadí a je vidět, že se načítá' }
+    ]},
+    { version: '2026-12-28k', date: '28. 12. 2026', items: [
+        { text: '⚡ Dlouhé seznamy kanálů se načítají po částech a míň se sekají' }
+    ]},
+    { version: '2026-12-28j', date: '28. 12. 2026', items: [
+        { admin: true, text: '🔗 Párování už nepřenáší vlastní playlisty; na další zařízení jdou jen přes „Sdílet všem“' }
+    ]},
     { version: '2026-12-28i', date: '28. 12. 2026', items: [
         { text: '📺 TV: odpočet jde ovládat ovladačem' },
         { admin: true, text: '🌍 Vlastní playlisty jde sdílet všem a smazat všem (Admin level 2)' }
@@ -23993,7 +24002,7 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
     }
     // Balíček pro přenos = stejná struktura jako „Plná záloha“, ale bez cache a bez nastavení TV režimu / profilů daného zařízení
     // Identita zařízení se při párování NIKDY nepřenáší: každé zařízení si drží vlastní název, ID, přístup a admin režim
-    const _PAIR_SKIP = /^(sinator_(rz_meta|user_nick|d_nick|nick_locked|nick_rename|access_granted|access_revoked|iptv_allowed|tmdb_shared|tmdb_own|access_nick|app_unlocked|auth_token|device_id|pair_links?|a2_autoclean|a2_clean_ver|a2_srv_ver|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
+    const _PAIR_SKIP = /^(sinator_user_pl(aylists|_txt_.*)|sinator_(rz_meta|user_nick|d_nick|nick_locked|nick_rename|access_granted|access_revoked|iptv_allowed|tmdb_shared|tmdb_own|access_nick|app_unlocked|auth_token|device_id|pair_links?|a2_autoclean|a2_clean_ver|a2_srv_ver|admin_hash2|admin_level|admin_mode|trk_vid_v2)$|sinator_tv_mode$|sinator_tv_lc_|sinator_tv_recent$|sinator_tvp_)/i;
     function _pairSanitize(d) {
         if (d && d.raw && typeof d.raw === 'object') Object.keys(d.raw).forEach(k => { if (_PAIR_SKIP.test(k)) delete d.raw[k]; });
         if (d && d.settings) d.settings.nick = '';
@@ -29513,10 +29522,12 @@ function openTvModal() {
     startTvClock();
     switchTvTab('channels');  // vždy začni na záložce Kanály
     if (typeof tvUpdateViewModeButtons === 'function') tvUpdateViewModeButtons();
-    // Na pozadí: načti EPG XML soubory
+    // Na pozadí a až po vykreslení kanálů: načti EPG XML soubory
+    setTimeout(() => {
     if(!tvState.epgLoaded) loadEpgData();
     // Načti lokální EPG XML soubory (czech3.xml + slovakia1.xml)
     if(!tvState.xmlEpgLoaded) loadLocalXmlEpg();
+    }, 700);
     renderTvGroups();
     // Načti kanály (jen poprvé, pak už jsou v tvState.channels)
     if(!tvState.channels.length) {
@@ -31823,7 +31834,7 @@ function _renderTvChannelAdminModal() {
     const catDisabledMap = _tvAdminOv().categoryDisabled;
     const cats = _tvAdminSourceCats(srcId, true).filter(c => c.alwaysShow || c.count > 0);
     if (!cats.length) { body.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-muted);">V tomto zdroji nejsou žádné kanály.</div>'; return; }
-    body.innerHTML = cats.map(c => {
+    tvChunkHtml(body, cats.map(c => {
         const openKey = srcId + '::' + c.listId + '|' + c.cat;
         const isOpen = st.expandedCat === openKey;
         const catOff = c.isMain ? !!catDisabledMap[c.gid] : !!catDisabledMap[c.ckey];
@@ -31852,7 +31863,7 @@ function _renderTvChannelAdminModal() {
             </div>
             ${inner}
         </div>`;
-    }).join('');
+    }).join(''));
 }
 window._renderTvChannelAdminModal = _renderTvChannelAdminModal;
 
@@ -32902,6 +32913,44 @@ window.tvDemoteTileToNoLogo = tvDemoteTileToNoLogo;
 // Nastaví HTML seznamu kanálů BEZ zbytečného překreslení: když se obsah
 // nezměnil (např. periodické EPG obnovení), DOM se nechá být → loga neblikají.
 // Otevřené panely „Další TV" / „Nefunkční" zůstanou po překreslení otevřené.
+// Dlouhé seznamy (tisíce kanálů): do stránky jde jen 200 položek, další se přidávají při doskrolování.
+function tvChunkHtml(el, html) {
+    const STEP = 200, tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    if (el._tvIo) el._tvIo.disconnect();
+    const prev = el._tvShown || {}, shown = el._tvShown = {}, ends = [];
+    [tpl.content, ...tpl.content.querySelectorAll('*')].forEach((box, n) => {
+        if (box.childElementCount <= STEP) return;
+        const count = {};
+        for (const c of box.children) count[c.className] = (count[c.className] || 0) + 1;
+        const cls = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+        const items = [...box.children].filter(c => c.className === cls);
+        if (items.length <= STEP) return;
+        const key = box.id || 'n' + n, start = Math.min(Math.max(STEP, prev[key] || 0), 2000);
+        if (items.length <= start) return;
+        const end = document.createElement('div');
+        end.style.cssText = 'height:2px;width:100%;grid-column:1/-1;';
+        box.insertBefore(end, items[start]);
+        const rest = items.slice(start);
+        rest.forEach(c => c.remove());
+        shown[key] = start;
+        end._tvMore = () => {
+            const part = document.createDocumentFragment();
+            rest.splice(0, STEP).forEach(c => { part.appendChild(c); shown[key]++; });
+            const parent = end.parentNode;
+            parent.insertBefore(part, end);
+            try { tvLogoWarm(parent); } catch (e) {}
+            el._tvIo.unobserve(end);
+            if (rest.length) el._tvIo.observe(end); else end.remove();
+        };
+        ends.push(end);
+    });
+    el.replaceChildren(tpl.content);
+    if (!ends.length) return;
+    el._tvIo = new IntersectionObserver(list => list.forEach(x => { if (x.isIntersecting) x.target._tvMore(); }), { rootMargin: '900px' });
+    ends.forEach(e => el._tvIo.observe(e));
+}
+
 function tvSetListHtml(el, html) {
     if (!el) return;
     if (el._tvLastHtml === html && el._tvLastFirst && el.firstElementChild === el._tvLastFirst) return;
@@ -32909,7 +32958,7 @@ function tvSetListHtml(el, html) {
     el.querySelectorAll('.tv-nl-grid, .tv-ch-nologo-panel').forEach(p => {
         if (p.id && p.style.display && p.style.display !== 'none') open.push(p.id);
     });
-    el.innerHTML = html;
+    tvChunkHtml(el, html);
     el._tvLastHtml = html;
     el._tvLastFirst = el.firstElementChild;
     try { tvLogoWarm(el); } catch (e) {}
@@ -34074,7 +34123,8 @@ function renderUpChannelList() {
         return;
     }
     const grouped = tvGroupChannels(filtered);
-    const onclickFor = (c) => 'playUpChannel(' + l.channels.indexOf(c) + ')';
+    const idx = new Map(l.channels.map((c, i) => [c, i]));
+    const onclickFor = (c) => 'playUpChannel(' + idx.get(c) + ')';
     const isActiveFor = (entry) => !!(l.currentChannel && (l.currentChannel.url === entry.ch.url || entry.alts.some(a => l.currentChannel.url === a.url)));
     listEl.classList.toggle('list-mode', tvViewMode === 'list');
     tvSetListHtml(listEl, tvRenderChannelsHtml(grouped, onclickFor, isActiveFor, 'tvNoLogoPanel_up'));
@@ -36251,7 +36301,30 @@ function* _epgCollect(xml) {
     return buckets;
 }
 // Totéž po dávkách: mezi nimi stihne appka reagovat na ovladač
+// Rozbor EPG běží ve Web Workeru, aby nestál obraz ani ovladač; když to nejde, jede po dávkách jako dřív.
+function _epgCollectWorker(xml) {
+    return new Promise((resolve, reject) => {
+        const code = _epgCollect.toString() + ';onmessage=e=>{const it=_epgCollect(e.data);let r;do{r=it.next()}while(!r.done);postMessage(r.value)}';
+        const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+        const w = new Worker(url);
+        const done = () => { w.terminate(); URL.revokeObjectURL(url); };
+        w.onmessage = e => { done(); resolve(e.data); };
+        w.onerror = e => { done(); reject(e); };
+        w.postMessage(xml);
+    });
+}
+function _epgBadge(on) {
+    let b = document.getElementById('epgBadge');
+    if (!on) { if (b) b.remove(); return; }
+    if (b) return;
+    b = document.createElement('div');
+    b.id = 'epgBadge';
+    b.textContent = '⏳ Načítám TV program…';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:2147483000;background:#10213f;color:#fff;border:1px solid #7CC7FF;border-radius:20px;padding:10px 18px;font-weight:700;pointer-events:none;';
+    document.body.appendChild(b);
+}
 async function _epgCollectAsync(xml) {
+    try { return await _epgCollectWorker(xml); } catch (e) { console.warn('EPG worker:', e); }
     const it = _epgCollect(xml);
     let r = it.next();
     while(!r.done) { await new Promise(res => setTimeout(res, 0)); r = it.next(); }
@@ -36427,6 +36500,8 @@ async function loadLocalXmlEpg(force) {
     const freshRe = new RegExp('start="(' + keys.join('|') + ')');
     const diag = [];
     const run = (async () => {
+        _epgBadge(true);
+        try {
         const loadGroup = async (group) => {
             let stale = null;
             for (const base of group) {
@@ -36437,7 +36512,7 @@ async function loadLocalXmlEpg(force) {
                     if (!res.ok) { diag.push(short + ' → HTTP ' + res.status); continue; }
                     const text = await res.text();
                     if (text.length < 1000) { diag.push(short + ' → prázdné (' + text.length + ' B)'); continue; }
-                    const nProg = (text.match(/<programme[\s>]/g) || []).length;
+                    let nProg = 0; for (let i = text.indexOf('<programme'); i !== -1; i = text.indexOf('<programme', i + 10)) nProg++;
                     const fresh = freshRe.test(text);
                     diag.push(short + ' → ' + Math.round(text.length / 1024) + ' kB, ' + nProg + ' pořadů, ' + (fresh ? 'aktuální ✓' : 'STARÉ ✗'));
                     if (fresh) return text;              // první aktuální zdroj vyhrává
@@ -36463,6 +36538,7 @@ async function loadLocalXmlEpg(force) {
             if (typeof tvRefreshChannelListsForEpg === 'function') tvRefreshChannelListsForEpg();
             _epgAddCzNova().catch(e => console.warn('EPG Nova:', e));
         }
+        } finally { _epgBadge(false); }
     })();
     tvState._xmlEpgPromise = run;
     try { await run; } finally { tvState._xmlEpgPromise = null; }
