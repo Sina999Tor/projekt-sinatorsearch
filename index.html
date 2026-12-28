@@ -31298,12 +31298,13 @@ function _tvAdminSrcMenu(id) {
     const btn = (act, label, color, dis) => `<button ${dis ? 'disabled' : ''} onclick="_tvAdminSrcAct('${act}','${id}')" style="display:block;width:100%;text-align:left;margin-top:8px;background:${dis ? 'transparent' : 'var(--bg-elevated)'};border:1px solid ${dis ? 'var(--border)' : color};color:${dis ? '#777' : color};padding:12px 14px;border-radius:10px;cursor:${dis ? 'default' : 'pointer'};font-size:0.92rem;font-weight:600;">${label}</button>`;
     _tvAdminSrcSheet(`
         <div style="font-weight:700;font-size:1rem;color:#eee;word-break:break-word;">📺 ${_tvAdminSrcDisp(s).replace(/^🚫 /, '')}${blocked ? ' <span style="color:#ff6b6b;font-size:0.8rem;">· zablokováno</span>' : ''}</div>
-        <div style="font-size:0.72rem;color:var(--text-muted);margin:2px 0 6px;">${_tvAdminSrcCount(id)} kanálů${custom ? ' · vlastní playlist (jen v tomto zařízení)' : ' · vestavěný seznam'}</div>
+        <div style="font-size:0.72rem;color:var(--text-muted);margin:2px 0 6px;">${_tvAdminSrcCount(id)} kanálů${custom ? (_tvUpList(id).shared ? ' · vlastní playlist (sdílený všem)' : ' · vlastní playlist (jen v tomto zařízení)') : ' · vestavěný seznam'}</div>
         ${btn('src', '🔗 Zobrazit zdroj', '#5dade2')}
         ${btn('export', '💾 Uložit jako M3U (celý playlist)', '#22c55e')}
         ${btn('rename', '✏️ Přejmenovat', '#ccc')}
         ${btn('block', blocked ? '✅ Povolit (znovu zobrazit uživatelům)' : '🚫 Zablokovat (skrýt uživatelům)', blocked ? '#22c55e' : '#e6b800')}
-        ${custom ? btn('del', '🗑 Vymazat playlist', '#ff6b6b') : btn('del', '🗑 Vymazat playlist — vestavěný seznam nejde smazat, použij Zablokovat', '#ff6b6b', true)}
+        ${custom && _tvUpAdmin2() ? btn('share', _tvUpList(id).shared ? '🔁 Sdílet znovu (aktualizovat všem)' : '🌍 Sdílet všem', '#1db954') + btn('delall', '🗑 Smazat všem', '#ff6b6b') : ''}
+        ${custom ? btn('del', '🗑 Vymazat playlist (jen u mě)', '#ff6b6b') : btn('del', '🗑 Vymazat playlist — vestavěný seznam nejde smazat, použij Zablokovat', '#ff6b6b', true)}
         <button onclick="_tvAdminSrcMenuClose()" style="width:100%;margin-top:12px;background:none;border:1px solid var(--border);color:#ccc;padding:10px;border-radius:10px;cursor:pointer;font-size:0.9rem;">Zavřít</button>`);
 }
 window._tvAdminSrcMenu = _tvAdminSrcMenu;
@@ -31332,6 +31333,10 @@ async function _tvAdminSrcAct(act, id) {
         if (ov.blockedSrc[id]) delete ov.blockedSrc[id];
         else { if (!await window.sinConfirm('Zablokovat „' + s.label + '“? Seznam i jeho kanály zmizí všem uživatelům (v admin panelu zůstane a půjde zase povolit).')) return; ov.blockedSrc[id] = true; }
         tvAdminSaveOverrides(); _tvAdminSrcRefresh();
+    } else if (act === 'share') {
+        tvUpShare(id).then(_tvAdminSrcRefresh);
+    } else if (act === 'delall') {
+        tvUpDeleteAll(id).then(_tvAdminSrcRefresh);
     } else if (act === 'del') {
         if (_tvUpIs(id)) { tvUpDelete(id).then(_tvAdminSrcRefresh); }
     }
@@ -33769,7 +33774,7 @@ function _tvUpPut(key, val) {
     return ok;
 }
 function _tvUpSaveMeta() {
-    const meta = _tvUpState().lists.map(l => ({ id: l.id, name: l.name, kind: l.kind, url: l.url || '', count: l.count || 0, ts: l.ts || 0, persisted: l.persisted !== false }));
+    const meta = _tvUpState().lists.map(l => ({ id: l.id, name: l.name, kind: l.kind, url: l.url || '', count: l.count || 0, ts: l.ts || 0, persisted: l.persisted !== false, shared: !!l.shared, fromShare: !!l.fromShare }));
     _tvUpPut(_TV_UP_META_KEY, JSON.stringify(meta));
 }
 function _tvUpLoad() {
@@ -33778,7 +33783,7 @@ function _tvUpLoad() {
     if (!Array.isArray(meta)) meta = [];
     _tvUpState().lists = meta.filter(m => m && _tvUpIs(m.id)).map(m => ({
         id: m.id, name: m.name || 'Playlist', kind: m.kind === 'url' ? 'url' : 'file', url: m.url || '',
-        count: m.count || 0, ts: m.ts || 0, persisted: m.persisted !== false,
+        count: m.count || 0, ts: m.ts || 0, persisted: m.persisted !== false, shared: !!m.shared, fromShare: !!m.fromShare,
         all: null, channels: [], activeGroup: 'all', searchText: ''
     }));
 }
@@ -34379,6 +34384,61 @@ async function tvUpDelete(id) {
 }
 window.tvUpDelete = tvUpDelete;
 
+// ── Sdílení playlistů všem (Admin level 2) ──
+function _tvUpAdmin2() { try { return !!window._isAdminLevel2(); } catch (e) { return false; } }
+window._tvUpApplyShared = function (map) {
+    const st = _tvUpState(); let changed = false;
+    st.lists.slice().forEach(l => {
+        if (!map[l.id] || !map[l.id].deleted) return;   // mazat jen po výslovném „Smazat všem“
+        changed = true;
+        st.lists = st.lists.filter(x => x.id !== l.id);
+        window._store.removeItem(_TV_UP_TXT_KEY + l.id);
+        if (st.active === l.id) st.active = null;
+        if (window._tvAdminState && window._tvAdminState.source === l.id) window._tvAdminState.source = 'main';
+        if (window._tvMgr && window._tvMgr.src === l.id) window._tvMgr.src = 'all';
+    });
+    Object.keys(map).filter(id => !map[id].deleted).sort((a, b) => (map[a].ts || 0) - (map[b].ts || 0)).forEach(id => {
+        const m = map[id]; let l = _tvUpList(id);
+        if (!l) {
+            l = { id, name: m.name || 'Playlist', kind: m.url ? 'url' : 'file', url: m.url || '', count: m.count || 0, ts: m.ts || 0, persisted: true, shared: true, fromShare: true, all: null, channels: [], activeGroup: 'all', searchText: '' };
+            st.lists.push(l); changed = true;
+        } else if (!l.shared || (l.fromShare && l.name !== m.name)) {
+            l.shared = true; if (l.fromShare) l.name = m.name; changed = true;
+        }
+        if (l.kind === 'file' && !_tvUpText(l) && !l._pulling) {
+            l._pulling = true;
+            window._fbPlText(id).then(t => { l._pulling = false; if (t && _tvUpList(id)) { _tvUpPut(_TV_UP_TXT_KEY + id, t); l.all = null; _tvUpEnsure(l); _tvUpAfterChange(); } })
+                .catch(e => { l._pulling = false; console.warn('sdílený playlist se nestáhl', e); });
+        }
+    });
+    if (changed) { _tvUpSaveMeta(); _tvUpAfterChange(); }
+};
+async function tvUpShare(id) {
+    const l = _tvUpList(id);
+    if (!l || !_tvUpAdmin2()) return;
+    const url = l.kind === 'url' ? l.url : '';
+    const text = url ? '' : _tvUpText(l);
+    if (!url && !text) { alert('Obsah playlistu v zařízení chybí, nahraj soubor znovu.'); return; }
+    if (text.length > 3000000 * 3) { alert('Playlist je pro sdílení moc velký (přes 9 MB).'); return; }
+    if (!await window.sinConfirm('Sdílet „' + l.name + '“ všem uživatelům?' + (url ? '\n\nUvidí i odkaz: ' + url : ''))) return;
+    try {
+        await window._fbPlShare(id, { name: l.name, url, count: l.count || 0, ts: Date.now() }, text);
+        l.shared = true; _tvUpSaveMeta(); _tvUpAfterChange();
+        alert('✅ Playlist je sdílený všem.');
+    } catch (e) { alert('❌ Sdílení se nepovedlo: ' + (e && e.message || e)); }
+}
+async function tvUpDeleteAll(id) {
+    const l = _tvUpList(id);
+    if (!l || !_tvUpAdmin2()) return;
+    if (!await window.sinConfirm('Smazat „' + l.name + '“ VŠEM uživatelům i z tohoto zařízení?')) return;
+    try {
+        await window._fbPlDelete(id);
+        (window._tvUpSharedMap || (window._tvUpSharedMap = {}))[id] = { deleted: true };
+        window._tvUpApplyShared(window._tvUpSharedMap || {});
+    } catch (e) { alert('❌ Smazání se nepovedlo: ' + (e && e.message || e)); }
+}
+window.tvUpShare = tvUpShare; window.tvUpDeleteAll = tvUpDeleteAll;
+
 function _tvUpRenderManager() {
     const box = document.getElementById('tvUpMgrList');
     if (!box) return;
@@ -34394,6 +34454,7 @@ function _tvUpRenderManager() {
             </div>
             ${l.kind === 'url' ? `<button onclick="tvUpRefresh('${l.id}')" title="Znovu stáhnout" style="${btn}">🔄</button>` : ''}
             <button onclick="tvUpRename('${l.id}')" title="Přejmenovat" style="${btn}">✏️</button>
+            ${_tvUpAdmin2() ? `<button onclick="tvUpShare('${l.id}')" title="Sdílet všem" style="${btn}">🌍</button><button onclick="tvUpDeleteAll('${l.id}')" title="Smazat všem" style="${btn}width:auto;padding:0 8px;border-color:#ff6b6b;color:#ff6b6b;">🗑 všem</button>` : ''}
             <button onclick="tvUpDelete('${l.id}')" title="Smazat" style="${btn}border-color:#ff6b6b;color:#ff6b6b;">🗑</button>
         </div>`;
     }).join('');
@@ -42050,6 +42111,17 @@ window._fbFb = {
   };
   onValue(relRef, (snap) => { _relG = snap.exists() ? snap.val() : null; _relFire(); });
   onValue(relToRef, (snap) => { _relTo = snap.exists() ? (snap.val() || {}) : {}; _relFire(); });
+})();
+
+// ---- SDÍLENÉ PLAYLISTY (Admin level 2). Seznam je v presence/_tv_pl, obsah souboru v pair/ (stahuje se jen jednou). ----
+(function initSharedPlaylists() {
+    window._fbPlText = async id => { const s = await get(ref(rtdb, 'pair/_pl_' + id)); return s.exists() ? String(s.val()) : ''; };
+    window._fbPlShare = async (id, meta, text) => { if (text) await set(ref(rtdb, 'pair/_pl_' + id), text); await set(ref(rtdb, 'presence/_tv_pl/' + id), meta); };
+    window._fbPlDelete = async id => { await set(ref(rtdb, 'pair/_pl_' + id), null); await set(ref(rtdb, 'presence/_tv_pl/' + id), { deleted: true, ts: Date.now() }); };
+    onValue(ref(rtdb, 'presence/_tv_pl'), snap => {
+        window._tvUpSharedMap = snap.val() || {};
+        if (window._tvUpApplyShared) window._tvUpApplyShared(window._tvUpSharedMap);
+    });
 })();
 
 // ---- SPRÁVA IPTV KANÁLŮ (sdíleno pro VŠECHNY uživatele, Admin level 2) ----
