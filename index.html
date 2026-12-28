@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-28zb">
+<meta name="sinator-version" content="2026-12-29">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8819,6 +8819,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29', date: '29. 12. 2026', items: [
+        { text: '📡 iVysílání ČT se přesunulo do Účtů TV archivů' }
+    ]},
     { version: '2026-12-28zb', date: '28. 12. 2026', items: [
         { text: '📼 Historie z Histry se ukládá v zařízení a stahují se jen nové záznamy' }
     ]},
@@ -47608,8 +47611,7 @@ function _t(id,def){ var e=$(id); var t=e && e.textContent ? e.textContent.repla
       {key:'cnSinator',icon:'🧩', name:'Sinator backend', c:'#6090ff', showIf:function(){ try{ return !!(window._isAdminLevel2 && window._isAdminLevel2()); }catch(e){ return false; } }, sub:function(){ return _t('myBackendStatus','Vlastní backend'); }, nodeId:'connectPanelSinator', pre:function(){ window.switchConnectService('sinator'); }},
       {key:'cnHistra', icon:'📼', name:'Histra.net',      c:'#8b5cf6', sub:function(){ return _t('histraStatusText','Nepřipojeno'); }, nodeId:'connectPanelHistra',    pre:function(){ window.switchConnectService('histra'); }},
       {key:'cnWebshare',icon:'☁️', name:'Webshare', c:'#38bdf8', sub:function(){ return _t('webshareStatusText','Nepřipojeno'); }, nodeId:'connectPanelWebshare', pre:function(){ window.switchConnectService('webshare'); }},
-      {key:'cnArch', icon:'📼', name:'Účty TV archivů', c:'#fbbf24', sub:function(){ var c=ARCH.filter(function(a){ return _archUser(a[0]); }); return c.length?'Uloženo: '+c.map(function(a){return a[1]}).join(', '):'Nepřipojeno'; }, nodeId:'connectPanelArchives', pre:_archRender},
-{key:'cnIvys',   icon:'📡', name:'iVysílání ČT',    c:'#60b0ff', sub:function(){ return _t('ivysilaniStatusText','Nepřipojeno'); }, nodeId:'connectPanelIvysilani', pre:function(){ window.switchConnectService('ivysilani'); }}]}
+      {key:'cnArch', icon:'📼', name:'Účty TV archivů', c:'#fbbf24', sub:function(){ var c=ARCH.filter(function(a){ return _archUser(a[0]); }).map(function(a){return a[1]}); if(localStorage.getItem('sinator_ivysilani_user')) c.unshift('iVysílání ČT'); return c.length?'Uloženo: '+c.join(', '):'Nepřipojeno'; }, nodeId:'connectPanelArchives', pre:_archRender},]}
   };
   var _holder=null, _prepared=false;
   function getHolder(){ if(!_holder){ _holder=document.createElement('div'); _holder.id='swSubHolder'; _holder.style.display='none'; document.body.appendChild(_holder); } return _holder; }
@@ -47668,7 +47670,7 @@ function _t(id,def){ var e=$(id); var t=e && e.textContent ? e.textContent.repla
   }
 
   /* Propojení účtů: TMDB/OMDb, AI klíče i účty pod sbalenými kategoriemi */
-var CONN_CATS=[['🎬 Filmová data',['tmTmdb','tmOmdb']],['🤖 AI klíče',['aiGemini','aiGroq','aiOr']],['📚 Sledování a historie',['cnTrakt','cnSimkl','cnSinator','cnHistra']],['▶️ Streamování',['cnWebshare','cnIvys','cnArch']]];
+var CONN_CATS=[['🎬 Filmová data',['tmTmdb','tmOmdb']],['🤖 AI klíče',['aiGemini','aiGroq','aiOr']],['📚 Sledování a historie',['cnTrakt','cnSimkl','cnSinator','cnHistra']],['▶️ Streamování',['cnWebshare','cnArch']]];
 var _catOpen={};
 /* účty TV archivů: heslo drží jen APK (šifrovaně), web si pamatuje jen jméno */
 var ARCH=[['prima','iPrima'],['nova','Nova / Voyo'],['markiza','Markíza']];
@@ -47682,9 +47684,18 @@ window.sinArchSave=function(k,del){
   _archRender();
 };
 function _archRender(){
-  var n=$('connectPanelArchives'); if(!n) return;
-  if(!_archApk()){ n.textContent='Automatické přihlášení funguje jen v nové APK appce (mobil / TV). Webová verze se do cizích stránek přihlásit nemůže.'; return; }
-  n.innerHTML='<div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:12px;">Údaje zůstávají jen v tomto zařízení. iVysílání ČT má vlastní kartu.</div>'+ARCH.map(function(a){
+  var box=$('connectPanelArchives'); if(!box) return;
+  var n=$('archList');
+  if(!n){ n=document.createElement('div'); n.id='archList'; box.appendChild(n); }
+  // iVysílání ČT je součást účtů TV archivů (funguje i ve webové verzi)
+  var iv=$('connectPanelIvysilani');
+  if(iv){
+    if(iv.parentNode!==box) box.insertBefore(iv, n);
+    iv.classList.add('active');
+    var back=iv.querySelector('.connect-back-btn'); if(back) back.style.display='none';
+  }
+  if(!_archApk()){ n.textContent='Automatické přihlášení k iPrima, Nova a Markíza funguje jen v nové APK appce (mobil / TV). Webová verze se do cizích stránek přihlásit nemůže.'; return; }
+  n.innerHTML='<div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:12px;">Údaje zůstávají jen v tomto zařízení.</div>'+ARCH.map(function(a){
     var k=a[0];
     return '<div class="settings-section" style="margin-bottom:14px;"><span class="settings-label">'+a[1]+(_archUser(k)?' 🟢':' 🔴')+'</span><input class="settings-input" id="arch_u_'+k+'" placeholder="E-mail / jméno" autocomplete="off"><input class="settings-input" type="password" id="arch_p_'+k+'" placeholder="Heslo" autocomplete="off" style="margin-top:6px;"><div class="settings-actions" style="margin-top:6px;"><button class="settings-btn-small" onclick="sinArchSave(\''+k+'\')">💾 Uložit</button><button class="settings-btn-small settings-btn-remove" onclick="sinArchSave(\''+k+'\',true)">❌ Odebrat</button></div></div>';
   }).join('');
