@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-28za">
+<meta name="sinator-version" content="2026-12-28zb">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -3937,6 +3937,7 @@ window._tmdbShare = function (k) {
         const _body = opts.body !== undefined ? JSON.stringify(opts.body) : undefined;
         if (!histraReady()) throw new Error('Histra token není nastavený.');
         const token = histraToken();
+        if (path.startsWith('/api/v1/watched') && (_m === 'DELETE' || (opts.body && opts.body.watched_at && Date.now() - Date.parse(opts.body.watched_at) > 2 * 86400000))) await histraHistDrop();
         const targetUrl = `${HISTRA_BASE}${path}`;
         const authHeaders = { 'Authorization': `Bearer ${token}` };
 
@@ -4057,10 +4058,10 @@ window._tmdbShare = function (k) {
     // Paralelní varianta stránkování: 1. stránka sama (zjistí skutečnou velikost stránky), pak dávky "conc"
     // stránek najednou. adaptive = server smí vracet menší stránky než limit (krok = velikost 1. stránky).
     // Končí na první krátké/prázdné/opakované stránce nebo chybě.
-    async function histraFetchAllPagedPar(basePath, limit, maxPages, conc, adaptive, onProgress) {
+    async function histraFetchAllPagedPar(basePath, limit, maxPages, conc, adaptive, onProgress, opt) {
         limit = limit || 100; maxPages = maxPages || 200; conc = conc || 4;
         const sep = basePath.includes('?') ? '&' : '?';
-        const getPage = off => histraApi(`${basePath}${sep}limit=${limit}&offset=${off}`).then(histraUnwrapList, () => null);
+        const getPage = off => histraApi(`${basePath}${sep}limit=${limit}&offset=${off}`).then(histraUnwrapList, () => { if (opt) opt.failed = true; return null; });
         const first = await getPage(0);
         if (!first || !first.length) return [];
         let all = first.slice();
@@ -4816,13 +4817,66 @@ window._tmdbShare = function (k) {
 
     // ── Historie sledování (čtení s cache) ──
     window._histraHistCache = null;
+    // ── Historie uložená v zařízení (IndexedDB): z Histry se stahují jen nové záznamy ──
+    const _HC_FULL = 7 * 86400000; // jednou týdně vše znovu (zachytí smazané a zpětně datované)
+    function _hcDb(mode, fn) {
+        return new Promise(resolve => {
+            try {
+                const open = indexedDB.open('sinator_histra_hist', 1);
+                open.onupgradeneeded = () => open.result.createObjectStore('h');
+                open.onerror = () => resolve(null);
+                open.onsuccess = () => {
+                    const db = open.result;
+                    try {
+                        const tx = db.transaction('h', mode), req = fn(tx.objectStore('h'));
+                        tx.oncomplete = () => { db.close(); resolve(req.result); };
+                        tx.onerror = tx.onabort = () => { db.close(); resolve(null); };
+                    } catch (e) { db.close(); resolve(null); }
+                };
+            } catch (e) { resolve(null); }
+        });
+    }
+    let _hcGen = 0;
+    function histraHistDrop() { _hcGen++; return _hcDb('readwrite', st => st.clear()); }
+    function _hcKey(e) { return e && (e.id != null || e.history_id != null) ? 'id' + (e.id != null ? e.id : e.history_id) : JSON.stringify(e); }
+    async function histraHistCached(path, maxPages, conc, onProgress) {
+        const key = histraToken().slice(-12) + '|' + path, gen = _hcGen;
+        const old = await _hcDb('readonly', st => st.get(key));
+        const usable = old && Array.isArray(old.items) && old.items.length;
+        const save = async (items, full) => { if (gen === _hcGen) await _hcDb('readwrite', st => st.put({ items, full }, key)); };
+        if (usable && Date.now() - old.full < _HC_FULL) {
+            const known = new Set(old.items.map(_hcKey)), fresh = [];
+            let offset = 0;
+            for (let i = 0; i < 5; i++) {
+                let page;
+                try { page = histraUnwrapList(await histraApi(`${path}&limit=100&offset=${offset}`)); }
+                catch (e) { return old.items; }
+                const add = page.filter(e => !known.has(_hcKey(e)));
+                add.forEach(e => known.add(_hcKey(e)));
+                fresh.push(...add);
+                // narazili jsme na už uložené záznamy → dál nic nového není
+                if (!page.length || add.length < page.length) {
+                    const items = fresh.concat(old.items);
+                    if (fresh.length) await save(items, old.full);
+                    if (onProgress) { try { onProgress(items.length); } catch (e) {} }
+                    return items;
+                }
+                offset += page.length;
+            }
+        }
+        const opt = {};
+        const items = await histraFetchAllPagedPar(path, 100, maxPages, conc, true, onProgress, opt);
+        if (opt.failed) return usable && old.items.length > items.length ? old.items : items; // neúplné neukládat
+        if (items.length) await save(items, Date.now());
+        return items;
+    }
     // Nefiltrovaná historie + zvlášť filmy (kind=movie — stejný dotaz, jaký používá Histra → Shlédnuté filmy).
     // Nefiltrovaná historie má strop počtu stránek a při chybě stránky se tiše ořízne; filmy jsou proto
     // načtené i samostatně a duplicity se odfiltrují (podle id záznamu, jinak podle titulu + času).
     async function histraFetchHistoryRaw(onProgress) {
         const [a, m] = await Promise.all([
-            histraFetchAllPagedPar('/api/v1/tracking/history?extended=full&lang=cs-CZ', 100, 400, 8, true, onProgress),
-            histraFetchAllPagedPar('/api/v1/tracking/history?kind=movie&extended=full&lang=cs-CZ', 100, 100, 4, true).catch(() => [])
+            histraHistCached('/api/v1/tracking/history?extended=full&lang=cs-CZ', 400, 8, onProgress),
+            histraHistCached('/api/v1/tracking/history?kind=movie&extended=full&lang=cs-CZ', 100, 4).catch(() => [])
         ]);
         const seen = new Set(), out = [];
         for (const e of a.concat(m)) {
@@ -6198,7 +6252,7 @@ window._tmdbShare = function (k) {
         histraLoadItems(wantTv ? 'Shlédnuté seriály' : 'Shlédnuté filmy', async () => {
             const kind = wantTv ? 'show' : 'movie';
             const progP = getProg();
-            const raw = await histraFetchAllPagedPar(`/api/v1/tracking/history?kind=${kind}&extended=full&lang=cs-CZ`, 100, 200, 6, true, n => {
+            const raw = await histraHistCached(`/api/v1/tracking/history?kind=${kind}&extended=full&lang=cs-CZ`, 200, 6, n => {
                 const v = state._histraView, b = $('histraListsBody');
                 if (v && v.kind === 'loading' && b) b.innerHTML = `<div style="text-align:center;padding:40px 0;color:var(--text-muted);">⏳ Načítám… ${n} záznamů</div>`;
             });
@@ -8765,6 +8819,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-28zb', date: '28. 12. 2026', items: [
+        { text: '📼 Historie z Histry se ukládá v zařízení a stahují se jen nové záznamy' }
+    ]},
     { version: '2026-12-28za', date: '28. 12. 2026', items: [
         { text: '📼 Histra v Android appce běží přímo ze zařízení, bez serveru (potřebuje nové APK)' }
     ]},
