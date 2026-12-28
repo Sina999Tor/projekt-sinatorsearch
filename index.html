@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29">
+<meta name="sinator-version" content="2026-12-29a">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8819,6 +8819,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29a', date: '29. 12. 2026', items: [
+        { text: '📡 Oprava: iVysílání ČT je vidět v Účtech TV archivů' }
+    ]},
     { version: '2026-12-29', date: '29. 12. 2026', items: [
         { text: '📡 iVysílání ČT se přesunulo do Účtů TV archivů' }
     ]},
@@ -47635,6 +47638,8 @@ function _t(id,def){ var e=$(id); var t=e && e.textContent ? e.textContent.repla
     if(!$('swPageHelp')){ var hn=document.createElement('div'); hn.id='swPageHelp'; hn.className='sw-page'; getHolder().appendChild(hn); }
     movePwa();
     if(!$('connectPanelArchives')){ var ap=document.createElement('div'); ap.id='connectPanelArchives'; ap.className='sw-page'; getHolder().appendChild(ap); }
+    // přesunout hned teď: vykreslení podnabídky Propojení účtů by jinak panel iVysílání smazalo
+    var ivp=$('connectPanelIvysilani'); if(ivp) $('connectPanelArchives').appendChild(ivp);
     Object.keys(SUBSPEC).forEach(function(pk){
       var sp=SUBSPEC[pk], parent=PAGES[pk], cont=$(sp.container); if(!parent || !cont) return;
       var kids=[];
@@ -47690,7 +47695,7 @@ function _archRender(){
   // iVysílání ČT je součást účtů TV archivů (funguje i ve webové verzi)
   var iv=$('connectPanelIvysilani');
   if(iv){
-    if(iv.parentNode!==box) box.insertBefore(iv, n);
+    if(iv.parentNode!==box || iv.nextSibling!==n) box.insertBefore(iv, n);
     iv.classList.add('active');
     var back=iv.querySelector('.connect-back-btn'); if(back) back.style.display='none';
   }
