@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-28y">
+<meta name="sinator-version" content="2026-12-28za">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -2339,7 +2339,7 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
 <div data-lvl2="1" style="display:none;margin-top:8px;">
 <button type="button" class="settings-btn-small" style="width:100%;" aria-expanded="false" onclick="var b=this.nextElementSibling,o=b.style.display==='none';b.style.display=o?'block':'none';this.setAttribute('aria-expanded',o);this.textContent='⚙️ Pokročilé nastavení '+(o?'▲':'▼')">⚙️ Pokročilé nastavení ▼</button>
 <div style="display:none;margin-top:8px;">
-                <div style="font-size:0.68rem;color:#f5a623;margin-bottom:8px;line-height:1.5;">⚠️ Histra API nepovoluje volání přímo z prohlížeče (CORS) — aby sync fungoval, potřebuješ na svém sinator-backend nasadit malý proxy endpoint <code>/api/histra-proxy</code>. Kód a instrukce od Claude, stačí zkopírovat do repa.</div>
+                <div style="font-size:0.68rem;color:#f5a623;margin-bottom:8px;line-height:1.5;">ℹ️ V nové Android appce se Histra volá přímo ze zařízení. Ve webové verzi (PWA) potřebuje server: soukromou proxy vlastníka, nebo tvůj vlastní backend.</div>
                 <div class="settings-actions" style="margin-top:8px;">
                     <button class="settings-btn-small" id="histraWlExportBtn" style="width:100%;border-color:#8b5cf6;color:#a78bfa;" onclick="exportHistraWatchlistJson(this)">📥 Stáhnout vše z Histry (JSON)</button>
                     <button class="settings-btn-small" style="width:100%;margin-top:6px;border-color:#4caf50;color:#4caf50;" onclick="document.getElementById('histraWlImportFile').click()">📤 Nahrát JSON do Sinatoru</button>
@@ -3917,6 +3917,21 @@ window._tmdbShare = function (k) {
         if (body && typeof body === 'object' && body.error != null && body.message && typeof body.error !== 'string') t += ' — ' + body.message;
         return String(t).slice(0, 300) + ' (HTTP ' + status + ')';
     }
+    const _histraWait = {};
+    window._sinHistraCb = function (id, status, b64) {
+        const w = _histraWait[id]; if (!w) return;
+        delete _histraWait[id]; clearTimeout(w.to);
+        if (!status) return w.fail(new Error('Histra neodpovídá, zkontroluj internet.'));
+        const text = new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+        w.ok({ status, ok: status >= 200 && status < 300, json: async () => JSON.parse(text) });
+    };
+    function _histraNative(method, path, body, token) {
+        return new Promise((ok, fail) => {
+            const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+            _histraWait[id] = { ok, fail, to: setTimeout(() => { delete _histraWait[id]; fail(new Error('Histra neodpověděla včas.')); }, 30000) };
+            window.SinBridge.histraRequest(id, method, path, body || '', token);
+        });
+    }
     async function histraApi(path, opts = {}) {
         const _m = String(opts.method || 'GET').toUpperCase();
         const _body = opts.body !== undefined ? JSON.stringify(opts.body) : undefined;
@@ -3936,6 +3951,40 @@ window._tmdbShare = function (k) {
         // nikdy neposílá přes cizí server. Pokud endpoint není nasazený, rychle
         // selže (retries:1, 404) a jde se na přímé volání.
         let _proxyErr = null, _proxy404 = false;
+
+        // 0) Android appka (nové APK): volá Histru přímo ze zařízení, bez jakéhokoli serveru.
+        if (window.SinBridge && typeof window.SinBridge.histraRequest === 'function') {
+            const r = await _histraNative(_m, path, _body, token);
+            const body = await parseBody(r);
+            if (!r.ok) throw new Error(_hBodyMsg(body, r.status));
+            return body;
+        }
+
+        // 1) Soukromá proxy appky (jen token vlastníka). Po odmítnutí se s tímto tokenem den nezkouší.
+        const _deny = 'sinator_histra_proxy_denied', _tk = token.slice(-12);
+        let _denied = false;
+        try { const d = JSON.parse(_store.getItem(_deny) || 'null'); _denied = !!d && d.t === _tk && Date.now() - d.at < 86400000; } catch (e) {}
+        if (!_denied && /^https?:$/.test(location.protocol)) {
+            try {
+                const res = await fetchWithRetry(
+                    `/api/histra-proxy?path=${encodeURIComponent(path)}`,
+                    { method: _m, headers: { 'Content-Type': 'application/json', 'x-histra-token': token }, ...(_body !== undefined ? { body: _body } : {}) },
+                    { retries: _m === 'GET' ? 1 : 0, delayMs: 500, timeoutMs: 10000 }
+                );
+                // Bez téhle hlavičky odpověděl hosting, ne proxy (není nasazená) → zkusí se další cesta.
+                if (res.headers.get('x-histra-denied')) {
+                    _store.setItem(_deny, JSON.stringify({ t: _tk, at: Date.now() }));
+                } else if (res.headers.get('x-histra-proxy')) {
+                    const body = await parseBody(res);
+                    if (!res.ok) { const he = new Error(_hBodyMsg(body, res.status)); he._http = true; throw he; }
+                    return body;
+                }
+            } catch (e) {
+                // Chybu z Histry ukážeme; zápis po výpadku sítě neopakujeme jinou cestou (hrozila by duplicita).
+                if ((e && e._http) || _m !== 'GET') throw e;
+            }
+        }
+
         if (myBackendReady()) {
             try {
                 const res = await fetchWithRetry(
@@ -3964,7 +4013,7 @@ window._tmdbShare = function (k) {
         } catch (directErr) {
             if (_proxyErr) throw _proxyErr; // proxy odpověděla skutečnou chybou z Histry — ukaž ji místo zavádějícího CORS
             if (_proxy404) throw new Error('Histra / proxy vrátila 404 — operace (' + _m + ' ' + path + ') na Histře neexistuje, nebo není nasazená proxy histra-proxy.');
-            throw new Error('CORS zablokoval volání na histra.net z prohlížeče. Potřebuješ přidat malý proxy endpoint na svůj sinator-backend (viz nápověda u tlačítka Synchronizovat) — bez toho nejde Histru z webové appky napojit bezpečně.');
+            throw new Error('Histra nejde z prohlížeče volat přímo (CORS). Použij aktuální Android appku Sinator, nebo vlastní backend.');
         }
     }
     // Odpovědi seznamových koncových bodů mohou být buď holé pole, nebo
@@ -8716,6 +8765,12 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-28za', date: '28. 12. 2026', items: [
+        { text: '📼 Histra v Android appce běží přímo ze zařízení, bez serveru (potřebuje nové APK)' }
+    ]},
+    { version: '2026-12-28z', date: '28. 12. 2026', items: [
+        { text: '📼 Histra funguje i s vypnutým Sinator backendem (bez synchronizace mezi nimi)' }
+    ]},
     { version: '2026-12-28y', date: '28. 12. 2026', items: [
         { text: '📼 Účty TV archivů s automatickým přihlášením (potřebuje nové APK)' }
     ]},
