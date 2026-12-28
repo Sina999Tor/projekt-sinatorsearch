@@ -465,6 +465,61 @@ body.app-locked #sinWizardBox{display:none!important}
     </script>
     <meta charset="UTF-8">
 <script>
+/* TV: ovládání odpočtu (#xmOv) ovladačem. Musí být v <head>, aby dostalo klávesy před ostatními vrstvami. */
+(function () {
+  var eatOk = 0;
+  var KEYS = { ArrowLeft: 'L', ArrowRight: 'R', ArrowUp: 'U', ArrowDown: 'D', Enter: 'OK', Escape: 'B', GoBack: 'B', BrowserBack: 'B', Backspace: 'B' };
+  var CODES = { 37: 'L', 39: 'R', 38: 'U', 40: 'D', 13: 'OK', 23: 'OK', 4: 'B' };
+  function kind(e) { return KEYS[e.key] || CODES[e.keyCode] || ''; }
+  function stop(e) { e.preventDefault(); e.stopImmediatePropagation(); }
+  function items(ov) { return [].filter.call(ov.querySelectorAll('button,input,select'), function (el) { return !el.disabled && el.getClientRects().length; }); }
+  function focus(el) { if (!el) return; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  function move(cur, list, k) {
+    var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2, best = null, min = 1e12;
+    list.forEach(function (el) {
+      if (el === cur) return;
+      var b = el.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay;
+      var side = k === 'L' || k === 'R', main = k === 'L' ? -dx : k === 'R' ? dx : k === 'U' ? -dy : dy;
+      if (side ? (main <= 1 || Math.abs(dy) > a.height) : main <= a.height / 2) return;
+      var score = side ? main : main * 1000 + Math.abs(dx);
+      if (score < min) { min = score; best = el; }
+    });
+    return best;
+  }
+  addEventListener('keydown', function (e) {
+    var ov = document.getElementById('xmOv'), k = kind(e);
+    if (!k || !ov || ov.style.display === 'none' || document.getElementById('sinTvKb') || document.getElementById('sinDlg')) return;
+    var list = items(ov), a = document.activeElement, cur = list.indexOf(a) >= 0 ? a : null;
+    var input = cur && cur.tagName === 'INPUT';
+    if (input && (k === 'L' || k === 'R' || e.key === 'Backspace')) { e.stopImmediatePropagation(); return; }
+    stop(e);
+    if (k === 'B') { window.__sinTvBackAt = Date.now(); ov.style.display = 'none'; return; }
+    if (k === 'OK') {
+      eatOk = 1;
+      if (e.repeat) return;
+      if (!cur) return focus(list[0]);
+      if (input) {
+        if (window.__sinTvOpenKb && /^(text|number)?$/.test(cur.getAttribute('type') || '')) window.__sinTvOpenKb(cur);
+        else { try { cur.showPicker(); } catch (x) { cur.click(); } }
+        return;
+      }
+      var x = cur.getAttribute('data-x'), i = cur.getAttribute('data-i');
+      cur.click();
+      /* překreslení smaže tlačítka, takže se výběr vrátí na stejné místo */
+      if (ov.style.display !== 'none' && !ov.contains(document.activeElement)) {
+        var now = items(ov);
+        focus(now.filter(function (el) { return el.getAttribute('data-x') === x && el.getAttribute('data-i') === i; })[0] || now[0]);
+      }
+      return;
+    }
+    if (!cur) return focus(list[0]);
+    var next = move(cur, list, k);
+    if (next) focus(next); else if (k === 'U' || k === 'D') ov.scrollBy(0, k === 'D' ? 200 : -200);
+  }, true);
+  addEventListener('keyup', function (e) { if (eatOk && kind(e) === 'OK') { eatOk = 0; stop(e); } }, true);
+})();
+</script>
+<script>
 /* TV: celoobrazovková Galerie / Fanart z detailu. Musí být v <head>, aby dostalo klávesy jako první. */
 (function () {
   var view = null, eat = {};
