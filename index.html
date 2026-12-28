@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29a">
+<meta name="sinator-version" content="2026-12-29b">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8819,6 +8819,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29b', date: '29. 12. 2026', items: [
+        { text: '🔑 Sync přenese hesla TV archivů a iVysílání na spárovaná zařízení (potřebuje nové APK)' }
+    ]},
     { version: '2026-12-29a', date: '29. 12. 2026', items: [
         { text: '📡 Oprava: iVysílání ČT je vidět v Účtech TV archivů' }
     ]},
@@ -24321,6 +24324,26 @@ ${state.trakt.accessToken ? `<button class="action-btn-modal" style="background:
             } catch (e) { ui.status('Odeslání se nepovedlo: ' + (e.message || e), 'err'); return false; }
             ui.status('✅ Odesláno. Na druhém zařízení potvrď načtení.', 'ok');
             return true;
+        },
+        // 🔑 Hesla TV archivů: jen mezi spárovanými zařízeními, šifrovaná klíčem ze spárování
+        async archSend(l, data) {
+            if (!window._pairNet) throw new Error('úložiště není dostupné');
+            const env = await _pairEncrypt(l.key, data);
+            await window._pairNet.put('A' + await _pairId('arch:' + l.id + ':' + l.role), Object.assign({ t: Date.now() }, env));
+        },
+        async archListen(seen, got) {
+            if (!window._pairNet) return;
+            for (const l of _linksGet()) {
+                if (!l.key || seen[l.id]) continue;
+                seen[l.id] = 1;
+                const node = 'A' + await _pairId('arch:' + l.id + ':' + (l.role === 's' ? 'r' : 's'));
+                window._pairNet.watch(node, async val => {
+                    if (!val || !val.c || !_linkGet(l.id)) return;
+                    try { await window._pairNet.remove(node); } catch (e) {}
+                    if (Math.abs(Date.now() - val.t) > 3600000) return;
+                    try { got(await _pairDecrypt(l.key, val)); } catch (e) { console.warn('arch sync', e); }
+                });
+            }
         },
         // ⏯️ Rozkoukané: každé zařízení píše svůj seznam do vlastního uzlu a sleduje uzel toho druhého
         async rzSend(l, meta) {
@@ -47161,8 +47184,35 @@ window.addEventListener('load', function() {
   window.sinRzSync=async function(){
     if(!links().length){ say('🔗 Nejdřív zařízení spáruj (Nastavení → Profil a pozvánka → Spárovat TV ⇄ mobil).'); return; }
     var n=await run(true);
+    // hesla jen z APK: appka se nejdřív zeptá, pak zavolá _sinArchExport
+    if(window.SinBridge && window.SinBridge.exportArchiveAccounts){ archAsked=Date.now(); window.SinBridge.exportArchiveAccounts(); }
     say(n?'🔄 Rozkoukané odeslány. Druhé zařízení si je převezme, jakmile v něm appka poběží.':'❌ Sync se nepovedl, zkontroluj internet.');
   };
+  var archAsked=0, archSeen={}, ARCH_SITES=['prima','nova','markiza'];
+  window._sinArchExport=async function(b64){
+    if(!archAsked || Date.now()-archAsked>120000) return;
+    archAsked=0;
+    var acc=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64),function(c){ return c.charCodeAt(0); })));
+    var iu=localStorage.getItem('sinator_ivysilani_user'), ip=localStorage.getItem('sinator_ivysilani_pass');
+    if(iu&&ip) acc.ivysilani={u:iu,p:ip};
+    if(!Object.keys(acc).length){ say('Žádná uložená hesla k přenosu.'); return; }
+    var ls=links().filter(function(l){ return l.key; }), ok=0;
+    for(var i=0;i<ls.length;i++){ try{ await window.sinPair.archSend(ls[i],acc); ok++; }catch(e){ console.warn('arch sync',e); } }
+    say(ok?'🔑 Hesla odeslána. Do hodiny otevři appku na druhém zařízení.':'❌ Hesla se nepodařilo odeslat.');
+  };
+  function archGot(acc){
+    var b=window.SinBridge;
+    ARCH_SITES.forEach(function(k){
+      var a=acc&&acc[k]; if(!a||!a.u||!a.p) return;
+      b.setArchiveAccount(k,a.u,a.p); localStorage.setItem('sinator_arch_user_'+k,a.u);
+    });
+    var v=acc&&acc.ivysilani;
+    if(v&&v.u&&v.p){ localStorage.setItem('sinator_ivysilani_user',v.u); localStorage.setItem('sinator_ivysilani_pass',v.p); }
+    say('🔑 Hesla ze spárovaného zařízení uložena.');
+  }
+  setInterval(function(){
+    if(window.SinBridge && window.SinBridge.setArchiveAccount && window.sinPair && window.sinPair.archListen) window.sinPair.archListen(archSeen,archGot).catch(function(){});
+  },5000);
   try{ capture(); }catch(e){}
   window.addEventListener('sin-rz-change',later);
   setTimeout(function(){ run(true); },6000);
