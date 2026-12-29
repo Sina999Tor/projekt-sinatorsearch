@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29n">
+<meta name="sinator-version" content="2026-12-29o">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -2186,6 +2186,11 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                     <span class="connect-service-name">Webshare</span>
                     <span class="dot" id="webshareStatusDotMini"></span>
                 </div>
+                <div class="connect-service-card" onclick="switchConnectService('sdilej')">
+                    <span class="connect-service-icon">📤</span>
+                    <span class="connect-service-name">Sdilej.cz</span>
+                    <span class="dot" id="sdilejStatusDotMini"></span>
+                </div>
                 <div class="connect-service-card" onclick="switchConnectService('ivysilani')">
                     <span class="connect-service-icon" style="color:#60b0ff;">📡</span>
                     <span class="connect-service-name">iVysílání ČT</span>
@@ -2398,6 +2403,17 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
             </div>
             </div>
             <!-- /connectPanelIvysilani -->
+            <div class="connect-service-panel" id="connectPanelSdilej">
+                <div class="settings-section">
+                    <span class="settings-label">📤 Sdilej.cz</span>
+                    <div style="font-size:0.78rem;color:var(--text-muted);margin:6px 0 10px;line-height:1.5;">Údaje se ukládají v tomto zařízení a při ověření a přehrávání se posílají přes server Sinatoru na sdilej.cz.</div>
+                    <input id="sdUser" type="text" autocomplete="username" placeholder="E-mail nebo jméno" style="width:100%;box-sizing:border-box;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:inherit;">
+                    <input id="sdPass" type="password" autocomplete="current-password" placeholder="Heslo" style="width:100%;box-sizing:border-box;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:inherit;">
+                    <button type="button" class="settings-btn-small" style="width:100%;" onclick="sinSdLogin()">Přihlásit</button>
+                    <button type="button" class="settings-btn-small" id="sdLogout" style="width:100%;margin-top:8px;display:none;" onclick="sinSdLogout()">Odhlásit a smazat údaje</button>
+                    <div id="sdilejStatusText" role="status" style="font-size:0.8rem;margin-top:8px;">Nepřipojeno</div>
+                </div>
+            </div>
             <div class="connect-service-panel" id="connectPanelWebshare">
                 <div class="settings-section">
                     <span class="settings-label">☁️ Webshare</span>
@@ -8819,6 +8835,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29o', date: '29. 12. 2026', items: [
+        { text: '📤 Nový zdroj Sdilej.cz v Sinator playeru (přihlášení v Propojení účtů)' }
+    ] },
     { version: '2026-12-29n', date: '29. 12. 2026', items: [
         { text: '🖼️ Miniatura v přehrávači ukazuje celý obrázek' }
     ] },
@@ -10997,7 +11016,7 @@ window._tmdbShare = function (k) {
     // ── Propojení: jednotlivé služby (Trakt/Simkl/Sinator/Histra/iVysílání) mají
     // vlastní obrazovku místo jednoho dlouhého scrollu. switchConnectService(null)
     // ukáže dlaždice se službami; s ID konkrétní služby přepne na její panel.
-    const CONNECT_SERVICE_PANELS = { trakt: 'connectPanelTrakt', simkl: 'connectPanelSimkl', sinator: 'connectPanelSinator', histra: 'connectPanelHistra', ivysilani: 'connectPanelIvysilani', webshare: 'connectPanelWebshare' };
+    const CONNECT_SERVICE_PANELS = { trakt: 'connectPanelTrakt', simkl: 'connectPanelSimkl', sinator: 'connectPanelSinator', histra: 'connectPanelHistra', ivysilani: 'connectPanelIvysilani', webshare: 'connectPanelWebshare', sdilej: 'connectPanelSdilej' };
     function switchConnectService(service) {
         const picker = $('connectServicePicker');
         if (picker) picker.style.display = service ? 'none' : 'grid';
@@ -47552,7 +47571,7 @@ window.addEventListener('load', function() {
        '<label style="display:flex;align-items:center;gap:10px;margin:12px 0;font-size:0.88rem;cursor:pointer;"><input type="checkbox" id="psAutoChk" style="width:20px;height:20px;flex-shrink:0;"'+(localStorage.getItem('sinator_ws_auto')!=='0'?' checked':'')+'><span>⚡ Přímé spuštění (sám vybere stream s CZ dabingem)</span></label>'+
       '<div style="font-size:0.72rem;color:var(--text-muted);margin:-6px 0 8px;line-height:1.4;">Platí pro Sinator player: tlačítko Přehrát i povel „spusť“ pro AI agenta. Když CZ dabing nenajde, nechá výběr na tobě.</div>'+
       '<label style="display:flex;align-items:center;gap:10px;margin:12px 0;font-size:0.88rem;cursor:pointer;"><input type="checkbox" id="psSmartChk" style="width:20px;height:20px;flex-shrink:0;"'+(localStorage.getItem('sinator_ws_smart')!=='0'?' checked':'')+'><span>🎯 Podle rychlosti a zařízení (při sekání přejde na menší stream)</span></label>'+
-      '<label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.88rem;margin-bottom:10px;"><span>⭐ Preferovat streamy z</span><select id="psPref" style="padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:1rem;">'+[['hs','Hellspy (HS)'],['ws','Webshare (WS)'],['both','Obojí']].map(function(o){return '<option value="'+o[0]+'"'+((localStorage.getItem('sinator_ws_pref')||'hs')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>'+
+      '<label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.88rem;margin-bottom:10px;"><span>⭐ Preferovat streamy z</span><select id="psPref" style="padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:1rem;">'+[['hs','Hellspy (HS)'],['ws','Webshare (WS)'],['sd','Sdilej.cz (SD)'],['both','Vše']].map(function(o){return '<option value="'+o[0]+'"'+((localStorage.getItem('sinator_ws_pref')||'hs')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>'+
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.88rem;margin-bottom:4px;"><span>📦 Max. velikost streamu (GB)</span><input type="text" inputmode="decimal" id="psMaxGb" placeholder="neomezené" value="'+esc(localStorage.getItem('sinator_ws_maxgb')||'')+'" style="width:110px;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:1rem;"><button type="button" class="settings-btn-small" id="psMaxAny">∞ Neomezené</button></div>'+
       '<button type="button" class="settings-btn-small" id="psSpeed" style="margin:4px 0 6px;">🚀 Změřit rychlost a nastavit limit</button><div id="psSpeedOut" style="font-size:0.8rem;margin-bottom:8px;line-height:1.4;"></div>'+
       '<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px;line-height:1.4;">Jen pro přímé spuštění. Prázdné pole = jakákoli velikost.</div>'+
@@ -47745,6 +47764,7 @@ function _t(id,def){ var e=$(id); var t=e && e.textContent ? e.textContent.repla
       {key:'cnSinator',icon:'🧩', name:'Sinator backend', c:'#6090ff', showIf:function(){ try{ return !!(window._isAdminLevel2 && window._isAdminLevel2()); }catch(e){ return false; } }, sub:function(){ return _t('myBackendStatus','Vlastní backend'); }, nodeId:'connectPanelSinator', pre:function(){ window.switchConnectService('sinator'); }},
       {key:'cnHistra', icon:'📼', name:'Histra.net',      c:'#8b5cf6', sub:function(){ return _t('histraStatusText','Nepřipojeno'); }, nodeId:'connectPanelHistra',    pre:function(){ window.switchConnectService('histra'); }},
       {key:'cnWebshare',icon:'☁️', name:'Webshare', c:'#38bdf8', sub:function(){ return _t('webshareStatusText','Nepřipojeno'); }, nodeId:'connectPanelWebshare', pre:function(){ window.switchConnectService('webshare'); }},
+      {key:'cnSdilej',icon:'📤', name:'Sdilej.cz', c:'#f59e0b', sub:function(){ return _t('sdilejStatusText','Nepřipojeno'); }, nodeId:'connectPanelSdilej', pre:function(){ window.switchConnectService('sdilej'); }},
       {key:'cnArch', icon:'📼', name:'Účty TV archivů', c:'#fbbf24', sub:function(){ var c=ARCH.filter(function(a){ return _archUser(a[0]); }).map(function(a){return a[1]}); if(localStorage.getItem('sinator_ivysilani_user')) c.unshift('iVysílání ČT'); return c.length?'Uloženo: '+c.join(', '):'Nepřipojeno'; }, nodeId:'connectPanelArchives', pre:_archRender},]}
   };
   var _holder=null, _prepared=false;
@@ -58892,6 +58912,40 @@ setInterval(tick,500);
     var url=d.download||HS+'video/'+i.hid+'/'+i.hash+'/download';
     return {url:url,web:best?conv[best]:''};
   }
+  /* 📤 Sdilej.cz: přes /api/sdilej (web nedovolí přímé volání) */
+  var SDP=(/\.vercel\.app$/.test(location.hostname)?'':'https://projekt-sinatorsearch.vercel.app')+'/api/sdilej';
+  function sdAcc(){ return {user:pref('sinator_sd_user',''),pass:pref('sinator_sd_pass','')}; }
+  async function sdCall(body){
+    var ac=new AbortController(), tm=setTimeout(function(){ac.abort()},15000), r, d;
+    try{ r=await fetch(SDP,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body),signal:ac.signal}); d=await r.json(); }
+    catch(x){ throw new Error('Sdilej se nepodařilo načíst.'); } finally{ clearTimeout(tm) }
+    if(!r.ok) throw new Error(d.error||'Sdilej se nepodařilo načíst.');
+    return d;
+  }
+  async function sdSearch(w){
+    var d=await sdCall({a:'search',q:w});
+    return (d.items||[]).map(function(f){ return {id:'sd:'+f.id,link:f.url,name:f.name,size:+f.size||0,type:f.type||'video',src:'sd'}; });
+  }
+  async function sdLink(i){
+    var a=sdAcc();
+    if(!a.user) throw new Error('Sdilej: přihlas se v Nastavení → Propojení → Sdilej.cz.');
+    return (await sdCall({a:'link',link:i.link,user:a.user,pass:a.pass})).url;
+  }
+  function sdState(){
+    var u=sdAcc().user, t=document.getElementById('sdilejStatusText'), d=document.getElementById('sdilejStatusDotMini'), out=document.getElementById('sdLogout');
+    if(t) t.textContent=u?'Přihlášen: '+u:'Nepřipojeno';
+    if(d) d.style.background=u?'#4caf50':'';
+    if(out) out.style.display=u?'':'none';
+  }
+  window.sinSdLogin=async function(){
+    var u=document.getElementById('sdUser').value.trim(), p=document.getElementById('sdPass').value, t=document.getElementById('sdilejStatusText');
+    if(!u||!p){ t.textContent='Vyplň jméno i heslo.'; return; }
+    t.textContent='Ověřuji…';
+    try{ await sdCall({a:'login',user:u,pass:p}); setPref('sinator_sd_user',u); setPref('sinator_sd_pass',p); document.getElementById('sdPass').value=''; sdState(); }
+    catch(x){ t.textContent='❌ '+x.message; }
+  };
+  window.sinSdLogout=function(){ try{ localStorage.removeItem('sinator_sd_user'); localStorage.removeItem('sinator_sd_pass'); }catch(x){} sdState(); };
+  setTimeout(sdState,0);
   function db(mode,fn){
     return new Promise(function(ok,no){
       var o=indexedDB.open('sinator_webshare_local',1);
@@ -59145,7 +59199,7 @@ setInterval(tick,500);
     if(pref('sinator_ws_open','own')==='vlc'){ stopWeb(); toVlc(c.url,c.name); return; }
     var eng=$('wsEng').value;
     if(eng!=='web'&&hasNative()){ stopWeb(); try{
-      if(window.SinBridge.setSources) window.SinBridge.setSources(JSON.stringify(lastList.slice(0,40).concat(lastList.slice(40).filter(function(x){return String(x.id)===String(playSel)})).map(function(i){ var au=auCache[i.id], l=au&&au.length?au:langs(i.name).dub; return {id:String(i.id),title:titleInfo().title,img:titleInfo().img,plot:String(i.id)===String(playSel)?titleInfo().plot:'',auto:smartOn(),next:nextLabel(),nextAuto:autoNx,name:i.name,info:(i.src==='hs'?'Hellspy':'Webshare')+(l.length?' · '+l.join('/'):'')+' · '+size(i.size)}; })),String(playSel),String(Math.round(resumeMs)));
+      if(window.SinBridge.setSources) window.SinBridge.setSources(JSON.stringify(lastList.slice(0,40).concat(lastList.slice(40).filter(function(x){return String(x.id)===String(playSel)})).map(function(i){ var au=auCache[i.id], l=au&&au.length?au:langs(i.name).dub; return {id:String(i.id),title:titleInfo().title,img:titleInfo().img,plot:String(i.id)===String(playSel)?titleInfo().plot:'',auto:smartOn(),next:nextLabel(),nextAuto:autoNx,name:i.name,info:(i.src==='hs'?'Hellspy':i.src==='sd'?'Sdilej':'Webshare')+(l.length?' · '+l.join('/'):'')+' · '+size(i.size)}; })),String(playSel),String(Math.round(resumeMs)));
       resumeMs=0; window.SinBridge.playNative(c.url,c.name,eng); }catch(e){ msg('❌ Nativní přehrávač se nespustil.'); } return; }
     if(!c.web&&/\.(avi|wmv|flv|mpe?g|m2ts|ts|vob|divx)$/i.test(c.name)){ msg(c.name+' — tenhle formát webový přehrávač neumí, přepni na VLC.'); return; }
     var v=$('wsVideo'), at=resumeMs/1000; resumeMs=0; v.style.display='block'; v.src=c.web||c.url; swapBtn(true); webCard();
@@ -59262,7 +59316,7 @@ setInterval(tick,500);
     if(c.tv&&pref('sinator_ws_maxauto','')==='1') max=Math.max(1,Math.floor(max*0.4));   /* limit z měření platí pro 2h film, díl je kratší */
     if(max){ good=good.filter(function(i){return i.size>0&&i.size<=max*1073741824}); if(!good.length){ msg('⚡ Žádný stream do '+max+' GB, vyber ručně.'); return; } }
     var fav=pref('sinator_ws_pref','hs'), asked=0;   /* preferovaný zdroj jde první, ostatní jsou záloha */
-    if(fav!=='both') good=good.filter(function(i){return (i.src==='hs')===(fav==='hs')}).concat(good.filter(function(i){return (i.src==='hs')!==(fav==='hs')}));
+    if(fav!=='both') good=good.filter(function(i){return (i.src||'ws')===fav}).concat(good.filter(function(i){return (i.src||'ws')!==fav}));
     var s0=seq, tries=0;
     if(!hasNative()&&pref('sinator_ws_open','own')!=='vlc') good=good.filter(function(i){return i.src==='hs'||!/\.(avi|wmv|flv|mpe?g|m2ts|ts|vob|divx)$/i.test(i.name)});
     if(smartOn()){
@@ -59279,7 +59333,7 @@ setInterval(tick,500);
     msg('⚡ Vybírám stream s CZ dabingem…');
     for(var n=0;n<good.length&&tries<3;n++){
       var i=good[n], au=auCache[i.id];
-      if(!au&&i.src!=='hs'&&asked++<20){ au=await Promise.race([audioOf(i.id),new Promise(function(r){setTimeout(r,4000,[])})]).catch(function(){return []}); if(au.length) auCache[i.id]=au; }
+      if(!au&&!i.src&&asked++<20){ au=await Promise.race([audioOf(i.id),new Promise(function(r){setTimeout(r,4000,[])})]).catch(function(){return []}); if(au.length) auCache[i.id]=au; }
       au=au||[];
       if(gone()) return;
       if(!(au&&au.length?au.indexOf('CZ')>=0:langs(i.name).dub.indexOf('CZ')>=0)) continue;
@@ -59316,19 +59370,20 @@ setInterval(tick,500);
       function fail(k){return function(e){err=e;bad[k]=1;return null}}
       var jobs=[];
       queries.forEach(function(w){
-        if(src!=='hs') jobs.push(authed('search',{what:w,category:'video',limit:100,offset:0}).then(function(r){
+        if(src==='ws'||src==='both') jobs.push(authed('search',{what:w,category:'video',limit:100,offset:0}).then(function(r){
           ok.ws=1;
           Array.from(r.x.getElementsByTagName('file')).forEach(function(f){
             if(r.val(f,'password')==='1') return;
             add({id:r.val(f,'ident'),name:r.val(f,'name'),size:+r.val(f,'size'),type:r.val(f,'type')});
           });
         }).catch(fail('ws')));
-        if(src!=='ws') jobs.push(hsSearch(w).then(function(items){ok.hs=1; items.forEach(add)}).catch(fail('hs')));
+        if(src==='sd'||(src==='both'&&sdAcc().user)) jobs.push(sdSearch(w).then(function(items){ok.sd=1; items.forEach(add)}).catch(fail('sd')));
+        if(src==='hs'||src==='both') jobs.push(hsSearch(w).then(function(items){ok.hs=1; items.forEach(add)}).catch(fail('hs')));
       });
       await Promise.all(jobs);
       if(my!==sseq||!$('wsPlayer')) return;
-      if(!ok.ws&&!ok.hs) throw err;
-      var warn=(bad.ws&&!ok.ws?' · ⚠️ Webshare neodpovídá':'')+(bad.hs&&!ok.hs?' · ⚠️ Hellspy neodpovídá':'');
+      if(!ok.ws&&!ok.hs&&!ok.sd) throw err;
+      var warn=(bad.ws&&!ok.ws?' · ⚠️ Webshare neodpovídá':'')+(bad.hs&&!ok.hs?' · ⚠️ Hellspy neodpovídá':'')+(bad.sd&&!ok.sd?' · ⚠️ Sdilej neodpovídá':'');
       var good=all.filter(function(i){return i.sc!==null&&i.sc>=(c.tv?1:35)})
         .sort(function(a,b){ return (c.tv?epKey(a)-epKey(b):0)||b.sc-a.sc||b.size-a.size });
       render(good,all);
@@ -59399,7 +59454,7 @@ setInterval(tick,500);
     var au=auCache[i.id], l=langs(i.name), dub;
     if(au&&au.length) dub=au.map(function(x){return '<b>'+(x==='CZ'?'🇨🇿 ✓':(x==='SK'?'🇸🇰 ✓':esc(x)))+'</b>'});
     else dub=l.dub.map(function(x){return '<b>'+(x==='CZ'?'🇨🇿':'🇸🇰')+' ?</b>'});
-    return (i.src==='hs'?'👹 HS ':'WS ')+dub.concat(l.sub.map(function(x){return '<b>tit '+x+'</b>'})).join(' ')+' '+size(i.size)+' · '+esc(i.type).toUpperCase();
+    return (i.src==='hs'?'👹 HS ':i.src==='sd'?'📤 SD ':'WS ')+dub.concat(l.sub.map(function(x){return '<b>tit '+x+'</b>'})).join(' ')+' '+size(i.size)+' · '+esc(i.type).toUpperCase();
   }
   function auNext(){
     while(auRun<4&&auQueue.length){
@@ -59430,7 +59485,7 @@ setInterval(tick,500);
   function row(list,i){
     var b=document.createElement('button'); b.type='button'; b.className='wsp-row'; b.dataset.id=i.id;
     b.innerHTML='<span>'+(i.ai?'🤖 ':'')+esc(i.name)+'</span><small>'+meta(i)+'</small>';
-    if(i.src!=='hs'){ auQueue.push({i:i,el:b.querySelector('small')}); setTimeout(auNext,0); }
+    if(!i.src){ auQueue.push({i:i,el:b.querySelector('small')}); setTimeout(auNext,0); }
     b.onclick=async function(){ list.querySelectorAll('.on').forEach(function(x){x.classList.remove('on')}); b.classList.add('on');
       var v=$('wsVideo'), t=v.style.display!=='none'?v.currentTime:0;
       await play(i);
@@ -59596,6 +59651,11 @@ setInterval(tick,500);
     current=null; playSel=ident; stopWeb(); acts(false); msg('Připravuji odkaz…');
     await findNext(i); if(my!==seq) return;
     try{
+      if(i.src==='sd'){
+        var su=await sdLink(i);
+        if(my===seq&&$('wsPlayer')) ready(su,name,'');
+        return;
+      }
       if(i.src==='hs'){
         var h=await hsLink(i);
         if(my===seq&&$('wsPlayer')) ready(h.url,name,h.web);
@@ -59653,7 +59713,7 @@ setInterval(tick,500);
     o.innerHTML='<div class="wsp-bar"><input id="wsQ" type="search" aria-label="Hledat video"><button type="button" id="wsGo">🔍</button><button type="button" id="wsX" aria-label="Zavřít">✕</button></div>'+
       '<div class="wsp-f wsp-mode"><button type="button" id="wsOwn">▶️ Sinator player</button><button type="button" id="wsExtVlc">🔶 VLC</button><select id="wsEng" aria-label="Přehrávač"><option value="web">Webový</option><option value="exo">ExoPlayer</option><option value="vlc">libVLC</option></select></div>'+
       '<div class="wsp-f"><button type="button" id="wsMovie">🎬 Film</button><button type="button" id="wsTv">📺 Seriál</button><span id="wsEpBox"><input id="wsS" type="number" min="1" inputmode="numeric" placeholder="Série" aria-label="Série"><input id="wsE" type="number" min="1" inputmode="numeric" placeholder="Díl" aria-label="Díl"></span></div>'+
-      '<div id="wsRz" style="padding:8px 10px 0"></div><video id="wsVideo" controls playsinline controlsList="nodownload" oncontextmenu="return false"></video><div id="wsMsg"></div><div id="wsActs" style="display:flex;gap:8px;padding:0 10px;flex-wrap:wrap"><button type="button" id="wsStart" style="display:none">▶️ Přehrát</button><button type="button" id="wsShare" style="display:none">📤 Sdílet odkaz</button><button type="button" id="wsCast" style="display:none">📺 Na TV</button><button type="button" id="wsSwap" style="display:none">🔀 Jiný stream</button><select id="wsSrc" aria-label="Zdroj hledání"><option value="ws">WS</option><option value="hs">Hellspy</option><option value="both">WS + Hellspy</option></select></div><div id="wsList"></div>';
+      '<div id="wsRz" style="padding:8px 10px 0"></div><video id="wsVideo" controls playsinline controlsList="nodownload" oncontextmenu="return false"></video><div id="wsMsg"></div><div id="wsActs" style="display:flex;gap:8px;padding:0 10px;flex-wrap:wrap"><button type="button" id="wsStart" style="display:none">▶️ Přehrát</button><button type="button" id="wsShare" style="display:none">📤 Sdílet odkaz</button><button type="button" id="wsCast" style="display:none">📺 Na TV</button><button type="button" id="wsSwap" style="display:none">🔀 Jiný stream</button><select id="wsSrc" aria-label="Zdroj hledání"><option value="ws">WS</option><option value="hs">Hellspy</option><option value="sd">Sdilej</option><option value="both">Všechny</option></select></div><div id="wsList"></div>';
     document.body.appendChild(o);
     ctx=context(q); $('wsQ').value=ctx.title; $('wsS').value=ctx.s; $('wsE').value=ctx.e; setType(ctx.tv);
     current=null; mode();
