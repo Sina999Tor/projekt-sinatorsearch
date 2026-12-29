@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29l">
+<meta name="sinator-version" content="2026-12-29m">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8819,6 +8819,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29m', date: '29. 12. 2026', items: [
+        { text: '🔧 Popis v přehrávači se zobrazí i u titulů z Rozkoukaných' }
+    ] },
     { version: '2026-12-29l', date: '29. 12. 2026', items: [
         { text: 'ⓘ U seriálu se v přehrávači ukáže popis konkrétního dílu' }
     ] },
@@ -59086,8 +59089,22 @@ setInterval(tick,500);
       tiMap[k]={title:(hit&&hit.title)||(r&&r.title)||ctx.title,img:p?'https://image.tmdb.org/t/p/w300'+p:'',plot:(hit&&hit.overview)||(r&&r.overview)||''};
       /* u seriálu popis konkrétního dílu, jinak aspoň popis seriálu */
       var key=(window._store&&window._store.getItem('sinator_tmdb_api_key'))||pref('sinator_tmdb_api_key','');
-      if(!ctx.tv||!sn||!en||!r||!r.id||!key) return;
-      var t=tiMap[k], general=t.plot;
+      if(!r||!r.id||!key) return;
+      var t=tiMap[k];
+      /* uložený záznam z rozkoukaných popis nemá, dotáhne se podle ID */
+      if(!t.plot){
+        try{
+          for(var l0 of ['cs-CZ','sk-SK','en-US']){
+            var r0=await fetch('https://api.themoviedb.org/3/'+(ctx.tv?'tv/':'movie/')+r.id+'?api_key='+encodeURIComponent(key)+'&language='+l0,{signal:AbortSignal.timeout(4000)});
+            if(!r0.ok) break;
+            var d0=await r0.json();
+            if(!t.img&&(d0.backdrop_path||d0.poster_path)) t.img='https://image.tmdb.org/t/p/w300'+(d0.backdrop_path||d0.poster_path);
+            if(d0.overview){ t.plot=d0.overview; break; }
+          }
+        }catch(e){}
+      }
+      if(!ctx.tv||!sn||!en) return;
+      var general=t.plot;
       t.plot=general?'Popis dílu zatím není k dispozici. O seriálu: '+general:'';
       try{
         for(var lang of ['cs-CZ','sk-SK','en-US']){
@@ -59098,7 +59115,7 @@ setInterval(tick,500);
         }
       }catch(e){}
     });
-    return Promise.race([done,new Promise(function(ok){ setTimeout(ok,2500); })]).then(function(){ if(!tiMap[k]) tiMap[k]={title:ctx.title,img:''}; });
+    return Promise.race([done,new Promise(function(ok){ setTimeout(ok,4000); })]).then(function(){ if(!tiMap[k]) tiMap[k]={title:ctx.title,img:''}; });
   }
   function webCard(){
     var v=$('wsVideo'), d=$('wsTitleCard'), t=titleInfo();
