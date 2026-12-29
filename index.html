@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29r">
+<meta name="sinator-version" content="2026-12-29s">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8835,6 +8835,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29s', date: '29. 12. 2026', items: [
+        { text: '📤 Sdilej.cz: video se bere ze stránky jako na webu, soubory bez délky se nenabízejí' }
+    ] },
     { version: '2026-12-29r', date: '29. 12. 2026', items: [
         { text: '📤 Sdilej.cz: nová APK hledá a přehrává přímo ze zařízení, bez serveru' }
     ] },
@@ -58957,10 +58960,22 @@ setInterval(tick,500);
       var title=/\btitle=(["'])(.*?)\1/i.exec(tag);
       var name=title?sdDecode(title[2]).trim():slug.replace(/-+/g,' ');
       if(ext) name=name.replace(new RegExp('[\\s.]+'+ext+'$','i'),'')+'.'+ext;
-      items.push({id:id,name:name,type:ext,url:SDS+'/'+id+'/'+slug,
+      items.push({id:id,name:name,type:ext,url:SDS+'/'+id+'/'+slug,v:/D[ée]lka/i.test(text),
         size:size?Math.round(parseFloat(size[1].replace(',','.'))*Math.pow(1024,'KMG'.indexOf(size[2].toUpperCase())+1)):0});
     }
     return items;
+  }
+  /* adresa videa z přehrávače na stránce souboru (to, co hraje web i bez předplatného) */
+  function sdVideo(html){
+    var res=[/<source\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i, /<video\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/i,
+      /\b(?:file|src|source)["']?\s*[:=]\s*["']((?:https?:)?(?:\\?\/){2}[^"'\s]+?\.(?:mp4|mkv|webm|avi|m3u8)(?:\?[^"'\s]*)?)["']/i];
+    for(var i=0;i<res.length;i++){
+      var m=res[i].exec(html); if(!m) continue;
+      var u=sdDecode(m[1].replace(/\\\//g,'/'));
+      if(u.indexOf('//')===0) u='https:'+u; else if(u.charAt(0)==='/') u=SDS+u;
+      if(/^https?:\/\/\S+$/.test(u)) return u;
+    }
+    return '';
   }
   /* stejné akce a odpovědi jako api/sdilej.js, jen bez serveru */
   async function sdDirect(b){
@@ -58971,6 +58986,7 @@ setInterval(tick,500);
       try{ return {items:sdParse(await sdGet(SDS+'/'+slug+'/s/video-'))}; }
       catch(e){ if(e.status===404) return {items:[]}; throw e; }
     }
+    if(b.a==='page') return {html:await sdGet(b.link)};
     var api=SDS+'/synology/', auth='login='+enc(b.user||'')+'&pass='+enc(b.pass||''), account=null;
     var raw=await sdGet(api+'check_acc.php?'+auth);
     try{ account=JSON.parse(raw); }catch(e){}
@@ -58994,15 +59010,28 @@ setInterval(tick,500);
   }
   async function sdSearch(w){
     var d=await sdCall({a:'search',q:w});
-    return (d.items||[]).map(function(f){ return {id:'sd:'+f.id,link:f.url,name:f.name,size:+f.size||0,type:f.type||'video',src:'sd'}; });
+    var all=d.items||[], play=all.filter(function(f){return f.v});   /* bez uvedené délky se soubor na webu nepřehraje */
+    return (play.length?play:all).map(function(f){ return {id:'sd:'+f.id,link:f.url,name:f.name,size:+f.size||0,type:f.type||'video',src:'sd'}; });
   }
+  var sdPage='';
+  /* 1. video ze stránky (jako na webu), 2. teprve když tam není, odkaz přes účet */
   async function sdLink(i){
+    sdPage='';
+    try{ sdPage=(await sdCall({a:'page',link:i.link})).html||''; }catch(x){}
+    var v=sdVideo(sdPage);
+    if(v) return v;
     var a=sdAcc();
     if(!a.user) return '';
     var d=await sdCall({a:'link',link:i.link,user:a.user,pass:a.pass});
     setPref('sinator_sd_premium',d.url?'1':'0');
     return d.url||'';
   }
+  /* kousek stránky kolem přehrávače pro opravu, když se video nenajde nebo nehraje */
+  window.sinSdDiag=function(){
+    var k=sdPage.search(/<video|<source|jwplayer|videojs|<iframe/i);
+    var t='Sdilej diag '+sdPage.length+' / '+k+' / '+sdVideo(sdPage)+'\n'+(k<0?sdPage.slice(0,3000):sdPage.slice(Math.max(0,k-500),k+3000));
+    window._copyText(t); 
+  };
   function sdState(){
     var u=sdAcc().user, t=document.getElementById('sdilejStatusText'), d=document.getElementById('sdilejStatusDotMini'), out=document.getElementById('sdLogout');
     if(t) t.textContent=u?(pref('sinator_sd_premium','')==='1'?'Přihlášen: '+u:'Uloženo: '+u+' · bez předplatného'):'Nepřipojeno';
@@ -59728,9 +59757,11 @@ setInterval(tick,500);
       if(i.src==='sd'){
         var su=await sdLink(i);
         if(my!==seq||!$('wsPlayer')) return;
-        if(su) ready(su,name,'');
+        if(su){ ready(su,name,'');
+          var dg=document.createElement('button'); dg.type='button'; dg.textContent='🛠 Nehraje? Zkopírovat diagnostiku'; dg.onclick=window.sinSdDiag; if($('wsMsg')) $('wsMsg').appendChild(dg); }
         else {
-          msg('📤 Bez předplatného se video přehraje na stránce Sdilej.cz. ');
+          msg('📤 Video se v appce nepodařilo najít, otevírám stránku Sdilej.cz. ');
+          var db2=document.createElement('button'); db2.type='button'; db2.textContent='🛠 Zkopírovat diagnostiku'; db2.onclick=window.sinSdDiag; $('wsMsg').appendChild(db2);
           var al=document.createElement('a'); al.href=i.link; al.target='_blank'; al.rel='noopener'; al.textContent='↗ Otevřít stránku'; al.style.textDecoration='underline'; $('wsMsg').appendChild(al);
           window.open(i.link,'_blank','noopener');
         }
