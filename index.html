@@ -35258,13 +35258,14 @@ async function tvWebPlay(url, name) {
 window.tvWebClose = tvWebClose;
 
 /* Seznam kanálů (ze stejné záložky jako spuštěný) s programem na nejbližší hodiny pro nativní přehrávač */
-function tvNativeList(url) {
+function tvNativeList(url, forced) {
     const adult = window._store.getItem('sinator_adult_content') === 'true';
     const prefOf = c => tvSrcPrefGet(c.name) || tvSrcPrefGet(tvDisplayName(c.name));
     const own = tvState.channels || [];
-    let list = own;
+    let list = forced || own;
     // zapamatovaný zdroj může být z jiného seznamu, kanál ale patří do toho právě otevřeného
-    if (!list.some(c => c.url === url || prefOf(c) === url)) {
+    if (forced) { /* playlist vybraný přímo v přehrávači */ }
+    else if (!list.some(c => c.url === url || prefOf(c) === url)) {
         const other = (window._tvSrcAllLists ? window._tvSrcAllLists(false) : []).find(L => (L.list || []).some(c => c && c.url === url));
         if (other) list = other.list;
     } else {
@@ -35279,9 +35280,10 @@ function tvNativeList(url) {
     };
     let entries = build(list);
     // zdroj ze skrytého / zablokovaného seznamu by dal prázdný seznam kanálů
-    if (!entries.length && list !== own) entries = build(own);
+    if (!entries.length && !forced && list !== own) entries = build(own);
     const epg = tvState.epgData || {}, now = Date.now();
-    return entries.slice(0, 800).map(entry => {
+    let budget = 60000;   // strop pořadů v přenášených datech, kanály se posílají všechny
+    return entries.map(entry => {
         const c = entry.ch;
         const urls = [c].concat(entry.alts || []).filter(v => v && !tvUrlOff(v) && /^https?:\/\//i.test(v.url || '')).map(v => v.url);
         const pref = prefOf(c);
@@ -35289,7 +35291,7 @@ function tvNativeList(url) {
         if (urls.includes(url)) urls.unshift(url);   // právě spuštěný zdroj první
         const sources = [...new Set(urls)];
         let progs = null;
-        try {
+        if (budget > 0) try {
             progs = _tvEpgCzSk(epg, c) || (_tvEpgBlock(c) ? null : (epg[c.id] || epg[c.name]));
             const buckets = tvState._epgNormBuckets;
             if (!progs && !_tvEpgBlock(c) && buckets) progs = buckets[_tvEpgNormalizeName(c.id || '')] || buckets[_tvEpgNormalizeName(c.name || '')];
@@ -35299,9 +35301,57 @@ function tvNativeList(url) {
         const from = day(-1), to = day(2);
         const e = (progs || []).filter(p => +p.end > from && +p.start < to)
             .sort((a, b) => a.start - b.start).slice(0, 220).map(p => [+p.start, +p.end, String(p.title || '')]);
+        budget -= e.length;
         return { n: tvDisplayName(c.name), u: sources[0] || c.url, a: sources.slice(1, 12), l: String(entry._logo || c.logo || ''), e };
     });
 }
+
+/* Přepínání playlistů přímo v nativním přehrávači (volá ho APK) */
+window.sinLiveLists = function () {
+    const out = [];
+    document.querySelectorAll('.tv-dd-menu[data-owner="tvTabDD"] .tv-dd-opt').forEach(o => {
+        const id = o.getAttribute('data-value');
+        if (id === 'mgr' || id === 'genres' || o.style.display === 'none') return;
+        out.push({ id, n: o.textContent.replace(/^📺\s*/, '').trim() });
+    });
+    return JSON.stringify(out);
+};
+window.sinLivePick = function (id, cat) {
+    const BIG = 800;   // u velkých playlistů se nejdřív nabídne kategorie (nebo vše)
+    const fail = e => JSON.stringify({ e });
+    try {
+        const adult = window._store.getItem('sinator_adult_content') === 'true';
+        let arr = [], key = null, label = k => k;
+        try { tvApplyMoves(); } catch (e) {}
+        if (id === 'channels') { if (!tvState.channels.length) tvState.channels = parseM3U(EMBEDDED_M3U); arr = tvState.channels; }
+        else if (id === 'alt') {
+            if (!cat) return JSON.stringify({ g: Object.keys(ALT_PLAYLISTS).filter(c => !/^alt[2-5]$/.test(c)).map(c => [c, ALT_PLAYLISTS[c].label || c, 0]) });
+            if (!altState.parsedCache[cat]) altState.parsedCache[cat] = parseM3U(ALT_PLAYLISTS[cat].m3u);
+            arr = altState.parsedCache[cat]; cat = '';
+        } else if (_tvUpIs(id)) {
+            const l = _tvUpList(id);
+            if (!l) return fail('Playlist už neexistuje.');
+            _tvUpEnsure(l);
+            if (!l.all) return fail('Playlist se ještě stahuje, zkus to za chvíli.');
+            arr = l.channels; key = alt5GroupKey; label = k => tvCatLabel(id, k, alt5GroupLabel(k));
+        } else {
+            const src = { alt2: [alt2State, alt2GroupKey], alt3: [alt3State, alt3GroupKey], alt4: [alt4State, alt4GroupKey], alt5: [alt5State, alt5GroupKey] }[id];
+            if (!src) return fail('Neznámý playlist.');
+            if (!src[0].channels.length) { src[0].channels = parseM3U(ALT_PLAYLISTS[id].m3u); try { tvApplyMoves(); } catch (e) {} }
+            arr = src[0].channels; key = src[1]; label = k => tvCatLabel(id, k, k);
+        }
+        arr = arr.filter(c => c && (adult || !isAdultChannel(c)));
+        if (key) arr = arr.filter(c => !tvCatOff(id, key(c)));
+        if (key && !cat && arr.length > BIG) {
+            const n = {};
+            arr.forEach(c => { const k = key(c); n[k] = (n[k] || 0) + 1; });
+            return JSON.stringify({ g: [['*', '📋 Vše', arr.length]].concat(Object.keys(n).sort((a, b) => n[b] - n[a]).map(k => [k, String(label(k)), n[k]])) });
+        }
+        if (key && cat && cat !== '*') arr = arr.filter(c => key(c) === cat);
+        const c = tvNativeList('', arr);
+        return c.length ? JSON.stringify({ c }) : fail('V playlistu nejsou žádné kanály.');
+    } catch (e) { console.warn('live pick', e); return fail('Playlist se nepodařilo načíst.'); }
+};
 
 function _openInVlcRaw(url, forceVlc) {
     try { if (window.sinTvSaveResume) window.sinTvSaveResume(true); } catch (e) {}
