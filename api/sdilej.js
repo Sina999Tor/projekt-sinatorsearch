@@ -5,7 +5,7 @@ const UA = 'Mozilla/5.0 (X11; Linux x86_64) Sinator';
 
 async function get(url) {
   const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(12000) });
-  if (!r.ok) throw new Error('Sdilej.cz odpověděl ' + r.status);
+  if (!r.ok) throw Object.assign(new Error('Sdilej.cz odpověděl ' + r.status), { status: r.status, own: true });
   return r.text();
 }
 
@@ -39,23 +39,33 @@ export function parse(html) {
   return items;
 }
 
+const why = (e) => e.own ? e.message : e.name === 'TimeoutError' ? 'Sdilej.cz neodpověděl včas.' : 'Spojení se sdilej.cz selhalo.';
+
+async function search(q) {
+  const slug = String(q || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120);
+  if (!slug) return [];
+  try { return parse(await get(SITE + '/' + slug + '/s/video-')); }
+  catch (e) { if (e.status === 404) return []; throw e; }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
+  /* otevření adresy v prohlížeči = rychlý test hledání */
+  if (req.method === 'GET') {
+    try { const items = await search('sam doma'); return res.status(200).json({ test: 'sam doma', found: items.length, first: items[0]?.name || null }); }
+    catch (e) { return res.status(502).json({ error: why(e) }); }
+  }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST' });
   try {
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const enc = encodeURIComponent;
     const auth = 'login=' + enc(b.user || '') + '&pass=' + enc(b.pass || '');
 
-    if (b.a === 'search') {
-      const slug = String(b.q || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120);
-      if (!slug) return res.status(200).json({ items: [] });
-      return res.status(200).json({ items: parse(await get(SITE + '/' + slug + '/s/video-')) });
-    }
+    if (b.a === 'search') return res.status(200).json({ items: await search(b.q) });
 
     let account = null;
     try { account = JSON.parse(await get(API + 'check_acc.php?' + auth)); } catch (e) { /* neplatná odpověď = nepřihlášen */ }
@@ -72,6 +82,6 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Neznámá akce.' });
   } catch (e) {
     /* text chyby neobsahuje adresu s heslem */
-    return res.status(502).json({ error: 'Sdilej se nepodařilo načíst.' });
+    return res.status(502).json({ error: why(e) });
   }
 }
