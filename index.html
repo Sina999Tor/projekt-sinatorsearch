@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29y">
+<meta name="sinator-version" content="2026-12-29z">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8835,6 +8835,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29z', date: '29. 12. 2026', items: [
+        { text: '🎛️ Přehrávače: každý má nastavení pod vlastní šipkou' }
+    ] },
     { version: '2026-12-29y', date: '29. 12. 2026', items: [
         { text: '🎛️ Nastavení přehrávačů je schované pod šipkou, přibyly volby pro MediaKit (nová APK)' }
     ] },
@@ -47673,16 +47676,17 @@ window.addEventListener('load', function() {
       ['afr','Adaptivní snímková frekvence (AFR)','bool','Přepne TV podle videa (24/25/50 Hz). Obraz může na chvíli zčernat.']]]
   ];
   var box='padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:1rem;';
-  var open=false;
+  var open={};
   window.playersRender=function(){
     var host=document.getElementById('swPagePlayers'); if(!host) return;
     var p=load(), h='';
     if(!bridge()) h+='<div class="settings-section" style="color:#facc15;font-size:0.85rem;">Funguje jen v aplikaci pro mobil a TV. Jestli ji používáš, nainstaluj nové APK.</div>';
     var eng='auto'; try{ eng=localStorage.getItem('sinator_ws_engine')||'auto'; }catch(e){}
     h+='<div class="settings-section"><span class="settings-label">Přehrávač pro filmy a seriály</span><select data-eng style="width:100%;margin-top:8px;'+box+'"><option value="auto"'+(eng==='auto'?' selected':'')+'>Automaticky (podle zařízení a videa)</option><option value="exo"'+(eng==='exo'?' selected':'')+'>ExoPlayer</option><option value="vlc"'+(eng==='vlc'?' selected':'')+'>libVLC</option><option value="mpv"'+(eng==='mpv'?' selected':'')+'>MediaKit (mpv)</option><option value="web"'+(eng==='web'?' selected':'')+'>Webový</option></select></div>';
-    h+='<button type="button" class="settings-btn-small" data-more aria-expanded="'+open+'" style="width:100%;margin-top:12px;display:flex;justify-content:space-between;align-items:center;"><span>Nastavení přehrávačů</span><span data-arrow>'+(open?'▾':'▸')+'</span></button><div data-adv'+(open?'':' hidden')+'>';
-    G.forEach(function(g){
-      h+='<div class="settings-section"><span class="settings-label">'+g[0]+'</span>';
+    G.forEach(function(g,i){
+      var on=!!open[i];
+      h+='<button type="button" class="settings-btn-small" data-more="'+i+'" aria-expanded="'+on+'" style="width:100%;margin-top:12px;padding-top:12px;padding-bottom:12px;display:flex;justify-content:space-between;align-items:center;font-size:1rem;"><span>'+g[0]+'</span><span data-arrow style="font-size:1.2rem;">'+(on?'▾':'▸')+'</span></button>';
+      h+='<div class="settings-section" data-adv="'+i+'"'+(on?'':' hidden')+'>';
       g[1].forEach(function(r){
         var v=p[r[0]];
         h+='<label style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;font-size:0.9rem;"><span>'+r[1]+'</span>';
@@ -47692,12 +47696,15 @@ window.addEventListener('load', function() {
       });
       h+='</div>';
     });
-    h+='<button type="button" class="settings-btn-small" data-reset style="width:100%;margin-top:12px;">↺ Vrátit výchozí</button></div>';
+    h+='<button type="button" class="settings-btn-small" data-reset style="width:100%;margin-top:12px;">↺ Vrátit výchozí</button>';
     host.innerHTML=h;
-    host.querySelector('[data-more]').onclick=function(){
-      open=!open; host.querySelector('[data-adv]').hidden=!open;
-      this.setAttribute('aria-expanded',open); this.querySelector('[data-arrow]').textContent=open?'▾':'▸';
-    };
+    host.querySelectorAll('[data-more]').forEach(function(btn){
+      btn.onclick=function(){
+        var i=btn.getAttribute('data-more'); open[i]=!open[i];
+        host.querySelector('[data-adv="'+i+'"]').hidden=!open[i];
+        btn.setAttribute('aria-expanded',open[i]); btn.querySelector('[data-arrow]').textContent=open[i]?'▾':'▸';
+      };
+    });
     function save(o){ try{ localStorage.setItem(K,JSON.stringify(o)); }catch(e){} push(); }
     host.querySelectorAll('[data-k]').forEach(function(el){
       el.onchange=function(){
