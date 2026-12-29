@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29o">
+<meta name="sinator-version" content="2026-12-29p">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8835,6 +8835,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29p', date: '29. 12. 2026', items: [
+        { text: '🔧 Sdilej.cz je v Propojení účtů → Streamování, chyby ukazují příčinu' }
+    ] },
     { version: '2026-12-29o', date: '29. 12. 2026', items: [
         { text: '📤 Nový zdroj Sdilej.cz v Sinator playeru (přihlášení v Propojení účtů)' }
     ] },
@@ -47826,7 +47829,7 @@ function _t(id,def){ var e=$(id); var t=e && e.textContent ? e.textContent.repla
   }
 
   /* Propojení účtů: TMDB/OMDb, AI klíče i účty pod sbalenými kategoriemi */
-var CONN_CATS=[['🎬 Filmová data',['tmTmdb','tmOmdb']],['🤖 AI klíče',['aiGemini','aiGroq','aiOr']],['📚 Sledování a historie',['cnTrakt','cnSimkl','cnSinator','cnHistra']],['▶️ Streamování',['cnWebshare','cnArch']]];
+var CONN_CATS=[['🎬 Filmová data',['tmTmdb','tmOmdb']],['🤖 AI klíče',['aiGemini','aiGroq','aiOr']],['📚 Sledování a historie',['cnTrakt','cnSimkl','cnSinator','cnHistra']],['▶️ Streamování',['cnWebshare','cnSdilej','cnArch']]];
 var _catOpen={};
 /* účty TV archivů: heslo drží jen APK (šifrovaně), web si pamatuje jen jméno */
 var ARCH=[['prima','iPrima'],['nova','Nova / Voyo'],['markiza','Markíza']];
@@ -58917,9 +58920,10 @@ setInterval(tick,500);
   function sdAcc(){ return {user:pref('sinator_sd_user',''),pass:pref('sinator_sd_pass','')}; }
   async function sdCall(body){
     var ac=new AbortController(), tm=setTimeout(function(){ac.abort()},15000), r, d;
-    try{ r=await fetch(SDP,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body),signal:ac.signal}); d=await r.json(); }
-    catch(x){ throw new Error('Sdilej se nepodařilo načíst.'); } finally{ clearTimeout(tm) }
-    if(!r.ok) throw new Error(d.error||'Sdilej se nepodařilo načíst.');
+    try{ r=await fetch(SDP,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body),signal:ac.signal}); d=await r.json().catch(function(){return null}); }
+    catch(x){ throw new Error('Sdilej: server Sinatoru neodpovídá ('+x.name+').'); } finally{ clearTimeout(tm) }
+    if(r.status===404&&!(d&&d.error)) throw new Error('Sdilej: na serveru chybí api/sdilej.js (404).');
+    if(!r.ok||!d) throw new Error((d&&d.error)||'Sdilej: chyba serveru '+r.status+'.');
     return d;
   }
   async function sdSearch(w){
