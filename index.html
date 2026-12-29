@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29t">
+<meta name="sinator-version" content="2026-12-29u">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8835,6 +8835,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29u', date: '29. 12. 2026', items: [
+        { text: '🔀 Jiný stream: přehlednější seznam, filtr podle zdroje a všechny nalezené streamy (nová APK)' }
+    ] },
     { version: '2026-12-29t', date: '29. 12. 2026', items: [
         { text: '🧹 Sdilej.cz: odstraněné tlačítko diagnostiky' }
     ] },
@@ -59185,7 +59188,7 @@ setInterval(tick,500);
     var o=document.createElement('div'); o.style.cssText='position:absolute;inset:0;z-index:2;background:var(--bg,#0b1020);overflow:auto;padding:10px';
     function add(html,cls,fn){ var b=document.createElement('button'); b.type='button'; b.className='wsp-row'+cls; b.innerHTML=html; b.onclick=fn; o.appendChild(b); }
     add('✕ Zavřít','',function(){ o.remove(); });
-    lastList.slice(0,40).forEach(function(i){ add('<span>'+esc(i.name)+'</span><small>'+meta(i)+'</small>',String(i.id)===String(playSel)?' on':'',function(){
+    allStreams().forEach(function(i){ add('<span>'+esc(i.name)+'</span><small>'+meta(i)+'</small>',String(i.id)===String(playSel)?' on':'',function(){
       o.remove(); if(String(i.id)!==String(playSel)) window.sinSwitchStream(i.id,at); }); });
     $('wsPlayer').appendChild(o);
   }
@@ -59296,7 +59299,7 @@ setInterval(tick,500);
     if(pref('sinator_ws_open','own')==='vlc'){ stopWeb(); toVlc(c.url,c.name); return; }
     var eng=$('wsEng').value;
     if(eng!=='web'&&hasNative()){ stopWeb(); try{
-      if(window.SinBridge.setSources) window.SinBridge.setSources(JSON.stringify(lastList.slice(0,40).concat(lastList.slice(40).filter(function(x){return String(x.id)===String(playSel)})).map(function(i){ var au=auCache[i.id], l=au&&au.length?au:langs(i.name).dub; return {id:String(i.id),title:titleInfo().title,img:titleInfo().img,plot:String(i.id)===String(playSel)?titleInfo().plot:'',auto:smartOn(),next:nextLabel(),nextAuto:autoNx,name:i.name,info:(i.src==='hs'?'Hellspy':i.src==='sd'?'Sdilej':'Webshare')+(l.length?' · '+l.join('/'):'')+' · '+size(i.size)}; })),String(playSel),String(Math.round(resumeMs)));
+      if(window.SinBridge.setSources) window.SinBridge.setSources(JSON.stringify(allStreams().filter(function(x,n){return n<800||String(x.id)===String(playSel)}).map(function(i){ var on=String(i.id)===String(playSel), au=auCache[i.id], l=au&&au.length?au:langs(i.name).dub; return {id:String(i.id),title:on?titleInfo().title:'',img:on?titleInfo().img:'',plot:on?titleInfo().plot:'',extra:restList.indexOf(i)>=0,auto:smartOn(),next:nextLabel(),nextAuto:autoNx,name:i.name,info:(i.src==='hs'?'Hellspy':i.src==='sd'?'Sdilej':'Webshare')+(l.length?' · '+l.join('/'):'')+' · '+size(i.size)}; })),String(playSel),String(Math.round(resumeMs)));
       resumeMs=0; window.SinBridge.playNative(c.url,c.name,eng); }catch(e){ msg('❌ Nativní přehrávač se nespustil.'); } return; }
     if(!c.web&&/\.(avi|wmv|flv|mpe?g|m2ts|ts|vob|divx)$/i.test(c.name)){ msg(c.name+' — tenhle formát webový přehrávač neumí, přepni na VLC.'); return; }
     var v=$('wsVideo'), at=resumeMs/1000; resumeMs=0; v.style.display='block'; v.src=c.web||c.url; swapBtn(true); webCard();
@@ -59508,7 +59511,9 @@ setInterval(tick,500);
     label(); list.parentNode.insertBefore(b,list);
   }
   function epKey(i){var e=epOf(norm(i.name));return e?e.s*1000+e.e:0}
-  var lastList=[], resumeMs=0;
+  var lastList=[], restList=[], resumeMs=0;
+  /* všechno, co hledání našlo: přesné shody a za nimi ostatní */
+  function allStreams(){ return lastList.concat(restList); }
   function render(good,all){
     lastList=good;
     fold(false);
@@ -59516,6 +59521,7 @@ setInterval(tick,500);
     msg(good.length?'Přesné výsledky: '+good.length:'Přesná shoda nenalezena.');
     good.forEach(function(i){row(list,i)});
     var rest=all.filter(function(i){return good.indexOf(i)<0});
+    restList=rest;
     if(!rest.length) return;
     var more=document.createElement('button'); more.type='button'; more.className='wsp-row';
     more.textContent='Zobrazit ostatní výsledky ('+rest.length+')';
@@ -59781,7 +59787,7 @@ setInterval(tick,500);
   }
   /* volá APK po výběru „Jiný stream“ v přehrávači: stejný čas, nový odkaz */
   window.sinSwitchStream=async function(id,ms){
-    var i=lastList.filter(function(x){return String(x.id)===String(id)})[0]; if(!i||!$('wsPlayer')) return;
+    var i=allStreams().filter(function(x){return String(x.id)===String(id)})[0]; if(!i||!$('wsPlayer')) return;
     $('wsList').querySelectorAll('.wsp-row').forEach(function(b){ b.classList.toggle('on',b.dataset.id===String(i.id)); });
     await play(i);
     if(current&&String(playSel)===String(i.id)){ resumeMs=ms; start(); }
