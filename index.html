@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29s">
+<meta name="sinator-version" content="2026-12-29t">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8835,6 +8835,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29t', date: '29. 12. 2026', items: [
+        { text: '🧹 Sdilej.cz: odstraněné tlačítko diagnostiky' }
+    ] },
     { version: '2026-12-29s', date: '29. 12. 2026', items: [
         { text: '📤 Sdilej.cz: video se bere ze stránky jako na webu, soubory bez délky se nenabízejí' }
     ] },
@@ -59013,12 +59016,11 @@ setInterval(tick,500);
     var all=d.items||[], play=all.filter(function(f){return f.v});   /* bez uvedené délky se soubor na webu nepřehraje */
     return (play.length?play:all).map(function(f){ return {id:'sd:'+f.id,link:f.url,name:f.name,size:+f.size||0,type:f.type||'video',src:'sd'}; });
   }
-  var sdPage='';
   /* 1. video ze stránky (jako na webu), 2. teprve když tam není, odkaz přes účet */
   async function sdLink(i){
-    sdPage='';
-    try{ sdPage=(await sdCall({a:'page',link:i.link})).html||''; }catch(x){}
-    var v=sdVideo(sdPage);
+    var page='';
+    try{ page=(await sdCall({a:'page',link:i.link})).html||''; }catch(x){}
+    var v=sdVideo(page);
     if(v) return v;
     var a=sdAcc();
     if(!a.user) return '';
@@ -59026,12 +59028,6 @@ setInterval(tick,500);
     setPref('sinator_sd_premium',d.url?'1':'0');
     return d.url||'';
   }
-  /* kousek stránky kolem přehrávače pro opravu, když se video nenajde nebo nehraje */
-  window.sinSdDiag=function(){
-    var k=sdPage.search(/<video|<source|jwplayer|videojs|<iframe/i);
-    var t='Sdilej diag '+sdPage.length+' / '+k+' / '+sdVideo(sdPage)+'\n'+(k<0?sdPage.slice(0,3000):sdPage.slice(Math.max(0,k-500),k+3000));
-    window._copyText(t); 
-  };
   function sdState(){
     var u=sdAcc().user, t=document.getElementById('sdilejStatusText'), d=document.getElementById('sdilejStatusDotMini'), out=document.getElementById('sdLogout');
     if(t) t.textContent=u?(pref('sinator_sd_premium','')==='1'?'Přihlášen: '+u:'Uloženo: '+u+' · bez předplatného'):'Nepřipojeno';
@@ -59757,11 +59753,9 @@ setInterval(tick,500);
       if(i.src==='sd'){
         var su=await sdLink(i);
         if(my!==seq||!$('wsPlayer')) return;
-        if(su){ ready(su,name,'');
-          var dg=document.createElement('button'); dg.type='button'; dg.textContent='🛠 Nehraje? Zkopírovat diagnostiku'; dg.onclick=window.sinSdDiag; if($('wsMsg')) $('wsMsg').appendChild(dg); }
+        if(su) ready(su,name,'');
         else {
           msg('📤 Video se v appce nepodařilo najít, otevírám stránku Sdilej.cz. ');
-          var db2=document.createElement('button'); db2.type='button'; db2.textContent='🛠 Zkopírovat diagnostiku'; db2.onclick=window.sinSdDiag; $('wsMsg').appendChild(db2);
           var al=document.createElement('a'); al.href=i.link; al.target='_blank'; al.rel='noopener'; al.textContent='↗ Otevřít stránku'; al.style.textDecoration='underline'; $('wsMsg').appendChild(al);
           window.open(i.link,'_blank','noopener');
         }
