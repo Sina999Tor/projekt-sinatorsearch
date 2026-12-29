@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29f">
+<meta name="sinator-version" content="2026-12-29h">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -2309,23 +2309,12 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
                     <span class="dot" id="histraStatusDot"></span>
                     <span id="histraStatusText">Nepřipojeno</span>
                 </div>
-                <div style="font-size:0.72rem;color:var(--text-muted);margin:8px 0;line-height:1.5;">Zadej osobní token z <a href="https://histra.net" target="_blank" style="color:#8b5cf6;">histra.net</a>. Synchronizuje se historie sledování (filmy a epizody, se skutečným časem zhlédnutí) a nové seznamy — watchlist se nestahuje a existující seznamy se nemění, založí se jen ty, co v Sinatoru ještě nemáš (podle názvu). Appka při každém spuštění (i po návratu do ní z pozadí) sama porovná Histru a Sinator oběma směry, doplní, co chybí, a v oznámení ukáže, co přesně se přidalo.</div>
+                <div style="font-size:0.72rem;color:var(--text-muted);margin:8px 0;line-height:1.5;">Histra slouží k evidenci toho, co sleduješ: zhlédnuté a rozkoukané filmy i díly, watchlist a seznamy.<br><br><b>Kde získat token:</b> přihlas se na <a href="https://histra.net" target="_blank" style="color:#8b5cf6;">histra.net</a>, otevři <b>Nastavení → API</b> a vytvoř nový osobní token. Začíná <b>hst_</b> a zobrazí se jen jednou, tak si ho hned zkopíruj a vlož sem.</div>
                 <input type="password" id="histraTokenInput" placeholder="Histra token" style="width:100%;margin-bottom:8px;padding:9px 10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;color:#fff;font-size:0.85rem;" autocomplete="off">
                 <div class="settings-actions">
                     <button class="settings-btn-small show-key-btn apikey-lvl2-btn" style="display:none;" onclick="toggleHistraKeyVisibility()">👁️ Zobrazit</button>
                     <button class="settings-btn-small" style="border-color:#8b5cf6;color:#8b5cf6;" onclick="saveHistraToken()">🔑 Uložit a otestovat</button>
                     <button class="settings-btn-small settings-btn-remove" onclick="disconnectHistra()">❌ Odpojit</button>
-                </div>
-                <label style="display:flex;align-items:center;gap:10px;margin:10px 0 2px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" id="histraMirrorChk" onchange="toggleHistraMirror(this.checked)" style="width:18px;height:18px;"><span>📤 Zrcadlit do Histry watchlist a odebírání ze seznamů (přidání do seznamu se zeptá)</span></label>
-                <div style="margin:10px 0 2px;">
-                    <label for="histraIntervalSel" style="display:block;font-size:0.8rem;margin-bottom:4px;">⏱️ Automatický sync Histry</label>
-                    <select id="histraIntervalSel" onchange="setHistraInterval(this.value)" style="width:100%;padding:9px 10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;color:#fff;font-size:0.85rem;">
-                        <option value="daily">Jednou denně (po 12:00)</option>
-                        <option value="3d">Jednou za 3 dny</option>
-                        <option value="weekly">Jednou týdně</option>
-                        <option value="manual">Jen ručně (tlačítko Synchronizovat nyní)</option>
-                    </select>
-                    <div style="font-size:0.68rem;color:var(--text-muted);margin-top:4px;line-height:1.4;">Delší interval šetří Vercel i Redis. Ruční tlačítko funguje vždy a hned.</div>
                 </div>
                 <div class="settings-actions" style="margin-top:8px;">
                     <button class="settings-btn-small" id="histraSyncBtn" style="width:100%;border-color:#8b5cf6;color:#8b5cf6;" onclick="syncFromHistra(this)">🔄 Synchronizovat nyní</button>
@@ -2339,6 +2328,18 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
 <div data-lvl2="1" style="display:none;margin-top:8px;">
 <button type="button" class="settings-btn-small" style="width:100%;" aria-expanded="false" onclick="var b=this.nextElementSibling,o=b.style.display==='none';b.style.display=o?'block':'none';this.setAttribute('aria-expanded',o);this.textContent='⚙️ Pokročilé nastavení '+(o?'▲':'▼')">⚙️ Pokročilé nastavení ▼</button>
 <div style="display:none;margin-top:8px;">
+                <label style="display:flex;align-items:center;gap:10px;margin:10px 0 2px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" id="histraMirrorChk" onchange="toggleHistraMirror(this.checked)" style="width:18px;height:18px;"><span>📤 Zrcadlit do Histry watchlist a odebírání ze seznamů (přidání do seznamu se zeptá)</span></label>
+                <div style="margin:10px 0 2px;">
+                    <label for="histraIntervalSel" style="display:block;font-size:0.8rem;margin-bottom:4px;">⏱️ Automatický sync Histry</label>
+                    <select id="histraIntervalSel" onchange="setHistraInterval(this.value)" style="width:100%;padding:9px 10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;color:#fff;font-size:0.85rem;">
+                        <option value="daily">Jednou denně (po 12:00)</option>
+                        <option value="3d">Jednou za 3 dny</option>
+                        <option value="weekly">Jednou týdně</option>
+                        <option value="manual">Jen ručně (tlačítko Synchronizovat nyní)</option>
+                    </select>
+                    <div style="font-size:0.68rem;color:var(--text-muted);margin-top:4px;line-height:1.4;">Delší interval šetří Vercel i Redis. Ruční tlačítko funguje vždy a hned.</div>
+                </div>
+                <div id="histraLastSync" style="font-size:0.68rem;color:var(--text-muted);margin-top:4px;"></div>
                 <div style="font-size:0.68rem;color:#f5a623;margin-bottom:8px;line-height:1.5;">ℹ️ V nové Android appce se Histra volá přímo ze zařízení. Ve webové verzi (PWA) potřebuje server: soukromou proxy vlastníka, nebo tvůj vlastní backend.</div>
                 <div class="settings-actions" style="margin-top:8px;">
                     <button class="settings-btn-small" id="histraWlExportBtn" style="width:100%;border-color:#8b5cf6;color:#a78bfa;" onclick="exportHistraWatchlistJson(this)">📥 Stáhnout vše z Histry (JSON)</button>
@@ -2354,7 +2355,6 @@ html body #accessReqNick { -webkit-user-select: text !important; user-select: te
 </div>
 </div>
                 <div id="histraSyncStatus" style="font-size:0.75rem;margin-top:8px;white-space:pre-wrap;line-height:1.5;"></div>
-                <div id="histraLastSync" style="font-size:0.68rem;color:var(--text-muted);margin-top:4px;"></div>
             </div>
             </div>
             <!-- /connectPanelHistra -->
@@ -8819,6 +8819,12 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29h', date: '29. 12. 2026', items: [
+        { text: '📼 Histra: nový popis, k čemu slouží a kde získat token' }
+    ]},
+    { version: '2026-12-29g', date: '29. 12. 2026', items: [
+        { text: '📼 Histra: nastavení a informace jsou pod Pokročilým nastavením (Admin 2)' }
+    ]},
     { version: '2026-12-29f', date: '29. 12. 2026', items: [
         { text: '⏯️ Naposledy sledované je v Rozkoukaných vždy nahoře' }
     ]},
