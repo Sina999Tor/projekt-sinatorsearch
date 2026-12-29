@@ -31,7 +31,7 @@ export function parse(html) {
     let name = title ? decode(title[2]).trim() : slug.replace(/-+/g, ' ');
     if (ext) name = name.replace(new RegExp('[\\s.]+' + ext + '$', 'i'), '') + '.' + ext;
     items.push({
-      id, name, type: ext,
+      id, name, type: ext, v: /D[ée]lka/i.test(text),
       url: SITE + '/' + id + '/' + slug,
       size: size ? Math.round(parseFloat(size[1].replace(',', '.')) * 1024 ** ('KMG'.indexOf(size[2].toUpperCase()) + 1)) : 0
     });
@@ -67,10 +67,15 @@ export default async function handler(req, res) {
 
     if (b.a === 'search') return res.status(200).json({ items: await search(b.q) });
 
+    if (b.a === 'page') {
+      if (!/^https:\/\/sdilej\.cz\/\d+\/[^?#\s]+$/.test(b.link || '')) return res.status(400).json({ error: 'Neplatný odkaz.' });
+      return res.status(200).json({ html: await get(b.link) });
+    }
+
     let account = null;
     try { account = JSON.parse(await get(API + 'check_acc.php?' + auth)); } catch (e) { /* neplatná odpověď = nepřihlášen */ }
-    if (!account) return res.status(401).json({ error: 'Sdilej: přihlášení se nezdařilo (jméno, heslo nebo účet bez předplatného).' });
-    if (b.a === 'login') return res.status(200).json({ ok: true });
+    if (b.a === 'login') return res.status(200).json({ ok: true, premium: !!account });
+    if (!account) return res.status(200).json({ premium: false });
 
     if (b.a === 'link') {
       if (!/^https:\/\/sdilej\.cz\/\d+\/[^?#\s]+$/.test(b.link || '')) return res.status(400).json({ error: 'Neplatný odkaz.' });
