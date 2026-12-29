@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29x">
+<meta name="sinator-version" content="2026-12-29y">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8835,6 +8835,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29y', date: '29. 12. 2026', items: [
+        { text: '🎛️ Nastavení přehrávačů je schované pod šipkou, přibyly volby pro MediaKit (nová APK)' }
+    ] },
     { version: '2026-12-29x', date: '29. 12. 2026', items: [
         { text: '🎛️ Automatický výběr přehrávače používá i MediaKit (zvuk DTS / TrueHD, HEVC bez podpory zařízení)' }
     ] },
@@ -47663,16 +47666,21 @@ window.addEventListener('load', function() {
       ['vlcBuffer','Vyrovnávací paměť',[[0,'Výchozí'],[3000,'3 s'],[8000,'8 s'],[15000,'15 s'],[30000,'30 s']],'Platí pro filmy i živou TV.'],
       ['vlcHw','Hardwarová akcelerace',HW,'Automaticky je obvykle nejlepší.'],
       ['vlcFast','Rychlé dekódování','bool','Vypne vyhlazování hran, pomůže slabším zařízením bez HW dekodéru.']]],
+    ['MediaKit (mpv)',[
+      ['mpvBuffer','Vyrovnávací paměť',[[0,'Výchozí'],[30,'30 s'],[60,'60 s'],[120,'2 min']],'Delší pomůže při kolísavém připojení; u velkých souborů ji omezí paměť zařízení.'],
+      ['mpvHw','Hardwarová akcelerace',[HW[0],HW[2]],'Vypni jen při zeleném nebo černém obrazu.']]],
     ['Obraz',[
       ['afr','Adaptivní snímková frekvence (AFR)','bool','Přepne TV podle videa (24/25/50 Hz). Obraz může na chvíli zčernat.']]]
   ];
   var box='padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);color:inherit;font-size:1rem;';
+  var open=false;
   window.playersRender=function(){
     var host=document.getElementById('swPagePlayers'); if(!host) return;
     var p=load(), h='';
     if(!bridge()) h+='<div class="settings-section" style="color:#facc15;font-size:0.85rem;">Funguje jen v aplikaci pro mobil a TV. Jestli ji používáš, nainstaluj nové APK.</div>';
     var eng='auto'; try{ eng=localStorage.getItem('sinator_ws_engine')||'auto'; }catch(e){}
     h+='<div class="settings-section"><span class="settings-label">Přehrávač pro filmy a seriály</span><select data-eng style="width:100%;margin-top:8px;'+box+'"><option value="auto"'+(eng==='auto'?' selected':'')+'>Automaticky (podle zařízení a videa)</option><option value="exo"'+(eng==='exo'?' selected':'')+'>ExoPlayer</option><option value="vlc"'+(eng==='vlc'?' selected':'')+'>libVLC</option><option value="mpv"'+(eng==='mpv'?' selected':'')+'>MediaKit (mpv)</option><option value="web"'+(eng==='web'?' selected':'')+'>Webový</option></select></div>';
+    h+='<button type="button" class="settings-btn-small" data-more aria-expanded="'+open+'" style="width:100%;margin-top:12px;display:flex;justify-content:space-between;align-items:center;"><span>Nastavení přehrávačů</span><span data-arrow>'+(open?'▾':'▸')+'</span></button><div data-adv'+(open?'':' hidden')+'>';
     G.forEach(function(g){
       h+='<div class="settings-section"><span class="settings-label">'+g[0]+'</span>';
       g[1].forEach(function(r){
@@ -47684,8 +47692,12 @@ window.addEventListener('load', function() {
       });
       h+='</div>';
     });
-    h+='<button type="button" class="settings-btn-small" data-reset style="width:100%;margin-top:12px;">↺ Vrátit výchozí</button>';
+    h+='<button type="button" class="settings-btn-small" data-reset style="width:100%;margin-top:12px;">↺ Vrátit výchozí</button></div>';
     host.innerHTML=h;
+    host.querySelector('[data-more]').onclick=function(){
+      open=!open; host.querySelector('[data-adv]').hidden=!open;
+      this.setAttribute('aria-expanded',open); this.querySelector('[data-arrow]').textContent=open?'▾':'▸';
+    };
     function save(o){ try{ localStorage.setItem(K,JSON.stringify(o)); }catch(e){} push(); }
     host.querySelectorAll('[data-k]').forEach(function(el){
       el.onchange=function(){
