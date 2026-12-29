@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29v">
+<meta name="sinator-version" content="2026-12-29x">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8835,6 +8835,12 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29x', date: '29. 12. 2026', items: [
+        { text: '🎛️ Automatický výběr přehrávače používá i MediaKit (zvuk DTS / TrueHD, HEVC bez podpory zařízení)' }
+    ] },
+    { version: '2026-12-29w', date: '29. 12. 2026', items: [
+        { text: '🎛️ Přehrávač „Automaticky“: appka vybere podle zařízení a videa (výchozí, dokud si nezvolíš jiný)' }
+    ] },
     { version: '2026-12-29v', date: '29. 12. 2026', items: [
         { text: '🎬 Nový přehrávač MediaKit (mpv) v Sinator playeru (nová APK)' }
     ] },
@@ -47665,8 +47671,8 @@ window.addEventListener('load', function() {
     var host=document.getElementById('swPagePlayers'); if(!host) return;
     var p=load(), h='';
     if(!bridge()) h+='<div class="settings-section" style="color:#facc15;font-size:0.85rem;">Funguje jen v aplikaci pro mobil a TV. Jestli ji používáš, nainstaluj nové APK.</div>';
-    var eng='exo'; try{ eng=localStorage.getItem('sinator_ws_engine')||'exo'; }catch(e){}
-    h+='<div class="settings-section"><span class="settings-label">Přehrávač pro filmy a seriály</span><select data-eng style="width:100%;margin-top:8px;'+box+'"><option value="exo"'+(eng==='exo'?' selected':'')+'>ExoPlayer</option><option value="vlc"'+(eng==='vlc'?' selected':'')+'>libVLC</option><option value="mpv"'+(eng==='mpv'?' selected':'')+'>MediaKit (mpv)</option><option value="web"'+(eng==='web'?' selected':'')+'>Webový</option></select></div>';
+    var eng='auto'; try{ eng=localStorage.getItem('sinator_ws_engine')||'auto'; }catch(e){}
+    h+='<div class="settings-section"><span class="settings-label">Přehrávač pro filmy a seriály</span><select data-eng style="width:100%;margin-top:8px;'+box+'"><option value="auto"'+(eng==='auto'?' selected':'')+'>Automaticky (podle zařízení a videa)</option><option value="exo"'+(eng==='exo'?' selected':'')+'>ExoPlayer</option><option value="vlc"'+(eng==='vlc'?' selected':'')+'>libVLC</option><option value="mpv"'+(eng==='mpv'?' selected':'')+'>MediaKit (mpv)</option><option value="web"'+(eng==='web'?' selected':'')+'>Webový</option></select></div>';
     G.forEach(function(g){
       h+='<div class="settings-section"><span class="settings-label">'+g[0]+'</span>';
       g[1].forEach(function(r){
@@ -47689,7 +47695,7 @@ window.addEventListener('load', function() {
       };
     });
     host.querySelector('[data-eng]').onchange=function(){ try{ localStorage.setItem('sinator_ws_engine',this.value); }catch(e){} };
-    host.querySelector('[data-reset]').onclick=function(){ save({}); window.playersRender(); };
+    host.querySelector('[data-reset]').onclick=function(){ try{ localStorage.removeItem('sinator_ws_engine'); }catch(e){} save({}); window.playersRender(); };
   };
 })();
 </script>
@@ -59183,6 +59189,16 @@ setInterval(tick,500);
   function pref(k,d){try{return localStorage.getItem(k)||d}catch(x){return d}}
   function setPref(k,v){try{localStorage.setItem(k,v)}catch(x){}}
   function hasNative(){return !!(window.SinBridge&&typeof window.SinBridge.playNative==='function')}
+  /* Automatický výběr: ExoPlayer (hardwarové dekódování), libVLC na staré formáty, MediaKit na zvuk DTS / TrueHD a HEVC bez podpory */
+  function autoEngine(name){
+    var n=String(name||''), a=/Android (\d+)/.exec(navigator.userAgent), kit=a&&+a[1]<8?'vlc':'mpv';   // MediaKit chce Android 8+
+    if(/\.(avi|wmv|flv|mpe?g|vob|divx)$/i.test(n)||/(^|[^a-z0-9])(xvid|divx)([^a-z]|$)/i.test(n)) return 'vlc';
+    if(/(^|[^a-z0-9])(dts(-?hd)?|true-?hd)([^a-z]|$)/i.test(n)) return kit;
+    if(/(^|[^a-z0-9])(hevc|[xh][ .]?265)([^0-9]|$)/i.test(n)){
+      try{ if(window.MediaSource&&!MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L93.B0"')) return kit; }catch(e){}
+    }
+    return 'exo';
+  }
   function stopWeb(){swapBtn(false); if($('wsTitleCard')) $('wsTitleCard').style.display='none'; if($('wsPlot')) $('wsPlot').style.display='none'; var v=$('wsVideo'); v.pause(); v.removeAttribute('src'); v.load(); v.style.display='none';}
   function swapBtn(on){ var b=$('wsSwap'); if(b) b.style.display=on&&lastList.length>1?'':'none'; }
   /* 🔀 webový přehrávač: nabídka ostatních streamů, pokračuje od aktuálního času */
@@ -59229,7 +59245,7 @@ setInterval(tick,500);
     $('wsOwn').classList.toggle('on',m!=='vlc'); $('wsExtVlc').classList.toggle('on',m==='vlc');
     $('wsEng').style.display=m==='vlc'?'none':'';
     Array.from($('wsEng').options).forEach(function(o){o.disabled=o.value!=='web'&&!hasNative()});
-    $('wsEng').value=hasNative()?pref('sinator_ws_engine','exo'):'web';
+    $('wsEng').value=hasNative()?pref('sinator_ws_engine','auto'):'web';
     if(current) $('wsStart').textContent=m==='vlc'?'🔶 Přehrát ve VLC':'▶️ Přehrát';
   }
   /* 🎬 miniatura a název titulu (ne streamu) pro přehrávač */
@@ -59301,6 +59317,7 @@ setInterval(tick,500);
     webSeen=''; window.sinSleepMark(c.name,0,1);   // hned do rozkoukaných
     if(pref('sinator_ws_open','own')==='vlc'){ stopWeb(); toVlc(c.url,c.name); return; }
     var eng=$('wsEng').value;
+    if(eng==='auto') eng=autoEngine(c.name);
     if(eng!=='web'&&hasNative()){ stopWeb(); try{
       if(window.SinBridge.setSources) window.SinBridge.setSources(JSON.stringify(allStreams().filter(function(x,n){return n<800||String(x.id)===String(playSel)}).map(function(i){ var on=String(i.id)===String(playSel), au=auCache[i.id], l=au&&au.length?au:langs(i.name).dub; return {id:String(i.id),title:on?titleInfo().title:'',img:on?titleInfo().img:'',plot:on?titleInfo().plot:'',extra:restList.indexOf(i)>=0,auto:smartOn(),next:nextLabel(),nextAuto:autoNx,name:i.name,info:(i.src==='hs'?'Hellspy':i.src==='sd'?'Sdilej':'Webshare')+(l.length?' · '+l.join('/'):'')+' · '+size(i.size)}; })),String(playSel),String(Math.round(resumeMs)));
       resumeMs=0; window.SinBridge.playNative(c.url,c.name,eng); }catch(e){ msg('❌ Nativní přehrávač se nespustil.'); } return; }
@@ -59825,7 +59842,7 @@ setInterval(tick,500);
     }
     var o=document.createElement('div'); o.id='wsPlayer'; o.className='wsp';
     o.innerHTML='<div class="wsp-bar"><input id="wsQ" type="search" aria-label="Hledat video"><button type="button" id="wsGo">🔍</button><button type="button" id="wsX" aria-label="Zavřít">✕</button></div>'+
-      '<div class="wsp-f wsp-mode"><button type="button" id="wsOwn">▶️ Sinator player</button><button type="button" id="wsExtVlc">🔶 VLC</button><select id="wsEng" aria-label="Přehrávač"><option value="web">Webový</option><option value="exo">ExoPlayer</option><option value="vlc">libVLC</option><option value="mpv">MediaKit (mpv)</option></select></div>'+
+      '<div class="wsp-f wsp-mode"><button type="button" id="wsOwn">▶️ Sinator player</button><button type="button" id="wsExtVlc">🔶 VLC</button><select id="wsEng" aria-label="Přehrávač"><option value="auto">Automaticky</option><option value="web">Webový</option><option value="exo">ExoPlayer</option><option value="vlc">libVLC</option><option value="mpv">MediaKit (mpv)</option></select></div>'+
       '<div class="wsp-f"><button type="button" id="wsMovie">🎬 Film</button><button type="button" id="wsTv">📺 Seriál</button><span id="wsEpBox"><input id="wsS" type="number" min="1" inputmode="numeric" placeholder="Série" aria-label="Série"><input id="wsE" type="number" min="1" inputmode="numeric" placeholder="Díl" aria-label="Díl"></span></div>'+
       '<div id="wsRz" style="padding:8px 10px 0"></div><video id="wsVideo" controls playsinline controlsList="nodownload" oncontextmenu="return false"></video><div id="wsMsg"></div><div id="wsActs" style="display:flex;gap:8px;padding:0 10px;flex-wrap:wrap"><button type="button" id="wsStart" style="display:none">▶️ Přehrát</button><button type="button" id="wsShare" style="display:none">📤 Sdílet odkaz</button><button type="button" id="wsCast" style="display:none">📺 Na TV</button><button type="button" id="wsSwap" style="display:none">🔀 Jiný stream</button><select id="wsSrc" aria-label="Zdroj hledání"><option value="ws">WS</option><option value="hs">Hellspy</option><option value="sd">Sdilej</option><option value="both">Všechny</option></select></div><div id="wsList"></div>';
     document.body.appendChild(o);
