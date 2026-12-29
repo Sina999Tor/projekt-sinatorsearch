@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29d">
+<meta name="sinator-version" content="2026-12-29f">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8819,6 +8819,12 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29f', date: '29. 12. 2026', items: [
+        { text: '⏯️ Naposledy sledované je v Rozkoukaných vždy nahoře' }
+    ]},
+    { version: '2026-12-29e', date: '29. 12. 2026', items: [
+        { text: '📼 Rozkoukané filmy i díly se zapisují i do Histry' }
+    ]},
     { version: '2026-12-29d', date: '29. 12. 2026', items: [
         { text: '⏯️ Po dokoukaném dílu je v Rozkoukaných hned další díl' }
     ]},
@@ -46959,6 +46965,31 @@ window.addEventListener('load', function() {
   function ep(o){ return o.s!=null&&o.e!=null ? 'S'+String(o.s).padStart(2,'0')+'E'+String(o.e).padStart(2,'0') : ''; }
   function isOn(o){ return load().some(function(x){ return same(x,o)&&(o.e==null||(x.s==o.s&&x.e==o.e)); }); }
   function label(o){ return (isOn(o)?'✅ V rozkoukaných':'▶️ Označit jako rozkoukané')+(ep(o)?' ('+ep(o)+')':''); }
+  /* 📼 Rozkoukané i do Histry: pause = rozkoukané, clear = odebrat */
+  var hq=Promise.resolve();
+  function histraRz(o,action,pct){
+    if(typeof histraReady!=='function'||!histraReady()) return;
+    var body={action:action}, id=String(o.id);
+    if(o.type==='tv'){
+      if(o.s!=null&&o.e!=null){ body.show={tmdb:id}; body.episode={season:Number(o.s),number:Number(o.e)}; }
+      else if(action==='clear') body.show={tmdb:id};
+      else return;   // bez čísla dílu Histra rozkoukaný seriál neuloží
+    } else body.movie={tmdb:id};
+    if(action==='pause') body.progress=Math.max(2,Math.min(89,Math.round(pct||0)));
+    hq=hq.then(function(){ return histraApi('/api/v1/scrobble',{method:'POST',body:body}); }).catch(function(e){ console.warn('histra rozkoukané',e); });
+  }
+  // jednorázově doplnit dřív uložené; co už Histra má, se nepřepisuje
+  async function histraRzBackfill(){
+    var flag='sinator_rz_histra_done';
+    if(localStorage.getItem(flag)||typeof histraReady!=='function'||!histraReady()) return;
+    try{
+      var have={};
+      for(var t of ['movie','tv']) (await histraProgressRaw(t)).forEach(function(e){ var i=histraMapProgress(e,t); if(i) have[t+'_'+i.id]=1; });
+      load().slice().reverse().forEach(function(x){ if(!have[x.type+'_'+x.id]) histraRz(x,'pause',2); });
+      localStorage.setItem(flag,'1');
+    }catch(e){ console.warn('histra doplnění',e); }
+  }
+  setTimeout(histraRzBackfill,8000);
   window.sinRzBtn=function(o){
     var k=o.type+'_'+o.id+'_'+ep(o); reg[k]=o;
     return '<button class="action-btn-modal" style="width:100%;display:block;margin:0 0 8px;padding:12px;font-weight:700;" onclick="sinRzToggle(\''+k+'\',this)">'+label(o)+'</button>';
@@ -46969,6 +47000,7 @@ window.addEventListener('load', function() {
     a=a.filter(function(x){return !same(x,o);});
     if(!on){ var n=Object.assign({},o); if(n.e==null&&old){ n.s=old.s; n.e=old.e; } a.unshift(n); }
     save(a); b.textContent=label(o);
+    if(!b.quiet) histraRz(on?o:a[0],on?'clear':'pause',2);
   };
   /* ✅ Shlédnuto z okna se streamy */
   function seenKey(o){ return o.s!=null&&o.e!=null ? 'ep_'+o.id+'_'+o.s+'_'+o.e : o.type+'_'+o.id; }
@@ -46989,6 +47021,7 @@ window.addEventListener('load', function() {
       if(p) next={s:seasons[i],e:p.episode_number};
     }
     save(next?load().map(function(y){ return same(y,o)?Object.assign({},y,next):y; }):load().filter(function(y){ return !same(y,o); }));
+    if(next) histraRz(Object.assign({},o,next),'pause',2);
   }
   var seenBusy=false;
   window.sinRzSeenBtn=function(o){
@@ -47037,19 +47070,30 @@ window.addEventListener('load', function() {
   };
   /* ▶️ automaticky: puštěné = rozkoukané, dokoukané (90 %) = shlédnuté teď (i do Histry) */
   var autoDone={};
-  window.sinSleepSave=async function(o,done){
+  // naposledy sledované vždy nahoru (čas „at“ drží pořadí i po synchronizaci zařízení)
+  function bump(o){
+    var a=load(), x=a.filter(function(y){ return same(y,o); })[0];
+    if(x) save([Object.assign({},x,{at:Date.now()})].concat(a.filter(function(y){ return !same(y,o); })));
+  }
+  window.sinSleepSave=async function(o,done,pct){
     var k=o.type+'_'+o.id+'_'+ep(o);
     if(autoDone[k]&&Date.now()-autoDone[k]<6*3600000) return;   // už zapsáno při tomto koukání
     try{
       if(done){
         autoDone[k]=Date.now();
         // nejdřív posunout Rozkoukané na další díl: nesmí záviset na zápisu shlédnutí
-        if(!isOn(o)){ reg[k]=o; window.sinRzToggle(k,{}); }
+        if(!isOn(o)){ reg[k]=o; window.sinRzToggle(k,{quiet:true}); }
+        bump(o);
+        histraRz(o,'clear');
         try{ await afterSeen(o); }catch(e){ console.warn('další díl',e); }
         var prev=window._sinWhenAuto; window._sinWhenAuto='now';
         try{ await markSeen(o); } finally { window._sinWhenAuto=prev; }
         if(typeof showToast==='function') showToast('✅ Označeno jako shlédnuté');
-      } else if(!isOn(o)){ reg[k]=o; window.sinRzToggle(k,{}); if(typeof showToast==='function') showToast('▶️ Uloženo do rozkoukaných'); }
+      } else {
+        if(!isOn(o)){ reg[k]=o; window.sinRzToggle(k,{}); if(typeof showToast==='function') showToast('▶️ Uloženo do rozkoukaných'); }
+        bump(o);
+        if(pct>2) histraRz(o,'pause',pct);   // skutečná pozice
+      }
     }catch(e){ delete autoDone[k]; console.warn('auto uložení',e); }
   };
   function choose(title,opts){
@@ -47141,8 +47185,9 @@ window.addEventListener('load', function() {
       if(a==='tab'){ tab=b.getAttribute('data-v'); return draw(); }
       var x=load().filter(function(y){return String(y.id)===id&&y.type===tab;})[0]; if(!x) return;
       if(a==='seen'){ b.disabled=true; b.textContent='⏳'; (x.type==='tv'?seenSeries(x):markSeen(x)).then(function(ok){ if(ok) save(load().filter(function(y){return !same(y,x);})); }).catch(function(e){ alert('❌ Nepodařilo se označit: '+((e&&e.message)||e)); }).then(draw); return; }
-      if(a==='del'){ save(load().filter(function(y){return !same(y,x);})); return draw(); }
+      if(a==='del'){ histraRz(x,'clear'); save(load().filter(function(y){return !same(y,x);})); return draw(); }
       close();
+      if(a==='play') bump(x);
       if(a==='det'){ window._siNavStack.length=0; window._siOpenDetail(x.id,x.type); window._siState()._backTo='rozk'; }
       else window.openHellspy('https://www.hellspy.to/?query='+encodeURIComponent(x.title+(ep(x)?' '+ep(x):'')));
     };
@@ -59319,7 +59364,7 @@ setInterval(tick,500);
     var tv=ctx.tv, m=epOf(norm(name))||{s:+$('wsS').value||0,e:+$('wsE').value||0};
     var hit=ctx.hit&&ctx.hit.type===(tv?'tv':'movie')?ctx.hit:await rzFind(ctx.title,tv);
     if(!hit||!hit.id||tv&&!(m.s&&m.e)) return;
-    window.sinSleepSave({id:hit.id,type:tv?'tv':'movie',title:hit.title||ctx.title,poster:hit.poster||'',year:tv?'':(hit.year||''),s:tv?m.s:null,e:tv?m.e:null},ms>=dur*0.9);
+    window.sinSleepSave({id:hit.id,type:tv?'tv':'movie',title:hit.title||ctx.title,poster:hit.poster||'',year:tv?'':(hit.year||''),s:tv?m.s:null,e:tv?m.e:null},ms>=dur*0.9,ms/dur*100);
   };
   function webMark(){ var v=$('wsVideo'); if(v&&current) window.sinSleepMark(current.name,v.currentTime*1000,v.duration*1000); }
   var webSeen='';
@@ -59514,6 +59559,7 @@ setInterval(tick,500);
     $('wsVideo').addEventListener('emptied',dropNext);
     $('wsVideo').addEventListener('timeupdate',offerNext);
       $('wsVideo').addEventListener('timeupdate',autoSeen);
+      $('wsVideo').addEventListener('pause',webMark);
     if(!window.SinBridge){
       var sb=document.createElement('button'); sb.type='button'; sb.id='wsSleep'; sb.onclick=slMenu; $('wsActs').appendChild(sb); slLabel();
       $('wsVideo').addEventListener('ended',function(){ if(slEnd&&!slWait){ webMark(); slWait=setTimeout(slFire,10000); } });
