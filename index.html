@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29i">
+<meta name="sinator-version" content="2026-12-29l">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8819,6 +8819,15 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29l', date: '29. 12. 2026', items: [
+        { text: 'ⓘ U seriálu se v přehrávači ukáže popis konkrétního dílu' }
+    ] },
+    { version: '2026-12-29k', date: '29. 12. 2026', items: [
+        { text: 'ⓘ Klepnutí (na TV tlačítko OK) na miniaturu v přehrávači ukáže, o čem titul je' }
+    ] },
+    { version: '2026-12-29j', date: '29. 12. 2026', items: [
+        { text: '🎬 V přehrávači je miniatura a název titulu (v APK potřebuje nové sestavení)' }
+    ] },
     { version: '2026-12-29i', date: '29. 12. 2026', items: [
         { text: '⏭️ Přepínač „Další díl automaticky“ v Sinator playeru (v APK potřebuje nové sestavení)' }
     ] },
@@ -59011,7 +59020,7 @@ setInterval(tick,500);
   function pref(k,d){try{return localStorage.getItem(k)||d}catch(x){return d}}
   function setPref(k,v){try{localStorage.setItem(k,v)}catch(x){}}
   function hasNative(){return !!(window.SinBridge&&typeof window.SinBridge.playNative==='function')}
-  function stopWeb(){swapBtn(false); var v=$('wsVideo'); v.pause(); v.removeAttribute('src'); v.load(); v.style.display='none';}
+  function stopWeb(){swapBtn(false); if($('wsTitleCard')) $('wsTitleCard').style.display='none'; if($('wsPlot')) $('wsPlot').style.display='none'; var v=$('wsVideo'); v.pause(); v.removeAttribute('src'); v.load(); v.style.display='none';}
   function swapBtn(on){ var b=$('wsSwap'); if(b) b.style.display=on&&lastList.length>1?'':'none'; }
   /* 🔀 webový přehrávač: nabídka ostatních streamů, pokračuje od aktuálního času */
   function pickStream(){
@@ -59037,7 +59046,7 @@ setInterval(tick,500);
       if(!r.ok) return null;
       var res=(await r.json()).results||[];
       var x=res.filter(function(d){return norm(d.title||d.name)===n||norm(d.original_title||d.original_name)===n})[0]||res[0];
-      return rzCache[k]=x?{id:x.id,title:x.title||x.name,poster:x.poster_path||'',year:String(x.release_date||x.first_air_date||'').slice(0,4)}:null;
+      return rzCache[k]=x?{id:x.id,title:x.title||x.name,poster:x.poster_path||'',overview:x.overview||'',backdrop:x.backdrop_path||'',year:String(x.release_date||x.first_air_date||'').slice(0,4)}:null;
     }catch(e){ return null; }
   }
   async function rzShow(){
@@ -59060,18 +59069,62 @@ setInterval(tick,500);
     $('wsEng').value=hasNative()?pref('sinator_ws_engine','exo'):'web';
     if(current) $('wsStart').textContent=m==='vlc'?'🔶 Přehrát ve VLC':'▶️ Přehrát';
   }
+  /* 🎬 miniatura a název titulu (ne streamu) pro přehrávač */
+  var tiMap={};
+  function tiKey(){ return (ctx.tv?'tv:'+(+$('wsS').value||0)+'x'+(+$('wsE').value||0)+':':'m:')+norm(ctx.title); }
+  function titleInfo(){
+    var t=tiMap[tiKey()]||{title:ctx.title,img:''};
+    var ep=ctx.tv&&+$('wsS').value&&+$('wsE').value?' · S'+('0'+(+$('wsS').value)).slice(-2)+'E'+('0'+(+$('wsE').value)).slice(-2):'';
+    return {title:t.title+ep,img:t.img,plot:t.plot||''};
+  }
+  function loadTitle(){
+    var k=tiKey(), hit=ctx.hit&&ctx.hit.type===(ctx.tv?'tv':'movie')?ctx.hit:null;
+    var find=hit&&hit.backdrop&&hit.overview?Promise.resolve(hit):rzFind(ctx.title,ctx.tv).then(function(r){ return r||hit; });
+    var sn=+$('wsS').value||0, en=+$('wsE').value||0;
+    var done=find.catch(function(){ return hit; }).then(async function(r){
+      var p=r&&(r.backdrop||r.poster);
+      tiMap[k]={title:(hit&&hit.title)||(r&&r.title)||ctx.title,img:p?'https://image.tmdb.org/t/p/w300'+p:'',plot:(hit&&hit.overview)||(r&&r.overview)||''};
+      /* u seriálu popis konkrétního dílu, jinak aspoň popis seriálu */
+      var key=(window._store&&window._store.getItem('sinator_tmdb_api_key'))||pref('sinator_tmdb_api_key','');
+      if(!ctx.tv||!sn||!en||!r||!r.id||!key) return;
+      var t=tiMap[k], general=t.plot;
+      t.plot=general?'Popis dílu zatím není k dispozici. O seriálu: '+general:'';
+      try{
+        for(var lang of ['cs-CZ','sk-SK','en-US']){
+          var res=await fetch('https://api.themoviedb.org/3/tv/'+r.id+'/season/'+sn+'/episode/'+en+'?api_key='+encodeURIComponent(key)+'&language='+lang,{signal:AbortSignal.timeout(4000)});
+          if(!res.ok) break;
+          var d=await res.json();
+          if(d.overview){ t.plot=(d.name?d.name+' — ':'')+d.overview; break; }
+        }
+      }catch(e){}
+    });
+    return Promise.race([done,new Promise(function(ok){ setTimeout(ok,2500); })]).then(function(){ if(!tiMap[k]) tiMap[k]={title:ctx.title,img:''}; });
+  }
+  function webCard(){
+    var v=$('wsVideo'), d=$('wsTitleCard'), t=titleInfo();
+    if(!d){ d=document.createElement('div'); d.id='wsTitleCard'; d.style.cssText='display:flex;align-items:center;gap:8px;margin:6px 0;font-weight:600'; v.parentNode.insertBefore(d,v); }
+    d.textContent='';
+    if(t.img){ var im=new Image(); im.src=t.img; im.alt=''; im.style.cssText='width:78px;height:44px;object-fit:cover;border-radius:6px'; im.onerror=function(){ im.remove(); }; d.appendChild(im); }
+    d.appendChild(document.createTextNode(t.title+' ⓘ')); d.style.display='flex';
+    var pl=$('wsPlot'); if(!pl){ pl=document.createElement('div'); pl.id='wsPlot'; pl.style.cssText='margin:0 0 8px;font-size:.9rem;line-height:1.5'; v.parentNode.insertBefore(pl,v); }
+    pl.textContent=t.plot||'Popis není k dispozici.'; pl.style.display='none';
+    d.tabIndex=0; d.setAttribute('role','button'); d.style.cursor='pointer';
+    d.onclick=function(){ pl.style.display=pl.style.display==='none'?'block':'none'; };
+    d.onkeydown=function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); d.onclick(); } };
+  }
   function start(){
     var c=current; if(!c) return;
     if(askAuto()) return;
+    if(!tiMap[tiKey()]){ loadTitle().then(function(){ if(current===c) start(); }); return; }
     remember(playSel);
     webSeen=''; window.sinSleepMark(c.name,0,1);   // hned do rozkoukaných
     if(pref('sinator_ws_open','own')==='vlc'){ stopWeb(); toVlc(c.url,c.name); return; }
     var eng=$('wsEng').value;
     if(eng!=='web'&&hasNative()){ stopWeb(); try{
-      if(window.SinBridge.setSources) window.SinBridge.setSources(JSON.stringify(lastList.slice(0,40).concat(lastList.slice(40).filter(function(x){return String(x.id)===String(playSel)})).map(function(i){ var au=auCache[i.id], l=au&&au.length?au:langs(i.name).dub; return {id:String(i.id),auto:smartOn(),next:nextLabel(),nextAuto:autoNx,name:i.name,info:(i.src==='hs'?'Hellspy':'Webshare')+(l.length?' · '+l.join('/'):'')+' · '+size(i.size)}; })),String(playSel),String(Math.round(resumeMs)));
+      if(window.SinBridge.setSources) window.SinBridge.setSources(JSON.stringify(lastList.slice(0,40).concat(lastList.slice(40).filter(function(x){return String(x.id)===String(playSel)})).map(function(i){ var au=auCache[i.id], l=au&&au.length?au:langs(i.name).dub; return {id:String(i.id),title:titleInfo().title,img:titleInfo().img,plot:String(i.id)===String(playSel)?titleInfo().plot:'',auto:smartOn(),next:nextLabel(),nextAuto:autoNx,name:i.name,info:(i.src==='hs'?'Hellspy':'Webshare')+(l.length?' · '+l.join('/'):'')+' · '+size(i.size)}; })),String(playSel),String(Math.round(resumeMs)));
       resumeMs=0; window.SinBridge.playNative(c.url,c.name,eng); }catch(e){ msg('❌ Nativní přehrávač se nespustil.'); } return; }
     if(!c.web&&/\.(avi|wmv|flv|mpe?g|m2ts|ts|vob|divx)$/i.test(c.name)){ msg(c.name+' — tenhle formát webový přehrávač neumí, přepni na VLC.'); return; }
-    var v=$('wsVideo'), at=resumeMs/1000; resumeMs=0; v.style.display='block'; v.src=c.web||c.url; swapBtn(true);
+    var v=$('wsVideo'), at=resumeMs/1000; resumeMs=0; v.style.display='block'; v.src=c.web||c.url; swapBtn(true); webCard();
     if(at>0) v.addEventListener('loadedmetadata',function(){ v.currentTime=at; },{once:true}); if(window.sinIosControls) window.sinIosControls(v,c); v.play().catch(function(){ msg('▶️ Prohlížeč nepustil video sám, klepni na přehrát.'); });
   }
   function context(q){
@@ -59552,7 +59605,7 @@ setInterval(tick,500);
       if(key){
         var r=await fetch('https://api.themoviedb.org/3/search/multi?api_key='+encodeURIComponent(key)+'&language=cs-CZ&query='+encodeURIComponent(name),{signal:AbortSignal.timeout(6000)});
         var d=((await r.json()).results||[]).filter(function(x){return (x.media_type==='movie'||x.media_type==='tv')&&[norm(x.title||x.name),norm(x.original_title||x.original_name)].indexOf(n)>=0})[0];
-        if(d) hit={id:d.id,type:d.media_type,title:name,orig:d.original_title||d.original_name||'',year:String(d.release_date||d.first_air_date||'').slice(0,4),poster:d.poster_path||'',overview:d.overview||''};
+        if(d) hit={id:d.id,type:d.media_type,title:name,orig:d.original_title||d.original_name||'',year:String(d.release_date||d.first_air_date||'').slice(0,4),poster:d.poster_path||'',backdrop:d.backdrop_path||'',overview:d.overview||''};
       }
     }catch(e){ console.warn('program', e); }
     window.sinWsCtx=hit;
