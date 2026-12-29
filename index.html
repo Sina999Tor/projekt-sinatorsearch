@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-29b">
+<meta name="sinator-version" content="2026-12-29d">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8819,6 +8819,12 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-29d', date: '29. 12. 2026', items: [
+        { text: '⏯️ Po dokoukaném dílu je v Rozkoukaných hned další díl' }
+    ]},
+    { version: '2026-12-29c', date: '29. 12. 2026', items: [
+        { text: '⏯️ Puštěný film či díl se sám uloží do rozkoukaných, dokoukaný se označí jako shlédnutý (i do Histry)' }
+    ]},
     { version: '2026-12-29b', date: '29. 12. 2026', items: [
         { text: '🔑 Sync přenese hesla TV archivů a iVysílání na spárovaná zařízení (potřebuje nové APK)' }
     ]},
@@ -47029,16 +47035,22 @@ window.addEventListener('load', function() {
       if(typeof showToast==='function') showToast('✅ Díl '+ep(o)+' označen jako shlédnutý');
     }catch(e){ console.warn('auto shlédnuto',e); if(typeof showToast==='function') showToast('❌ Díl se nepodařilo označit jako shlédnutý'); }
   };
-  /* 😴 stav před vypnutím časovačem: dokoukáno = shlédnuto (i znovu), jinak rozkoukané */
+  /* ▶️ automaticky: puštěné = rozkoukané, dokoukané (90 %) = shlédnuté teď (i do Histry) */
+  var autoDone={};
   window.sinSleepSave=async function(o,done){
+    var k=o.type+'_'+o.id+'_'+ep(o);
+    if(autoDone[k]&&Date.now()-autoDone[k]<6*3600000) return;   // už zapsáno při tomto koukání
     try{
       if(done){
+        autoDone[k]=Date.now();
+        // nejdřív posunout Rozkoukané na další díl: nesmí záviset na zápisu shlédnutí
+        if(!isOn(o)){ reg[k]=o; window.sinRzToggle(k,{}); }
+        try{ await afterSeen(o); }catch(e){ console.warn('další díl',e); }
         var prev=window._sinWhenAuto; window._sinWhenAuto='now';
         try{ await markSeen(o); } finally { window._sinWhenAuto=prev; }
-        await afterSeen(o);
-      } else if(!isOn(o)){ var k=o.type+'_'+o.id+'_'+ep(o); reg[k]=o; await window.sinRzToggle(k,{}); }
-      if(typeof showToast==='function') showToast(done?'✅ Označeno jako shlédnuté':'▶️ Uloženo do rozkoukaných');
-    }catch(e){ console.warn('sleep uložení',e); }
+        if(typeof showToast==='function') showToast('✅ Označeno jako shlédnuté');
+      } else if(!isOn(o)){ reg[k]=o; window.sinRzToggle(k,{}); if(typeof showToast==='function') showToast('▶️ Uloženo do rozkoukaných'); }
+    }catch(e){ delete autoDone[k]; console.warn('auto uložení',e); }
   };
   function choose(title,opts){
     return new Promise(function(res){
@@ -58997,6 +59009,7 @@ setInterval(tick,500);
   function start(){
     var c=current; if(!c) return;
     remember(playSel);
+    webSeen=''; window.sinSleepMark(c.name,0,1);   // hned do rozkoukaných
     if(pref('sinator_ws_open','own')==='vlc'){ stopWeb(); toVlc(c.url,c.name); return; }
     var eng=$('wsEng').value;
     if(eng!=='web'&&hasNative()){ stopWeb(); try{
@@ -59300,13 +59313,20 @@ setInterval(tick,500);
   function slClear(){ clearInterval(slIv); clearTimeout(slWait); slIv=0; slWait=0; slAt=0; slEnd=false; slMarked=false; slLabel(); }
   /* volá APK i webový přehrávač 10 s před vypnutím */
   window.sinSleepMark=async function(name,ms,dur){
-    if(!$('wsPlayer')||!current||current.name!==name||!(dur>0)||ms<30000&&ms<dur*0.9||!window.sinSleepSave) return;
+    // název může patřit i zdroji přepnutému v nativním přehrávači
+    var known=current&&(current.name===name||lastList.some(function(i){ return i.name===name; }));
+    if(!$('wsPlayer')||!known||!(dur>0)||!window.sinSleepSave) return;
     var tv=ctx.tv, m=epOf(norm(name))||{s:+$('wsS').value||0,e:+$('wsE').value||0};
     var hit=ctx.hit&&ctx.hit.type===(tv?'tv':'movie')?ctx.hit:await rzFind(ctx.title,tv);
     if(!hit||!hit.id||tv&&!(m.s&&m.e)) return;
     window.sinSleepSave({id:hit.id,type:tv?'tv':'movie',title:hit.title||ctx.title,poster:hit.poster||'',year:tv?'':(hit.year||''),s:tv?m.s:null,e:tv?m.e:null},ms>=dur*0.9);
   };
   function webMark(){ var v=$('wsVideo'); if(v&&current) window.sinSleepMark(current.name,v.currentTime*1000,v.duration*1000); }
+  var webSeen='';
+  function autoSeen(){
+    var v=$('wsVideo'); if(!v||!current||webSeen===current.name||!(v.duration>60)||v.currentTime<v.duration*0.9) return;
+    webSeen=current.name; webMark();
+  }
   function slFire(){
     slClear();
     document.querySelectorAll('video,audio').forEach(function(m){ m.pause(); });
@@ -59493,6 +59513,7 @@ setInterval(tick,500);
     $('wsVideo').addEventListener('emptied',dropSubs);
     $('wsVideo').addEventListener('emptied',dropNext);
     $('wsVideo').addEventListener('timeupdate',offerNext);
+      $('wsVideo').addEventListener('timeupdate',autoSeen);
     if(!window.SinBridge){
       var sb=document.createElement('button'); sb.type='button'; sb.id='wsSleep'; sb.onclick=slMenu; $('wsActs').appendChild(sb); slLabel();
       $('wsVideo').addEventListener('ended',function(){ if(slEnd&&!slWait){ webMark(); slWait=setTimeout(slFire,10000); } });
