@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-30c">
+<meta name="sinator-version" content="2026-12-30d">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8835,6 +8835,9 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-30d', date: '30. 12. 2026', items: [
+        { text: '📺 Přehrávač: playlist se po neúspěšném stažení zkusí znovu a hláška ukáže skutečný důvod' }
+    ] },
     { version: '2026-12-30c', date: '30. 12. 2026', items: [
         { text: '📺 Přehrávač: ve výběru playlistu už nejsou vypnuté a zablokované seznamy' }
     ] },
@@ -34232,10 +34235,13 @@ async function _tvUpRefresh(id, silent) {
         l.all = null;
         _tvUpSaveMeta();
         _tvUpEnsure(l);
+        if (!l.all) { parsed.forEach(ch => { ch._mvNat = l.id; ch._src = l.id; }); l.all = parsed; _tvUpFilterShared(l); }
+        l._err = '';
         l._fetching = false;
         _tvUpAfterChange();
         return true;
     } catch (e) {
+        l._err = String(e && e.message ? e.message : e);
         l._fetching = false;
         if (!silent) alert('❌ Aktualizace playlistu selhala: ' + (e && e.message ? e.message : e));
         _tvUpRenderBar();
@@ -35331,6 +35337,31 @@ window.sinLiveLists = function () {
     });
     return JSON.stringify(out);
 };
+/* Playlist bez obsahu v zařízení: (znovu) spustit stahování a říct, v jakém je stavu */
+function _tvUpLoadNow(l) {
+    if (l.kind === 'url' && l.url) {
+        const err = l._fetching ? '' : l._err;
+        if (!l._fetching) _tvUpRefresh(l.id, true);
+        return err ? 'Stažení selhalo (' + err + '). Zkouším to znovu, vyber playlist za chvíli.'
+                   : 'Stahuji playlist, vyber ho za chvíli znovu.';
+    }
+    if (l.shared && typeof window._fbPlText === 'function') {
+        if (!l._pulling) {
+            l._pulling = true;
+            window._fbPlText(l.id).then(t => {
+                l._pulling = false;
+                if (!t) { l._err = 'sdílený obsah chybí'; return; }
+                _tvUpPut(_TV_UP_TXT_KEY + l.id, t);
+                const arr = parseM3U(t);
+                arr.forEach(ch => { ch._mvNat = l.id; ch._src = l.id; });
+                l.all = arr; l._err = ''; _tvUpFilterShared(l); _tvUpAfterChange();
+            }).catch(e => { l._pulling = false; l._err = String(e && e.message || e); });
+        }
+        return l._err ? 'Sdílený playlist se nestáhl (' + l._err + ').' : 'Stahuji sdílený playlist, vyber ho za chvíli znovu.';
+    }
+    return 'Obsah tohoto playlistu v zařízení chybí. Smaž ho a přidej znovu.';
+}
+
 window.sinLivePick = function (id, cat) {
     const BIG = 800;   // u velkých playlistů se nejdřív nabídne kategorie (nebo vše)
     const fail = e => JSON.stringify({ e });
@@ -35347,7 +35378,7 @@ window.sinLivePick = function (id, cat) {
             const l = _tvUpList(id);
             if (!l) return fail('Playlist už neexistuje.');
             _tvUpEnsure(l);
-            if (!l.all) return fail('Playlist se ještě stahuje, zkus to za chvíli.');
+            if (!l.all) return fail(_tvUpLoadNow(l));
             arr = l.channels; key = alt5GroupKey; label = k => tvCatLabel(id, k, alt5GroupLabel(k));
         } else {
             const src = { alt2: [alt2State, alt2GroupKey], alt3: [alt3State, alt3GroupKey], alt4: [alt4State, alt4GroupKey], alt5: [alt5State, alt5GroupKey] }[id];
