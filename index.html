@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-30d">
+<meta name="sinator-version" content="2026-12-30f">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8835,6 +8835,10 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-30f', date: '30. 12. 2026', items: [ { text: 'Oprava: po přepnutí streamu nebo přehrávače se film / díl znovu ukládá do Rozkoukaných a po dokoukání mezi Zhlédnuté.' } ] },
+  { version: '2026-12-30e', date: '30. 12. 2026', items: [
+        { text: '🎬 Filmy z IPTV se ukládají do rozkoukaných a po dokoukání mezi shlédnuté (nová APK)' }
+    ] },
     { version: '2026-12-30d', date: '30. 12. 2026', items: [
         { text: '📺 Přehrávač: playlist se po neúspěšném stažení zkusí znovu a hláška ukáže skutečný důvod' }
     ] },
@@ -35399,8 +35403,39 @@ window.sinLivePick = function (id, cat) {
     } catch (e) { console.warn('live pick', e); return fail('Playlist se nepodařilo načíst.'); }
 };
 
+/* Filmy a díly z IPTV playlistů: ne živá TV → rozkoukané, pozice a shlédnuté */
+function sinIsVod(url) { return /\/(movie|series)\//i.test(url) || /\.(mkv|mp4|m4v|avi|mov)(\?|$)/i.test(url); }
+let _sinIptvCur = null;
+window.sinIptvVod = function (url, name) {
+    if (!name || !sinIsVod(url)) return;
+    _sinIptvCur = { name, hit: null };
+    window.sinIptvMark(name, 0, 1);   // hned do rozkoukaných
+};
+/* true = název patří IPTV filmu a zápis obstará tahle funkce */
+window.sinIptvMark = function (name, ms, dur) {
+    const c = _sinIptvCur;
+    if (!c || c.name !== name) return false;
+    if (!(dur > 0) || !window.sinRzFind || !window.sinSleepSave) return true;
+    (async () => {
+        let q = String(tvDisplayName(name)).replace(/\.(mkv|mp4|m4v|avi|mov)$/i, '').trim();
+        const m = /^(.*?)[\s._-]*\bS(\d{1,2})\s*E(\d{1,3})\b/i.exec(q);
+        if (m) q = m[1].trim();
+        const hit = c.hit || (c.hit = await window.sinRzFind(q, !!m));
+        if (!hit || !hit.id) { if (!ms) try { showToast('⚠️ Titul „' + q + '“ se v databázi nenašel, neuloží se do rozkoukaných'); } catch (e) {} return; }
+        window.sinSleepSave({ id: hit.id, type: m ? 'tv' : 'movie', title: hit.title || q, poster: hit.poster || '', year: m ? '' : (hit.year || ''), s: m ? +m[2] : null, e: m ? +m[3] : null }, ms >= dur * 0.9, ms / dur * 100);
+    })().catch(e => console.warn('iptv film', e));
+    return true;
+};
+
 function _openInVlcRaw(url, forceVlc) {
     try { if (window.sinTvSaveResume) window.sinTvSaveResume(true); } catch (e) {}
+    const vodName = sinIsVod(url) ? (window._tvPlayName || tvSrcNameForUrl(url)) : '';
+    if (vodName) {
+        window.sinIptvVod(url, vodName);
+        if (!forceVlc && tvPlayerMode() === 'sinator' && window.SinBridge && typeof window.SinBridge.playVod === 'function') {
+            try { window.SinBridge.playVod(url, vodName); return; } catch (e) {}
+        }
+    }
     if (!forceVlc && tvPlayerMode() === 'sinator' && /^https?:\/\//i.test(url)) {
         if (tvCanLive() && window.SinBridge.setLiveList) { try { window.SinBridge.setLiveList(JSON.stringify(tvNativeList(url))); } catch (e) { console.warn('live list', e); } }
         if (tvCanLive()) { try { window.SinBridge.playLive(url, window._tvPlayName || 'Živá TV'); return; } catch (e) {} }
@@ -59328,6 +59363,7 @@ setInterval(tick,500);
   }
   /* ⏯️ Rozkoukané v okně se streamy: titul z detailu, z uloženého seznamu, jinak dohledaný na TMDB */
   var rzSeq=0, rzCache={};
+  window.sinRzFind=function(q,tv){ return rzFind(q,tv); };
   async function rzFind(q,tv){
     var type=tv?'tv':'movie', ym=/^(.*?)[\s(]+((?:19|20)\d\d)\)?$/.exec(q), name=ym?ym[1]:q, n=norm(name), k=type+'|'+n+'|'+(ym?ym[2]:'');
     if(k in rzCache) return rzCache[k];
@@ -59429,7 +59465,7 @@ setInterval(tick,500);
     if(askAuto()) return;
     if(!tiMap[tiKey()]){ loadTitle().then(function(){ if(current===c) start(); }); return; }
     remember(playSel);
-    webSeen=''; window.sinSleepMark(c.name,0,1);   // hned do rozkoukaných
+    webSeen=''; keepPlay(c.name); window.sinSleepMark(c.name,0,1);   // hned do rozkoukaných
     if(pref('sinator_ws_open','own')==='vlc'){ stopWeb(); toVlc(c.url,c.name); return; }
     var eng=$('wsEng').value;
     if(eng==='auto') eng=autoEngine(c.name);
@@ -59762,14 +59798,28 @@ setInterval(tick,500);
   var slMarked=false, slWait=0;
   function slClear(){ clearInterval(slIv); clearTimeout(slWait); slIv=0; slWait=0; slAt=0; slEnd=false; slMarked=false; slLabel(); }
   /* volá APK i webový přehrávač 10 s před vypnutím */
+  /* co se právě přehrává: zapsané i mimo okno streamů, aby se stav neztratil po přepnutí streamu / přehrávače */
+  var PLAY='sinator_play_ctx';
+  function readPlay(){ try{ var p=JSON.parse(localStorage.getItem(PLAY)); return p&&p.names&&Date.now()-p.t<7*864e5?p:null; }catch(e){ return null; } }
+  function keepPlay(name){
+    var h=ctx.hit&&ctx.hit.type===(ctx.tv?'tv':'movie')?ctx.hit:null;
+    setPref(PLAY,JSON.stringify({t:Date.now(),tv:!!ctx.tv,title:ctx.title,hit:h&&{id:h.id,type:h.type,title:h.title,poster:h.poster,year:h.year},
+      s:+$('wsS').value||0,e:+$('wsE').value||0,names:[name].concat(allStreams().slice(0,800).map(function(i){ return i.name; }))}));
+  }
   window.sinSleepMark=async function(name,ms,dur){
-    // název může patřit i zdroji přepnutému v nativním přehrávači
-    var known=current&&(current.name===name||lastList.some(function(i){ return i.name===name; }));
-    if(!$('wsPlayer')||!known||!(dur>0)||!window.sinSleepSave) return;
-    var tv=ctx.tv, m=epOf(norm(name))||{s:+$('wsS').value||0,e:+$('wsE').value||0};
-    var hit=ctx.hit&&ctx.hit.type===(tv?'tv':'movie')?ctx.hit:await rzFind(ctx.title,tv);
+    if(window.sinIptvMark&&window.sinIptvMark(name,ms,dur)) return;
+    var p=readPlay();
+    if(!p||p.names.indexOf(name)<0){
+      var known=current&&$('wsPlayer')&&(current.name===name||allStreams().some(function(i){ return i.name===name; }));
+      if(!known) return;
+      p={tv:ctx.tv,title:ctx.title,hit:ctx.hit,s:+$('wsS').value||0,e:+$('wsE').value||0};
+    }
+    if(!(dur>0)||!window.sinSleepSave) return;
+    var tv=p.tv, m=epOf(norm(name))||{s:p.s,e:p.e};
+    var hit=p.hit&&p.hit.type===(tv?'tv':'movie')?p.hit:await rzFind(p.title,tv);
     if(!hit||!hit.id||tv&&!(m.s&&m.e)) return;
-    window.sinSleepSave({id:hit.id,type:tv?'tv':'movie',title:hit.title||ctx.title,poster:hit.poster||'',year:tv?'':(hit.year||''),s:tv?m.s:null,e:tv?m.e:null},ms>=dur*0.9,ms/dur*100);
+    // krátké video (chybová hláška serveru místo filmu) se nepočítá jako dokoukané
+    window.sinSleepSave({id:hit.id,type:tv?'tv':'movie',title:hit.title||p.title,poster:hit.poster||'',year:tv?'':(hit.year||''),s:tv?m.s:null,e:tv?m.e:null},dur>60000&&ms>=dur*0.9,dur>60000?ms/dur*100:0);
   };
   function webMark(){ var v=$('wsVideo'); if(v&&current) window.sinSleepMark(current.name,v.currentTime*1000,v.duration*1000); }
   var webSeen='';
