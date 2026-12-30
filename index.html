@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-30k">
+<meta name="sinator-version" content="2026-12-30l">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8835,6 +8835,7 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-30l', date: '30. 12. 2026', items: [ { text: '⏳ Hledání, ověřování a načítání ukazuje velké okno uprostřed obrazovky.' } ] },
     { version: '2026-12-30k', date: '30. 12. 2026', items: [ { text: 'Automatický výběr přehrávače: když jeden stream nepřehraje, zkusí ho další (nové APK).' } ] },
     { version: '2026-12-30j', date: '30. 12. 2026', items: [ { text: 'Přetáčení (nové APK): víc času na nabrání, při chybě se zkusí stejný stream znovu.' } ] },
     { version: '2026-12-30i', date: '30. 12. 2026', items: [ { text: '🤖 Ověřování streamů AI jde zapnout v Nastavení → Přehrávače (výchozí vypnuto, potřebuje AI klíč).' }, { text: '⏳ Po přetočení dostane stream víc času na nabrání, než se přepne na jiný.' } ] },
@@ -60045,6 +60046,8 @@ setInterval(tick,500);
       '#wsList{flex:1;overflow:auto;padding:0 10px 10px}'+
       '.wsp-row{display:block;width:100%;text-align:left;padding:11px 12px;margin-top:6px;border-radius:10px;border:1px solid var(--border,#2a3350);background:var(--bg-card,#1a1f2e);word-break:break-word}'+
       '.wsp-row small b{display:inline-block;margin-right:6px;color:var(--text,#eee)}.wsp-row small{display:block;margin-top:3px;color:var(--text-muted,#9ca3af)}.wsp-row.on{border-color:#60a5fa}.wsp-row.last{border:2px solid #facc15}';
+      st.textContent+='#wsBusy{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;box-sizing:border-box;width:min(86vw,420px);flex-direction:column;align-items:center;gap:18px;padding:28px 20px;border-radius:18px;border:2px solid #60a5fa;background:var(--bg-card,#1a1f2e);box-shadow:0 10px 40px rgba(0,0,0,.6);font-size:1.35rem;font-weight:700;text-align:center;pointer-events:none}'+
+        '#wsBusy i{width:64px;height:64px;border-radius:50%;border:6px solid rgba(96,165,250,.25);border-top-color:#60a5fa;animation:wsSpin .9s linear infinite}@keyframes wsSpin{to{transform:rotate(360deg)}}';
       document.head.appendChild(st);
     }
     var o=document.createElement('div'); o.id='wsPlayer'; o.className='wsp';
@@ -60053,6 +60056,16 @@ setInterval(tick,500);
       '<div class="wsp-f"><button type="button" id="wsMovie">🎬 Film</button><button type="button" id="wsTv">📺 Seriál</button><span id="wsEpBox"><input id="wsS" type="number" min="1" inputmode="numeric" placeholder="Série" aria-label="Série"><input id="wsE" type="number" min="1" inputmode="numeric" placeholder="Díl" aria-label="Díl"></span></div>'+
       '<div id="wsRz" style="padding:8px 10px 0"></div><video id="wsVideo" controls playsinline controlsList="nodownload" oncontextmenu="return false"></video><div id="wsMsg"></div><div id="wsActs" style="display:flex;gap:8px;padding:0 10px;flex-wrap:wrap"><button type="button" id="wsStart" style="display:none">▶️ Přehrát</button><button type="button" id="wsShare" style="display:none">📤 Sdílet odkaz</button><button type="button" id="wsCast" style="display:none">📺 Na TV</button><button type="button" id="wsSwap" style="display:none">🔀 Jiný stream</button><select id="wsSrc" aria-label="Zdroj hledání"><option value="ws">WS</option><option value="hs">Hellspy</option><option value="sd">Sdilej</option><option value="both">Všechny</option></select></div><div id="wsList"></div>';
     document.body.appendChild(o);
+    /* ⏳ během čekání velké okno uprostřed, ať je vidět, že appka pracuje */
+    (function(m){
+      var b=document.createElement('div'); b.id='wsBusy'; b.setAttribute('role','status');
+      b.innerHTML='<i></i><span></span>'; o.appendChild(b);
+      new MutationObserver(function(){
+        var t=m.textContent, on=/^(Hledám|🤖 AI ověřuje|🚀|⚡ Vybírám|Připravuji|⏳|📺 Posílám)/.test(t);
+        b.style.display=on?'flex':'none';
+        if(on) b.lastChild.textContent=t;
+      }).observe(m,{childList:true,characterData:true,subtree:true});
+    })($('wsMsg'));
     ctx=context(q); $('wsQ').value=ctx.title; $('wsS').value=ctx.s; $('wsE').value=ctx.e; setType(ctx.tv);
     current=null; mode();
     $('wsSrc').value=pref('sinator_ws_src','both');
