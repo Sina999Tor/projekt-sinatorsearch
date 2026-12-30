@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2026-12-30f">
+<meta name="sinator-version" content="2026-12-30g">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8835,6 +8835,7 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
+    { version: '2026-12-30g', date: '30. 12. 2026', items: [ { text: 'Oprava: hledání filmu si dohledá rok a lépe vyřazuje jiné díly; ošetřené spouštění ve webovém přehrávači (PWA).' } ] },
     { version: '2026-12-30f', date: '30. 12. 2026', items: [ { text: 'Oprava: po přepnutí streamu nebo přehrávače se film / díl znovu ukládá do Rozkoukaných a po dokoukání mezi Zhlédnuté.' } ] },
   { version: '2026-12-30e', date: '30. 12. 2026', items: [
         { text: '🎬 Filmy z IPTV se ukládají do rozkoukaných a po dokoukání mezi shlédnuté (nová APK)' }
@@ -59324,6 +59325,12 @@ setInterval(tick,500);
         var tail=n.slice(p+t.length).trim().split(' ');
         for(var i=0;i<tail.length&&tail[i]&&!TAG.test(tail[i]);i++) sc-=9;
       }
+      if(!c.tv&&p>=0){
+        var next=n.slice(p+t.length).trim().split(' ')[0];
+        if(/^([2-9]|ii|iii|iv|vi)$/.test(next)) sc-=60;   /* další díl série */
+        if(p>0&&c.year&&!(n.match(/\b(19|20)\d\d\b/g)||[]).some(function(y){return Math.abs(y-c.year)<=1}))
+          sc-=20*n.slice(0,p).trim().split(' ').filter(function(w){return w&&!TAG.test(w)}).length;   /* „Amazing Spider-Man“ bez roku */
+      }
       if(best===null||sc>best) best=sc;
     });
     if(best===null) return null;
@@ -59376,7 +59383,7 @@ setInterval(tick,500);
       if(!r.ok) return null;
       var res=(await r.json()).results||[];
       var x=res.filter(function(d){return norm(d.title||d.name)===n||norm(d.original_title||d.original_name)===n})[0]||res[0];
-      return rzCache[k]=x?{id:x.id,title:x.title||x.name,poster:x.poster_path||'',overview:x.overview||'',backdrop:x.backdrop_path||'',year:String(x.release_date||x.first_air_date||'').slice(0,4)}:null;
+      return rzCache[k]=x?{id:x.id,title:x.title||x.name,orig:x.original_title||x.original_name||'',poster:x.poster_path||'',overview:x.overview||'',backdrop:x.backdrop_path||'',year:String(x.release_date||x.first_air_date||'').slice(0,4)}:null;
     }catch(e){ return null; }
   }
   async function rzShow(){
@@ -59474,7 +59481,15 @@ setInterval(tick,500);
       resumeMs=0; window.SinBridge.playNative(c.url,c.name,eng); }catch(e){ msg('❌ Nativní přehrávač se nespustil.'); } return; }
     if(!c.web&&/\.(avi|wmv|flv|mpe?g|m2ts|ts|vob|divx)$/i.test(c.name)){ msg(c.name+' — tenhle formát webový přehrávač neumí, přepni na VLC.'); return; }
     var v=$('wsVideo'), at=resumeMs/1000; resumeMs=0; v.style.display='block'; v.src=c.web||c.url; swapBtn(true); webCard();
-    if(at>0) v.addEventListener('loadedmetadata',function(){ v.currentTime=at; },{once:true}); if(window.sinIosControls) window.sinIosControls(v,c); v.play().catch(function(){ msg('▶️ Prohlížeč nepustil video sám, klepni na přehrát.'); });
+    if(at>0) v.addEventListener('loadedmetadata',function(){ v.currentTime=at; },{once:true}); if(window.sinIosControls) window.sinIosControls(v,c); v.play().catch(function(e){
+      if(current!==c||!e||e.name!=='NotAllowedError') return;
+      v.muted=true;
+      v.play().then(function(){ msg('🔇 Spuštěno bez zvuku — zvuk zapni v ovládání videa.'); })
+        .catch(function(){ v.muted=false; msg('▶️ Prohlížeč nepustil video sám, klepni na přehrát.'); });
+    });
+    clearTimeout(window.__wsWatch); window.__wsWatch=setTimeout(function(){
+      if(current===c&&v.isConnected&&v.getAttribute('src')&&!v.paused&&v.currentTime<=at+0.5) msg('⚠️ Video se nerozběhlo — zkus 🔀 Jiný stream nebo VLC.');
+    },15000);
   }
   function context(q){
     var m=/^(.*?)\s+S(\d{1,2})E(\d{1,3})\s*$/i.exec(q||''), base=m?m[1].trim():String(q||'').trim();
@@ -59624,6 +59639,14 @@ setInterval(tick,500);
     var q=$('wsQ').value.trim(), list=$('wsList'); if(!q) return;
     rzShow();
     var my=++sseq, hit=norm(q)===norm(ctx.title)?ctx.hit:null, pad=function(v){return ('0'+v).slice(-2)};
+    if(!ctx.tv&&!(hit&&+hit.year)){
+      list.innerHTML=''; msg('Hledám…');
+      var f=await Promise.race([rzFind(q,false),new Promise(function(ok){ setTimeout(ok,4000,null); })]);
+      if(my!==sseq||!$('wsPlayer')) return;
+      var bare=norm(q.replace(/[\s(]+(19|20)\d\d\)?$/,''));
+      if(f&&[norm(f.title),norm(f.orig)].indexOf(bare)>=0) hit={id:f.id,type:'movie',title:f.title,orig:f.orig||'',year:f.year,poster:f.poster,backdrop:f.backdrop,overview:f.overview};
+      if(hit&&norm(q)===norm(ctx.title)) ctx.hit=hit;
+    }
     var c={hit:hit,tv:ctx.tv,s:+$('wsS').value||0,e:+$('wsE').value||0,year:hit&&+hit.year||0,
       names:[q].concat(hit?[hit.orig]:[]).filter(function(v,i,a){return v&&a.map(norm).indexOf(norm(v))===i})};
     var queries=[];
