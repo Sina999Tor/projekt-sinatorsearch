@@ -2,7 +2,7 @@
 <!-- BUILD: 2026-10-01T17:05:00Z -->
 <html lang="cs">
 <head>
-<meta name="sinator-version" content="2027-01-01b">
+<meta name="sinator-version" content="2027-01-02a">
 <script>/* 📲 APK jako PWA (TEST): skryje nativní most a označení appky. Jen v sessionStorage, takže po zavření appky je zase normální APK. */
 (function(){
   try{ if(sessionStorage.getItem('sinator_as_pwa')!=='1' || !window.SinBridge) return; }catch(e){ return; }
@@ -8843,7 +8843,8 @@ window._tmdbShare = function (k) {
     // nepřibude další položka nahoru.
     // ============================================================
     const CHANGELOG_HISTORY = [
-    { version: '2027-01-01b', date: '1. 1. 2027', items: [ { text: '📡 Android appka: „Na TV“ nabízí Chromecast (je potřeba nové APK).' } ] },
+    { version: '2027-01-02a', date: '2. 1. 2027', items: [ { text: '📺 Plynulejší vizualizace na TV (30 snímků/s, bubliny se hýbou rovnoměrně).' } ] },
+        { version: '2027-01-01b', date: '1. 1. 2027', items: [ { text: '📡 Android appka: „Na TV“ nabízí Chromecast (je potřeba nové APK).' } ] },
         { version: '2027-01-01a', date: '1. 1. 2027', items: [ { text: '📺 iPhone/iPad: „Na TV“ nabízí AirPlay místo nefunkčního Chromecastu.' } ] },
         { version: '2026-12-31h', date: '31. 12. 2026', items: [ { text: '🗑️ Nahrané titulky jdou smazat.' } ] },
         { version: '2026-12-31g', date: '31. 12. 2026', items: [ { text: '💬 Titulky: oprava políčka na klíč Wyzie, Wyzie hledá i bez odpovědi TMDB, jasnější chybové hlášky.' } ] },
@@ -57400,10 +57401,11 @@ vec3 scene(vec2 uv){
     var lp = E.a.length - 1; c.fillStyle = '#bbf7d0'; c.beginPath(); c.arc(w, mid - E.a[lp] * A, Math.max(3, h / 70), 0, PI2); c.fill();
   }
   function drawBubbles(c, x, w, h) {
-    var B = rfx.bub || (rfx.bub = []), cap = rfx.tv ? 26 : 60, k = h / 400;
+    var B = rfx.bub || (rfx.bub = []), cap = rfx.tv ? 20 : 60, k = h / 400;
+    var tn = performance.now(), dt = Math.min(3, (tn - (rfx.bubT || tn - 33)) / 33); rfx.bubT = tn;   // pohyb podle času, ne podle počtu snímků
     var spawn = rfx.beat ? (rfx.tv ? 4 : 8) : (Math.random() < rfx.treb * 0.9 ? 1 : 0);
     for (var s = 0; s < spawn && B.length < cap; s++) B.push({ x: Math.random() * w, y: h + 20 * k, r: (8 + Math.random() * 26) * k, vy: (0.8 + Math.random() * 1.6) * k, ph: Math.random() * 6, h: 170 + Math.random() * 120 });
-    for (var i = B.length - 1; i >= 0; i--) { var b = B[i]; b.y -= b.vy * (1 + rfx.bass * 2); b.ph += 0.05; var bx = b.x + Math.sin(b.ph) * 12 * k; if (b.y < -b.r) { B.splice(i, 1); continue; }
+    for (var i = B.length - 1; i >= 0; i--) { var b = B[i]; b.y -= b.vy * (1 + rfx.bass * 2) * dt; b.ph += 0.05 * dt; var bx = b.x + Math.sin(b.ph) * 12 * k; if (b.y < -b.r) { B.splice(i, 1); continue; }
       c.strokeStyle = 'hsla(' + b.h + ',90%,70%,.75)'; c.lineWidth = Math.max(1.5, b.r / 9); c.beginPath(); c.arc(bx, b.y, b.r, 0, PI2); c.stroke();
       if (!rfx.tv) { c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(bx - b.r * 0.45, b.y - b.r * 0.5, Math.max(2, b.r * 0.18), Math.max(2, b.r * 0.18)); } }
   }
@@ -57771,7 +57773,7 @@ vec3 scene(vec2 uv){
     rfx.raf = requestAnimationFrame(frame);
     if (document.hidden || rfx.dark) return;
     var nowF = performance.now(), mode = MODES[rfx.mode][0];
-    if (nowF - (rfx.lastF || 0) < (rfx.tv ? (mode === 'butterchurn' ? 50 : 42) : (mode === 'butterchurn' ? 40 : (SH[mode] ? 24 : 33)))) return;   // max ~30 / 25 fps (TV box jinak nestíhá)
+    if (nowF - (rfx.lastF || 0) < (rfx.tv ? (mode === 'butterchurn' ? 50 : 30) : (mode === 'butterchurn' ? 40 : (SH[mode] ? 24 : 33)))) return;   // TV: 2D ~30 fps rovnoměrně, Butterchurn ~20
     rfx.lastF = nowF;
     var d = data();
     if (mode === 'butterchurn') { try { if (rfx.bc) rfx.bc.viz.render(); } catch (e) {} return; }
